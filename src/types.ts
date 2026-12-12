@@ -1,0 +1,101 @@
+export type ClassId = 'bard' | 'wizard' | 'barbarian' | 'cleric';
+export type ResourceId = 'dignity' | 'caffeine' | 'patience';
+export type StatusId =
+  | 'backPain'
+  | 'heatwave'
+  | 'exhaustion'
+  | 'embarrassed'
+  // internal combat-only effects
+  | 'pumped' // +20% damage dealt (Group Selfie)
+  | 'taunt' // draws enemy attacks, damage taken -40% (Double Parking)
+  | 'stunned'; // skips next turn (Pointless Small Talk)
+
+export interface Stats {
+  dignity: number;
+  caffeine: number;
+  patience: number;
+}
+
+export interface Character {
+  id: string;
+  name: string;
+  classId: ClassId;
+  level: number;
+  xp: number;
+  cur: Stats;
+  weapon: string | null;
+  accessory: string | null;
+}
+
+export type PlaceType =
+  | 'tavern'
+  | 'alchemist'
+  | 'emporium'
+  | 'armorer'
+  | 'guild'
+  | 'travel'
+  | 'hostile';
+
+export interface Poi {
+  id: string; // e.g. "node/123"
+  name: string;
+  type: PlaceType;
+  lat: number;
+  lon: number;
+  fake?: boolean;
+}
+
+export type QuestKind = 'delivery' | 'pestControl' | 'zoneClearing' | 'errands';
+
+export interface Quest {
+  id: string;
+  kind: QuestKind;
+  title: string;
+  text: string;
+  rewardCoins: number;
+  rewardXp: number;
+  // delivery
+  pickupPoi?: Poi;
+  dropPoi?: Poi;
+  pickedUp?: boolean;
+  // pestControl
+  enemyId?: string;
+  count?: number;
+  progress?: number;
+  // zoneClearing
+  zonePoi?: Poi;
+  // errands
+  placeType?: PlaceType;
+  visited?: string[];
+  done: boolean;
+}
+
+export interface TavernOffer {
+  expires: number;
+  companions: Character[];
+  quests: Quest[];
+}
+
+export interface WalkState {
+  anchor: { lat: number; lon: number; t: number } | null;
+  sinceRoll: number; // metres accumulated toward the next encounter roll
+  total: number; // metres walked, lifetime
+}
+
+export interface GameState {
+  version: number;
+  createdAt: number;
+  player: Character;
+  companions: Character[];
+  coins: number;
+  inventory: Record<string, number>;
+  quests: Quest[];
+  cooldowns: Record<string, number>; // key -> timestamp (ms) when available again
+  tavernOffers: Record<string, TavernOffer>;
+  humiliatedUntil: number | null;
+  lastRegenAt: number;
+  walk: WalkState;
+  log: string[];
+  settings: { debug: boolean; simSpeed: number };
+  lastPos: { lat: number; lon: number } | null;
+}

@@ -1,0 +1,42 @@
+import type { PlaceType } from '../types';
+
+export interface PlaceDef {
+  type: PlaceType;
+  name: string;
+  icon: string;
+  desc: string;
+  /** Interaction radius in metres. */
+  radius: number;
+}
+
+export const PLACES: Record<PlaceType, PlaceDef> = {
+  tavern: { type: 'tavern', name: 'Tavern', icon: '🍺', desc: 'Rest, quests and companions for hire.', radius: 25 },
+  alchemist: { type: 'alchemist', name: 'Alchemist', icon: '⚗️', desc: 'Cures and antidotes.', radius: 25 },
+  emporium: { type: 'emporium', name: 'Emporium', icon: '🛒', desc: 'Food for body and soul.', radius: 25 },
+  armorer: { type: 'armorer', name: 'Armorer', icon: '🛠️', desc: 'Questionable equipment.', radius: 25 },
+  guild: { type: 'guild', name: "Bureaucrats' Guild", icon: '🏛️', desc: 'Hand in quests, collect rewards.', radius: 25 },
+  travel: { type: 'travel', name: 'Travel Node', icon: '🚏', desc: 'Something always happens here.', radius: 25 },
+  hostile: { type: 'hostile', name: 'Hostile Zone', icon: '☠️', desc: 'Guaranteed trouble. Better loot.', radius: 50 },
+};
+
+export const COOLDOWNS_MS = {
+  rest: 2 * 60 * 60 * 1000,
+  travel: 60 * 60 * 1000,
+  hostileWin: 30 * 60 * 1000,
+  hostileRetreat: 5 * 60 * 1000, // [deviation] short grace period after fleeing/defeat so the zone does not re-trigger instantly
+  tavernOffers: 2 * 60 * 60 * 1000,
+};
+
+/** Map OSM tags to a place type. Returns null for tags we don't use. */
+export function placeTypeFromTags(tags: Record<string, string>): PlaceType | null {
+  const a = tags.amenity;
+  const s = tags.shop;
+  if (a === 'cafe' || a === 'bar' || a === 'pub') return 'tavern';
+  if (a === 'pharmacy' || s === 'chemist') return 'alchemist';
+  if (s === 'supermarket' || s === 'convenience' || s === 'bakery') return 'emporium';
+  if (s === 'hardware' || s === 'tobacco' || s === 'stationery') return 'armorer';
+  if (a === 'bank' || a === 'post_office') return 'guild';
+  if (tags.highway === 'bus_stop' || tags.railway === 'station' || tags.public_transport === 'station') return 'travel';
+  if (tags.landuse === 'industrial' || a === 'parking' || tags.leisure === 'park') return 'hostile';
+  return null;
+}

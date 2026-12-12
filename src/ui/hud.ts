@@ -1,0 +1,85 @@
+import type { App } from '../app';
+import { maxStats, xpToNext } from '../character';
+import { CLASSES, MAX_LEVEL } from '../data/classes';
+import { PLACES } from '../data/places';
+import { isHumiliated, party } from '../state';
+import { distance, formatDuration } from '../util';
+import { $, bar, h } from './dom';
+import { openPlace } from './panels';
+
+const GPS_TEXT: Record<string, string> = {
+  off: '',
+  waiting: '📡 Waiting for GPS…',
+  denied: '⚠️ GPS permission denied. Enable location, or use Debug mode.',
+  unavailable: '⚠️ GPS unavailable. Try outdoors, or use Debug mode.',
+  insecure: '⚠️ GPS needs HTTPS. Use Debug mode here.',
+};
+
+export function renderHud(app: App): void {
+  const s = app.s;
+  const p = s.player;
+  const m = maxStats(p);
+  const hud = $('#hud');
+  const xpLine = p.level >= MAX_LEVEL ? 'MAX' : `${p.xp}/${xpToNext(p.level)} XP`;
+  hud.replaceChildren(
+    ...([
+    h(
+      'div',
+      { class: 'hud-top' },
+      h('div', { class: 'hud-name' }, `${CLASSES[p.classId].icon} ${p.name}`, h('span', { class: 'lvl' }, ` Lv ${p.level}`), h('span', { class: 'xp' }, ` · ${xpLine}`)),
+      h('div', { class: 'hud-coins' }, `🪙 ${s.coins}`),
+    ),
+    h(
+      'div',
+      { class: 'hud-bars' },
+      bar(p.cur.dignity, m.dignity, 'dignity', `🎩 ${Math.floor(p.cur.dignity)}/${m.dignity}`),
+      bar(p.cur.caffeine, m.caffeine, 'caffeine', `☕ ${Math.floor(p.cur.caffeine)}/${m.caffeine}`),
+      bar(p.cur.patience, m.patience, 'patience', `🧘 ${Math.floor(p.cur.patience)}/${m.patience}`),
+    ),
+    s.companions.length
+      ? h(
+          'div',
+          { class: 'hud-party' },
+          party(s)
+            .slice(1)
+            .map((c) => {
+              const cm = maxStats(c);
+              return h('div', { class: 'mini' }, h('span', null, `${CLASSES[c.classId].icon} ${c.name.split(' ')[0]}`), bar(c.cur.dignity, cm.dignity, 'dignity thin', ' '));
+            }),
+        )
+      : null,
+    ].filter(Boolean) as HTMLElement[]),
+  );
+
+  // status banners
+  const banners: HTMLElement[] = [];
+  if (isHumiliated(s)) {
+    banners.push(h('div', { class: 'banner humiliated' }, `😖 Humiliated. Back in ${formatDuration(s.humiliatedUntil! - Date.now())}. No fights, places or quests.`));
+  }
+  if (!s.settings.debug && GPS_TEXT[app.gpsStatus]) banners.push(h('div', { class: 'banner' }, GPS_TEXT[app.gpsStatus]));
+  if (app.poiStatus === 'loading') banners.push(h('div', { class: 'banner subtle' }, '🗺️ Looking for places nearby…'));
+  const bannerEl = $('#banners');
+  const bkey = banners.map((b) => b.textContent).join('|');
+  if (bannerEl.dataset.key !== bkey) {
+    bannerEl.dataset.key = bkey;
+    bannerEl.replaceChildren(...banners);
+  }
+
+  // nearby places in range
+  const near = $('#nearby');
+  const inRange = app.pois.filter((p) => app.inRange.has(p.id));
+  const key = inRange.map((p) => p.id).join(',');
+  if (near.dataset.key === key) return;
+  near.dataset.key = key;
+  if (app.pos && inRange.length) {
+    near.replaceChildren(
+      ...inRange
+        .sort((a, b) => distance(app.pos!, a) - distance(app.pos!, b))
+        .map((poi) => h('button', { class: 'chip', onclick: () => openPlace(app, poi) }, `${PLACES[poi.type].icon} ${poi.name}`)),
+    );
+    near.classList.remove('hidden');
+  } else {
+    near.replaceChildren();
+    near.classList.add('hidden');
+  }
+}

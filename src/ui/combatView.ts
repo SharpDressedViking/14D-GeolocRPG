@@ -1,0 +1,177 @@
+import type { App } from '../app';
+import { maxStats, unlockedAbilities } from '../character';
+import {
+  alive, canAfford, canFlee, current, fleeChance, hp, maxHp, STATUS_INFO,
+  type Action, type Battle, type Combatant,
+} from '../combat';
+import { ABILITIES } from '../data/classes';
+import { ITEMS } from '../data/items';
+import type { StatusId } from '../types';
+import { bar, h } from './dom';
+
+type Menu =
+  | { kind: 'root' }
+  | { kind: 'abilities' }
+  | { kind: 'items' }
+  | { kind: 'target'; side: 'enemy' | 'party'; make: (target: string) => Action; title: string };
+
+let menu: Menu = { kind: 'root' };
+let menuFor = '';
+
+function statusIcons(c: Combatant): HTMLElement {
+  const ids = Object.keys(c.statuses) as StatusId[];
+  return h('div', { class: 'statuses' }, ids.map((id) => h('span', { title: STATUS_INFO[id].name }, STATUS_INFO[id].icon)));
+}
+
+function card(app: App, b: Battle, c: Combatant, selectable: boolean): HTMLElement {
+  const cur = current(b);
+  const cls = ['fighter', c.side, alive(c) ? '' : 'ko', cur?.key === c.key && b.phase !== 'over' ? 'active' : '', selectable ? 'selectable' : '']
+    .filter(Boolean)
+    .join(' ');
+  const onclick = selectable && menu.kind === 'target' ? () => pickTarget(app, c.key) : undefined;
+  const extra = c.char
+    ? [
+        bar(c.char.cur.caffeine, maxStats(c.char).caffeine, 'caffeine thin', `☕ ${Math.floor(c.char.cur.caffeine)}`),
+        bar(c.char.cur.patience, maxStats(c.char).patience, 'patience thin', `🧘 ${Math.floor(c.char.cur.patience)}`),
+      ]
+    : [];
+  return h(
+    'div',
+    { class: cls, onclick },
+    h('div', { class: 'f-icon' }, alive(c) ? c.icon : '💤'),
+    h('div', { class: 'f-name' }, c.name, h('span', { class: 'lvl' }, ` Lv${c.level}`)),
+    bar(hp(c), maxHp(c), 'dignity', `🎩 ${Math.floor(hp(c))}/${maxHp(c)}`),
+    ...extra,
+    statusIcons(c),
+  );
+}
+
+function pickTarget(app: App, key: string): void {
+  if (menu.kind !== 'target') return;
+  const a = menu.make(key);
+  menu = { kind: 'root' };
+  app.combatAction(a);
+}
+
+function setMenu(app: App, m: Menu): void {
+  menu = m;
+  app.renderCombat();
+}
+
+export function renderCombat(app: App, el: HTMLElement, b: Battle): void {
+  const actor = current(b);
+  const turnKey = `${b.round}:${b.turn}`;
+  if (menuFor !== turnKey) {
+    menu = { kind: 'root' };
+    menuFor = turnKey;
+  }
+  const targeting = menu.kind === 'target' ? menu.side : null;
+
+  const enemies = h('div', { class: 'side enemies' }, b.enemies.map((e) => card(app, b, e, targeting === 'enemy' && alive(e))));
+  const partyEl = h('div', { class: 'side party' }, b.party.map((c) => card(app, b, c, targeting === 'party' && alive(c))));
+  const log = h('div', { class: 'combat-log' }, b.log.slice(-12).map((l, i, arr) => h('div', { class: i === arr.length - 1 ? 'last' : '' }, l)));
+
+  let controls: HTMLElement;
+  if (b.phase === 'over') {
+    controls = resultPanel(app, b);
+  } else if (b.phase === 'input' && actor?.char) {
+    controls = actionPanel(app, b, actor);
+  } else {
+    controls = h('div', { class: 'controls waiting' }, actor ? `${actor.name}'s turn…` : '…');
+  }
+
+  el.replaceChildren(
+    h('div', { class: 'combat-head' }, h('span', null, b.hostile ? '☠️ Hostile Zone' : '⚔️ Encounter'), h('span', null, `Round ${b.round}`)),
+    enemies,
+    log,
+    partyEl,
+    controls,
+  );
+  const logEl = el.querySelector('.combat-log');
+  if (logEl) logEl.scrollTop = logEl.scrollHeight;
+}
+
+function actionPanel(app: App, b: Battle, actor: Combatant): HTMLElement {
+  const ch = actor.char!;
+  const s = app.s;
+  const head = h('div', { class: 'controls-head' }, `${actor.name}: what now?`);
+  const back = h('button', { class: 'btn ghost', onclick: () => setMenu(app, { kind: 'root' }) }, '← Back');
+
+  if (menu.kind === 'target') {
+    return h('div', { class: 'controls' }, h('div', { class: 'controls-head' }, menu.title), h('div', { class: 'hint' }, `Tap ${menu.side === 'enemy' ? 'an enemy' : 'an ally'} above.`), back);
+  }
+
+  if (menu.kind === 'abilities') {
+    const list = unlockedAbilities(ch).map((id) => {
+      const def = ABILITIES[id];
+      const cost = [
+        def.cost.caffeine ? `☕${def.cost.caffeine}` : '',
+        def.cost.patience ? `🧘${def.cost.patience}` : '',
+        def.cost.dignityPct ? `🎩${def.cost.dignityPct}%` : '',
+      ].filter(Boolean).join(' ');
+      const ok = canAfford(ch, id);
+      const onclick = () => {
+        if (def.target === 'enemy') setMenu(app, { kind: 'target', side: 'enemy', title: def.name, make: (t) => ({ type: 'ability', id, target: t }) });
+        else if (def.target === 'ally') setMenu(app, { kind: 'target', side: 'party', title: def.name, make: (t) => ({ type: 'ability', id, target: t }) });
+        else app.combatAction({ type: 'ability', id });
+      };
+      return h('button', { class: 'btn list', disabled: !ok, onclick }, h('b', null, def.name), h('span', { class: 'cost' }, cost), h('small', null, def.desc));
+    });
+    return h('div', { class: 'controls' }, head, h('div', { class: 'list-wrap' }, list), back);
+  }
+
+  if (menu.kind === 'items') {
+    const owned = Object.entries(s.inventory).filter(([id, n]) => n > 0 && ITEMS[id]?.kind === 'consumable');
+    const list = owned.length
+      ? owned.map(([id, n]) => {
+          const def = ITEMS[id];
+          return h(
+            'button',
+            { class: 'btn list', onclick: () => setMenu(app, { kind: 'target', side: 'party', title: def.name, make: (t) => ({ type: 'item', id, target: t }) }) },
+            h('b', null, `${def.icon} ${def.name} ×${n}`),
+            h('small', null, def.desc),
+          );
+        })
+      : [h('div', { class: 'hint' }, 'Your pockets are empty.')];
+    return h('div', { class: 'controls' }, head, h('div', { class: 'list-wrap' }, list), back);
+  }
+
+  const fleeOk = canFlee(b);
+  return h(
+    'div',
+    { class: 'controls' },
+    head,
+    h(
+      'div',
+      { class: 'action-grid' },
+      h('button', { class: 'btn big', onclick: () => setMenu(app, { kind: 'target', side: 'enemy', title: 'Attack', make: (t) => ({ type: 'attack', target: t }) }) }, '👊 Attack'),
+      h('button', { class: 'btn big', onclick: () => setMenu(app, { kind: 'abilities' }) }, '✨ Ability'),
+      h('button', { class: 'btn big', onclick: () => setMenu(app, { kind: 'items' }) }, '🎒 Item'),
+      h(
+        'button',
+        { class: 'btn big', disabled: !fleeOk, onclick: () => app.combatAction({ type: 'flee' }) },
+        '📞 Fake a Call',
+        h('small', null, fleeOk ? `${Math.round(fleeChance(ch) * 100)}%` : 'not vs boss'),
+      ),
+    ),
+  );
+}
+
+function resultPanel(app: App, b: Battle): HTMLElement {
+  const title = b.outcome === 'win' ? '🏆 Victory!' : b.outcome === 'fled' ? '🏃 You got away.' : '😖 Humiliated…';
+  const lines: (string | HTMLElement)[] = [];
+  if (b.outcome === 'win' && b.rewards) {
+    const r = b.rewards;
+    lines.push(`+${r.xp} XP each · +${r.coins} coins`);
+    if (r.items.length) lines.push(`Loot: ${r.items.map((i) => `${ITEMS[i].icon} ${ITEMS[i].name}`).join(', ')}`);
+    for (const m of r.messages) lines.push(h('b', null, `⭐ ${m}`));
+  }
+  if (b.outcome === 'lose') lines.push('You need time to recover your Dignity before facing the city again.');
+  return h(
+    'div',
+    { class: 'controls result' },
+    h('div', { class: 'controls-head' }, title),
+    lines.map((l) => h('div', null, l)),
+    h('button', { class: 'btn primary', onclick: () => app.endBattle() }, 'Continue'),
+  );
+}

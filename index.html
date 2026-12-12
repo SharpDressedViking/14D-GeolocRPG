@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#1b1d26" />
+    <title>Urban Quest</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☕</text></svg>" />
+  </head>
+  <body>
+    <div id="create" class="screen hidden"></div>
+    <div id="game" class="hidden">
+      <div id="map"></div>
+      <div id="hud"></div>
+      <div id="banners"></div>
+      <div id="nearby" class="hidden"></div>
+      <button id="btn-center" class="fab" aria-label="Center on me">◎</button>
+      <nav id="bottom-bar">
+        <button id="btn-party">🧑‍🤝‍🧑<span>Party</span></button>
+        <button id="btn-bag">🎒<span>Bag</span></button>
+        <button id="btn-quests">📜<span>Quests</span></button>
+        <button id="btn-menu">☰<span>Menu</span></button>
+      </nav>
+      <div id="debug" class="hidden"></div>
+      <div id="combat" class="hidden"></div>
+      <div id="sheet"></div>
+    </div>
+    <div id="toast"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

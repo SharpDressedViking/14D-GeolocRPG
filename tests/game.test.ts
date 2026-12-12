@@ -1,0 +1,199 @@
+import { describe, expect, it, beforeEach } from 'vitest';
+import { act, alive, current, rollEncounter, startBattle, stepAuto, type Battle } from '../src/combat';
+import { createCharacter, gainXp, maxStats, unlockedAbilities, canAffordProxy } from './helpers';
+import { CLASS_IDS } from '../src/data/classes';
+import { deserialize, newGame, serialize, tick, applyDefeat, isHumiliated } from '../src/state';
+import { processPosition } from '../src/walk';
+import { offset, setRng } from '../src/util';
+import { generateQuestOffers, onBattleWon, onVisit, turnInQuests } from '../src/quests';
+import { fakePois, parseOverpass } from '../src/pois';
+import type { GameState } from '../src/types';
+
+// deterministic PRNG
+function mulberry(seed: number) {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+beforeEach(() => setRng(mulberry(42)));
+
+const HOME = { lat: 45.4642, lon: 9.19 };
+
+describe('walking', () => {
+  it('ignores bad accuracy, noise and vehicles; counts walking', () => {
+    const s = newGame('T', 'bard');
+    const t0 = 1_000_000;
+    processPosition(s, { ...HOME, accuracy: 10, time: t0 }, true);
+    expect(processPosition(s, { ...offset(HOME, 30, 0), accuracy: 80, time: t0 + 20000 }, true).reason).toBe('accuracy');
+    expect(processPosition(s, { ...offset(HOME, 2, 0), accuracy: 10, time: t0 + 20000 }, true).reason).toBe('noise');
+    const walk = processPosition(s, { ...offset(HOME, 20, 0), accuracy: 10, time: t0 + 20000 }, true);
+    expect(walk.counted).toBeGreaterThan(19);
+    // 500 m in 20 s = 90 km/h
+    const car = processPosition(s, { ...offset(HOME, 520, 0), accuracy: 10, time: t0 + 40000 }, true);
+    expect(car.reason).toBe('speed');
+    expect(s.walk.total).toBeLessThan(25);
+  });
+
+  it('teleport moves without counting distance', () => {
+    const s = newGame('T', 'bard');
+    processPosition(s, { ...HOME, accuracy: 5, time: 0, simulated: true }, true);
+    processPosition(s, { ...offset(HOME, 900, 0), accuracy: 5, time: 1, simulated: true, teleport: true }, true);
+    expect(s.walk.total).toBe(0);
+  });
+
+  it('averages roughly one encounter per ~330 m', () => {
+    const s = newGame('T', 'bard');
+    let pos = HOME;
+    let t = 0;
+    let encounters = 0;
+    processPosition(s, { ...pos, accuracy: 5, time: t }, true);
+    for (let i = 0; i < 4000; i++) {
+      pos = offset(pos, 10, 0);
+      t += 7200; // 5 km/h
+      if (processPosition(s, { ...pos, accuracy: 5, time: t }, true).encounter) encounters++;
+    }
+    const perKm = encounters / (s.walk.total / 1000);
+    expect(perKm).toBeGreaterThan(2);
+    expect(perKm).toBeLessThan(4.5);
+  });
+});
+
+/** Simple autopilot: use the first affordable damaging ability sometimes, otherwise attack. */
+function autoplay(b: Battle, s: GameState, useAbilities: boolean): void {
+  let guard = 0;
+  while (b.phase !== 'over' && guard++ < 500) {
+    if (b.phase === 'auto') {
+      stepAuto(b, s);
+      continue;
+    }
+    const actor = current(b)!;
+    const target = b.enemies.find(alive)!;
+    const ch = actor.char!;
+    const abil = useAbilities ? unlockedAbilities(ch).find((id) => canAffordProxy(ch, id)) : undefined;
+    if (abil && ['vlookup', 'hornBlast', 'leftOnRead', 'passiveAggressive', 'roadRage', 'replyAll'].includes(abil)) {
+      act(b, s, { type: 'ability', id: abil, target: target.key });
+    } else if (abil === 'takeTwo' && ch.cur.dignity < maxStats(ch).dignity * 0.5) {
+      act(b, s, { type: 'ability', id: abil, target: actor.key });
+    } else {
+      act(b, s, { type: 'attack', target: target.key });
+    }
+  }
+  expect(b.phase).toBe('over');
+}
+
+describe('combat', () => {
+  it('a level-1 hero of each class usually wins a normal encounter', () => {
+    const rates: number[] = [];
+    for (const cls of CLASS_IDS) {
+      let wins = 0;
+      let lostPct = 0;
+      const N = 300;
+      for (let i = 0; i < N; i++) {
+        const s = newGame('T', cls);
+        const b = startBattle(s, rollEncounter(s));
+        autoplay(b, s, true);
+        if (b.outcome === 'win') wins++;
+        lostPct += 1 - s.player.cur.dignity / maxStats(s.player).dignity;
+      }
+      const rate = wins / N;
+      // eslint-disable-next-line no-console
+      console.log(`${cls}: win ${(rate * 100).toFixed(0)}%, avg Dignity lost ${((lostPct / N) * 100).toFixed(0)}%`);
+      rates.push(rate);
+    }
+    for (const r of rates) expect(r).toBeGreaterThan(0.85);
+  });
+
+  it('defeat costs 30% coins and humiliates for 30 minutes', () => {
+    const s = newGame('T', 'wizard');
+    s.coins = 100;
+    const now = 1_000_000;
+    applyDefeat(s, now);
+    expect(s.coins).toBe(70);
+    expect(isHumiliated(s, now + 29 * 60000)).toBe(true);
+    tick(s, now + 31 * 60000);
+    expect(isHumiliated(s, now + 31 * 60000)).toBe(false);
+    expect(s.player.cur.dignity).toBeGreaterThanOrEqual(Math.round(maxStats(s.player).dignity * 0.5));
+  });
+
+  it('companions fight and get back up after a win', () => {
+    const s = newGame('T', 'barbarian');
+    s.companions.push(createCharacter('Ugo', 'cleric'));
+    const b = startBattle(s, [{ id: 'pigeon', level: 1 }]);
+    b.party[1].char!.cur.dignity = 0; // KO before the fight
+    autoplay(b, s, false);
+    expect(b.outcome).toBe('win');
+    expect(s.companions[0].cur.dignity).toBe(1);
+  });
+
+  it('the boss cannot be fled', () => {
+    const s = newGame('T', 'bard');
+    const b = startBattle(s, [{ id: 'attendant', level: 1 }]);
+    while (b.phase === 'auto') stepAuto(b, s);
+    if (b.phase === 'input') expect(() => act(b, s, { type: 'flee' })).toThrow();
+  });
+});
+
+describe('progression', () => {
+  it('levels up and unlocks abilities at 3 and 5', () => {
+    const c = createCharacter('T', 'wizard');
+    expect(unlockedAbilities(c)).toHaveLength(1);
+    const msgs = gainXp(c, 2000);
+    expect(c.level).toBeGreaterThanOrEqual(5);
+    expect(unlockedAbilities(c)).toHaveLength(3);
+    expect(msgs.some((m) => m.includes('Reply All'))).toBe(true);
+  });
+});
+
+describe('quests', () => {
+  it('delivery is picked up and delivered on visit; pest control counts kills', () => {
+    const s = newGame('T', 'bard');
+    const pois = fakePois(HOME);
+    const tavern = pois.find((p) => p.type === 'tavern')!;
+    const offers = generateQuestOffers(tavern, pois, 1, 4);
+    expect(offers.length).toBeGreaterThan(0);
+    const delivery = offers.find((q) => q.kind === 'delivery');
+    if (delivery) {
+      s.quests.push(delivery);
+      onVisit(s, delivery.pickupPoi!);
+      expect(delivery.pickedUp).toBe(true);
+      const coins = s.coins;
+      onVisit(s, delivery.dropPoi!);
+      expect(s.coins).toBe(coins + delivery.rewardCoins);
+      expect(s.quests).not.toContain(delivery);
+    }
+    s.quests.push({ id: 'x', kind: 'pestControl', title: 'P', text: '', rewardCoins: 50, rewardXp: 10, enemyId: 'pigeon', count: 2, progress: 0, done: false });
+    onBattleWon(s, ['pigeon', 'pigeon', 'salesman']);
+    expect(s.quests[0].done).toBe(true);
+    turnInQuests(s);
+    expect(s.quests).toHaveLength(0);
+  });
+});
+
+describe('persistence and data', () => {
+  it('round-trips a save', () => {
+    const s = newGame('Ulfr', 'cleric');
+    s.coins = 123;
+    const back = deserialize(serialize(s));
+    expect(back.coins).toBe(123);
+    expect(back.player.name).toBe('Ulfr');
+    expect(() => deserialize('{"nope":1}')).toThrow();
+  });
+
+  it('parses Overpass results into places', () => {
+    const json = {
+      elements: [
+        { type: 'node', id: 1, lat: 45.4643, lon: 9.1901, tags: { amenity: 'cafe', name: 'Bar Roma' } },
+        { type: 'way', id: 2, center: { lat: 45.465, lon: 9.191 }, tags: { amenity: 'parking' } },
+        { type: 'node', id: 3, lat: 45.4644, lon: 9.1902, tags: { amenity: 'bench' } },
+      ],
+    };
+    const pois = parseOverpass(json, HOME);
+    expect(pois.map((p) => p.type)).toEqual(['tavern', 'hostile']);
+    expect(pois[1].name).toBe('Parking Lot');
+  });
+});

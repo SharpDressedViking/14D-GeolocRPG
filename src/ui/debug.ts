@@ -1,0 +1,113 @@
+import type { App } from '../app';
+import { gainXp } from '../character';
+import { rollEncounter } from '../combat';
+import { addLog, party } from '../state';
+import { formatDistance } from '../util';
+import { WALK } from '../walk';
+import { $, h, toast } from './dom';
+
+const WALK_MS = 1.39; // 5 km/h in m/s
+const TICK = 250;
+let holdTimer: number | undefined;
+let infoEl: HTMLElement | null = null;
+
+function startHold(app: App, north: number, east: number): void {
+  stopHold();
+  const step = () => {
+    const m = WALK_MS * app.s.settings.simSpeed * (TICK / 1000);
+    app.simStep(north * m, east * m);
+  };
+  step();
+  holdTimer = window.setInterval(step, TICK);
+}
+function stopHold(): void {
+  clearInterval(holdTimer);
+  holdTimer = undefined;
+}
+
+function padBtn(app: App, label: string, n: number, e: number): HTMLElement {
+  const b = h('button', { class: 'pad-btn' }, label);
+  b.addEventListener('pointerdown', (ev) => {
+    ev.preventDefault();
+    b.setPointerCapture(ev.pointerId);
+    startHold(app, n, e);
+  });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, stopHold);
+  return b;
+}
+
+export function renderDebug(app: App): void {
+  const root = $('#debug');
+  if (!app.s.settings.debug) {
+    stopHold();
+    root.classList.add('hidden');
+    root.replaceChildren();
+    infoEl = null;
+    return;
+  }
+  root.classList.remove('hidden');
+  if (!infoEl) {
+    infoEl = h('div', { class: 'dbg-info' });
+    const s = app.s;
+    const speeds = [1, 5, 20];
+    const speedBtn = h('button', { class: 'dbg-btn' }, `${s.settings.simSpeed}×`);
+    speedBtn.onclick = () => {
+      s.settings.simSpeed = speeds[(speeds.indexOf(s.settings.simSpeed) + 1) % speeds.length];
+      speedBtn.textContent = `${s.settings.simSpeed}×`;
+      app.changed();
+    };
+    const d = 0.7071;
+    const pad = h(
+      'div',
+      { class: 'pad' },
+      padBtn(app, '↖', d, -d), padBtn(app, '↑', 1, 0), padBtn(app, '↗', d, d),
+      padBtn(app, '←', 0, -1), speedBtn, padBtn(app, '→', 0, 1),
+      padBtn(app, '↙', -d, -d), padBtn(app, '↓', -1, 0), padBtn(app, '↘', -d, d),
+    );
+    const btn = (label: string, fn: () => void) => h('button', { class: 'dbg-btn', onclick: fn }, label);
+    const tools = h(
+      'div',
+      { class: 'dbg-tools' },
+      btn('⚔️ Fight', () => app.startEncounter(rollEncounter(s))),
+      btn('⏱️ Cooldowns', () => {
+        s.cooldowns = {};
+        s.tavernOffers = {};
+        app.changed();
+        toast('All cooldowns cleared.');
+      }),
+      btn('🪙 +100', () => {
+        s.coins += 100;
+        app.changed();
+      }),
+      btn('⭐ +50 XP', () => {
+        for (const c of party(s)) for (const m of gainXp(c, 50)) {
+          addLog(s, m);
+          toast(m);
+        }
+        app.changed();
+      }),
+      btn('😖 Unhumiliate', () => {
+        if (s.humiliatedUntil) s.humiliatedUntil = Date.now();
+        app.changed();
+      }),
+      btn(app.poiStatus === 'fake' ? '🗺️ Real POIs' : '🧪 Fake POIs', () => {
+        if (app.poiStatus === 'fake') app.useRealPois();
+        else app.useFakePois();
+        root.replaceChildren();
+        infoEl = null;
+        renderDebug(app);
+      }),
+    );
+    const collapse = h('button', { class: 'dbg-toggle' }, '🐞');
+    const body = h('div', { class: 'dbg-body' }, pad, tools, infoEl);
+    collapse.onclick = () => body.classList.toggle('hidden');
+    root.replaceChildren(collapse, body);
+  }
+  const w = app.s.walk;
+  const pos = app.pos;
+  infoEl.replaceChildren(
+    h('div', null, pos ? `${pos.lat.toFixed(5)}, ${pos.lon.toFixed(5)} ±${Math.round(pos.accuracy)}m` : 'no position'),
+    h('div', null, `Walked ${formatDistance(w.total)} · next roll in ${Math.ceil(WALK.rollEvery - w.sinceRoll)} m`),
+    h('div', null, `Places: ${app.pois.length} (${app.poiStatus}) · tap map = teleport`),
+  );
+}

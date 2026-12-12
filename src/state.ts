@@ -1,0 +1,134 @@
+import { clampToMax, createCharacter, maxStats, RESOURCES } from './character';
+import type { Character, ClassId, GameState } from './types';
+
+export const SAVE_VERSION = 1;
+const SAVE_KEY = 'urbanrpg.save';
+
+export const REGEN_PER_MIN = { dignity: 0.005, caffeine: 0.01, patience: 0.01 };
+export const DEFEAT_COIN_LOSS = 0.3;
+export const HUMILIATION_MS = 30 * 60 * 1000;
+export const MAX_COMPANIONS = 2;
+export const MAX_ACTIVE_QUESTS = 3;
+
+export function newGame(name: string, classId: ClassId): GameState {
+  const now = Date.now();
+  return {
+    version: SAVE_VERSION,
+    createdAt: now,
+    player: createCharacter(name, classId),
+    companions: [],
+    coins: 30,
+    inventory: { espresso: 2, croissant: 2 },
+    quests: [],
+    cooldowns: {},
+    tavernOffers: {},
+    humiliatedUntil: null,
+    lastRegenAt: now,
+    walk: { anchor: null, sinceRoll: 0, total: 0 },
+    log: [],
+    settings: { debug: false, simSpeed: 1 },
+    lastPos: null,
+  };
+}
+
+export function party(s: GameState): Character[] {
+  return [s.player, ...s.companions];
+}
+
+export function addLog(s: GameState, msg: string): void {
+  s.log.unshift(msg);
+  if (s.log.length > 50) s.log.length = 50;
+}
+
+export function isHumiliated(s: GameState, now = Date.now()): boolean {
+  return s.humiliatedUntil !== null && now < s.humiliatedUntil;
+}
+
+export function onCooldown(s: GameState, key: string, now = Date.now()): number {
+  const until = s.cooldowns[key];
+  return until && until > now ? until - now : 0;
+}
+
+export function setCooldown(s: GameState, key: string, ms: number, now = Date.now()): void {
+  s.cooldowns[key] = now + ms;
+}
+
+/**
+ * Applies real-time regeneration and ends humiliation when its timer has run out.
+ * Safe to call often; it only uses the time elapsed since the last call.
+ */
+export function tick(s: GameState, now = Date.now()): void {
+  if (s.humiliatedUntil !== null) {
+    if (now < s.humiliatedUntil) {
+      s.lastRegenAt = now;
+      return;
+    }
+    // Humiliation over: everyone back at 50% Dignity.
+    for (const c of party(s)) c.cur.dignity = Math.max(c.cur.dignity, Math.round(maxStats(c).dignity * 0.5));
+    s.humiliatedUntil = null;
+    addLog(s, 'You have recovered your Dignity. Mostly.');
+  }
+  const minutes = (now - s.lastRegenAt) / 60000;
+  if (minutes <= 0) return;
+  for (const c of party(s)) {
+    const m = maxStats(c);
+    for (const r of RESOURCES) c.cur[r] = Math.min(m[r], c.cur[r] + m[r] * REGEN_PER_MIN[r] * minutes);
+  }
+  s.lastRegenAt = now;
+}
+
+export function applyDefeat(s: GameState, now = Date.now()): number {
+  const lost = Math.floor(s.coins * DEFEAT_COIN_LOSS);
+  s.coins -= lost;
+  s.humiliatedUntil = now + HUMILIATION_MS;
+  for (const c of party(s)) c.cur.dignity = 0;
+  addLog(s, `Defeated! You lost ${lost} coins and are Humiliated.`);
+  return lost;
+}
+
+// ---------- persistence ----------
+
+export function serialize(s: GameState): string {
+  return JSON.stringify(s);
+}
+
+export function deserialize(text: string): GameState {
+  const data = JSON.parse(text);
+  if (!data || typeof data !== 'object' || !data.player) throw new Error('Not a valid save.');
+  return migrate(data);
+}
+
+function migrate(data: any): GameState {
+  const v = data.version ?? 0;
+  if (v > SAVE_VERSION) throw new Error(`Save is from a newer version (${v}).`);
+  // future migrations go here: if (v < 2) { ... }
+  const base = newGame(data.player.name ?? 'Hero', data.player.classId ?? 'bard');
+  const s: GameState = { ...base, ...data, version: SAVE_VERSION };
+  s.settings = { ...base.settings, ...(data.settings ?? {}) };
+  s.walk = { ...base.walk, ...(data.walk ?? {}) };
+  for (const c of party(s)) clampToMax(c);
+  return s;
+}
+
+export function save(s: GameState): void {
+  try {
+    localStorage.setItem(SAVE_KEY, serialize(s));
+  } catch (e) {
+    console.warn('Save failed', e);
+  }
+}
+
+export function load(): GameState | null {
+  const text = localStorage.getItem(SAVE_KEY);
+  if (!text) return null;
+  try {
+    return deserialize(text);
+  } catch (e) {
+    console.warn('Load failed', e);
+    return null;
+  }
+}
+
+export function wipeSave(): void {
+  localStorage.removeItem(SAVE_KEY);
+}

@@ -1,0 +1,590 @@
+import type { App } from '../app';
+import { applyItem } from '../combat';
+import { clampToMax, maxStats, randomCompanion, recruitCost, unlockedAbilities, xpToNext, RESOURCES } from '../character';
+import { ABILITIES, ABILITY_UNLOCK_LEVELS, CLASSES, MAX_LEVEL } from '../data/classes';
+import { TRAVEL_EVENTS, type TravelEvent } from '../data/events';
+import { ITEMS, type ItemKind } from '../data/items';
+import { COOLDOWNS_MS, PLACES } from '../data/places';
+import { rollEncounter } from '../combat';
+import { generateQuestOffers, questStatus, turnInQuests } from '../quests';
+import {
+  addLog, deserialize, isHumiliated, MAX_ACTIVE_QUESTS, MAX_COMPANIONS, onCooldown, party, save, serialize, setCooldown, wipeSave,
+} from '../state';
+import type { Character, GameState, Poi, TavernOffer } from '../types';
+import { chance, distance, formatDistance, formatDuration, pick, randInt } from '../util';
+import { bar, closeSheet, h, openSheet, toast } from './dom';
+
+// ---------- shared bits ----------
+
+function section(title: string, ...children: (Node | null | false)[]): HTMLElement {
+  return h('section', { class: 'panel-section' }, h('h3', null, title), ...children);
+}
+
+function memberLine(c: Character): HTMLElement {
+  const m = maxStats(c);
+  return h(
+    'div',
+    { class: 'member' },
+    h('div', { class: 'member-name' }, `${CLASSES[c.classId].icon} ${c.name}`, h('span', { class: 'lvl' }, ` Lv ${c.level} ${CLASSES[c.classId].name}`)),
+    h(
+      'div',
+      { class: 'member-bars' },
+      bar(c.cur.dignity, m.dignity, 'dignity thin', `🎩 ${Math.floor(c.cur.dignity)}/${m.dignity}`),
+      bar(c.cur.caffeine, m.caffeine, 'caffeine thin', `☕ ${Math.floor(c.cur.caffeine)}/${m.caffeine}`),
+      bar(c.cur.patience, m.patience, 'patience thin', `🧘 ${Math.floor(c.cur.patience)}/${m.patience}`),
+    ),
+  );
+}
+
+function addItem(s: GameState, id: string, n = 1): void {
+  s.inventory[id] = (s.inventory[id] ?? 0) + n;
+  if (s.inventory[id] <= 0) delete s.inventory[id];
+}
+
+// ---------- places ----------
+
+const travelEventFor = new Map<string, TravelEvent>();
+
+export function openPlace(app: App, poi: Poi): void {
+  const s = app.s;
+  const def = PLACES[poi.type];
+  const dist = app.pos ? distance(app.pos, poi) : Infinity;
+  const inRange = app.inRange.has(poi.id);
+  const body = h('div', { class: 'place' }, h('p', { class: 'muted' }, `${def.name} · ${def.desc}`));
+  const reopen = () => {
+    app.changed();
+    openPlace(app, poi);
+  };
+
+  if (!inRange) {
+    body.append(h('p', null, `You are ${formatDistance(dist)} away. Get within ${def.radius} m to use it.`));
+    if (s.settings.debug) {
+      body.append(h('button', { class: 'btn', onclick: () => { app.moveTo(poi.lat, poi.lon, { teleport: true }); openPlace(app, poi); } }, '🐞 Teleport here'));
+    }
+    openSheet(`${def.icon} ${poi.name}`, body);
+    return;
+  }
+  if (isHumiliated(s)) {
+    body.append(h('p', null, 'You are far too humiliated to show your face in here. Come back later.'));
+    openSheet(`${def.icon} ${poi.name}`, body);
+    return;
+  }
+
+  switch (poi.type) {
+    case 'tavern':
+      body.append(restSection(app, poi, reopen), questBoard(app, poi, reopen), recruitSection(app, poi, reopen), shopSection(app, poi, reopen));
+      break;
+    case 'alchemist':
+    case 'emporium':
+    case 'armorer':
+      body.append(shopSection(app, poi, reopen), sellSection(app, reopen));
+      break;
+    case 'guild':
+      body.append(handInSection(app, reopen), h('p', { class: 'muted' }, 'A sign reads: "Deposits: coming soon™".'));
+      break;
+    case 'travel':
+      body.append(travelSection(app, poi, reopen));
+      break;
+    case 'hostile': {
+      const cd = onCooldown(s, `hostile:${poi.id}`);
+      body.append(
+        cd
+          ? h('p', null, `Quiet, for now. Trouble returns in ${formatDuration(cd)}.`)
+          : h('button', { class: 'btn primary', onclick: () => app.startEncounter(rollEncounter(s, true), { hostile: true, zoneId: poi.id }) }, '⚔️ Look for trouble'),
+      );
+      break;
+    }
+  }
+  openSheet(`${def.icon} ${poi.name}`, body);
+}
+
+function restSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
+  const s = app.s;
+  const key = `rest:${poi.id}`;
+  const cd = onCooldown(s, key);
+  const btn = h(
+    'button',
+    {
+      class: 'btn',
+      disabled: cd > 0,
+      onclick: () => {
+        for (const c of party(s)) {
+          const m = maxStats(c);
+          c.cur.dignity = m.dignity;
+          c.cur.caffeine = m.caffeine;
+        }
+        setCooldown(s, key, COOLDOWNS_MS.rest);
+        addLog(s, `Rested at ${poi.name}.`);
+        toast('Dignity and Caffeine fully restored.');
+        reopen();
+      },
+    },
+    cd ? `Rest again in ${formatDuration(cd)}` : '🛋️ Rest (restore Dignity & Caffeine)',
+  );
+  return section('Rest', btn);
+}
+
+function tavernOffer(app: App, poi: Poi): TavernOffer {
+  const s = app.s;
+  const now = Date.now();
+  let offer = s.tavernOffers[poi.id];
+  if (!offer || offer.expires < now) {
+    const n = randInt(1, 2);
+    offer = {
+      expires: now + COOLDOWNS_MS.tavernOffers,
+      companions: Array.from({ length: n }, () => randomCompanion(s.player.level)),
+      quests: generateQuestOffers(poi, app.pois, s.player.level),
+    };
+    s.tavernOffers[poi.id] = offer;
+    // forget expired offers
+    for (const [k, o] of Object.entries(s.tavernOffers)) if (o.expires < now) delete s.tavernOffers[k];
+  }
+  return offer;
+}
+
+function handInSection(app: App, reopen: () => void): HTMLElement {
+  const s = app.s;
+  const ready = s.quests.filter((q) => q.done);
+  if (!ready.length) return section('Hand in quests', h('p', { class: 'muted' }, 'Nothing to hand in.'));
+  return section(
+    'Hand in quests',
+    h(
+      'button',
+      {
+        class: 'btn primary',
+        onclick: () => {
+          const msgs = turnInQuests(s);
+          for (const m of msgs) addLog(s, m);
+          toast(msgs.filter((m) => m.startsWith('Quest reward') || m.includes('level')).join(' ') || 'Done.');
+          reopen();
+        },
+      },
+      `📜 Hand in ${ready.length} completed quest${ready.length > 1 ? 's' : ''}`,
+    ),
+  );
+}
+
+function questBoard(app: App, poi: Poi, reopen: () => void): HTMLElement {
+  const s = app.s;
+  const offer = tavernOffer(app, poi);
+  const full = s.quests.length >= MAX_ACTIVE_QUESTS;
+  const list = offer.quests.length
+    ? offer.quests.map((q) =>
+        h(
+          'div',
+          { class: 'quest-card' },
+          h('b', null, q.title),
+          h('p', null, q.text),
+          h('div', { class: 'muted' }, `Reward: 🪙 ${q.rewardCoins} · ⭐ ${q.rewardXp} XP`),
+          h(
+            'button',
+            {
+              class: 'btn',
+              disabled: full,
+              onclick: () => {
+                s.quests.push(q);
+                offer.quests = offer.quests.filter((x) => x !== q);
+                addLog(s, `Quest accepted: ${q.title}.`);
+                reopen();
+              },
+            },
+            full ? `Max ${MAX_ACTIVE_QUESTS} active quests` : 'Accept',
+          ),
+        ),
+      )
+    : [h('p', { class: 'muted' }, 'No more jobs today. Come back later.')];
+  return h('div', null, handInSection(app, reopen), section('Quest board', ...list));
+}
+
+function recruitSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
+  const s = app.s;
+  const offer = tavernOffer(app, poi);
+  const full = s.companions.length >= MAX_COMPANIONS;
+  const list = offer.companions.length
+    ? offer.companions.map((c) => {
+        const cost = recruitCost(c);
+        return h(
+          'div',
+          { class: 'recruit' },
+          memberLine(c),
+          h('div', { class: 'muted' }, CLASSES[c.classId].style),
+          h(
+            'button',
+            {
+              class: 'btn',
+              disabled: full || s.coins < cost,
+              onclick: () => {
+                s.coins -= cost;
+                s.companions.push(c);
+                offer.companions = offer.companions.filter((x) => x !== c);
+                addLog(s, `${c.name} joined the party.`);
+                toast(`${c.name} joined the party!`);
+                reopen();
+              },
+            },
+            full ? 'Party full' : `Recruit for 🪙 ${cost}`,
+          ),
+        );
+      })
+    : [h('p', { class: 'muted' }, 'Nobody else is looking for work.')];
+  return section('Companions for hire', ...list);
+}
+
+function shopSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
+  const s = app.s;
+  const items = Object.values(ITEMS).filter((i) => i.soldAt.includes(poi.type));
+  if (!items.length) return section('Shop', h('p', { class: 'muted' }, 'Nothing for sale.'));
+  return section(
+    'Buy',
+    h(
+      'div',
+      { class: 'shop' },
+      items.map((it) =>
+        h(
+          'div',
+          { class: 'shop-row' },
+          h('div', null, h('b', null, `${it.icon} ${it.name}`), h('div', { class: 'muted' }, `${it.desc}${s.inventory[it.id] ? ` · owned ${s.inventory[it.id]}` : ''}`)),
+          h(
+            'button',
+            {
+              class: 'btn small',
+              disabled: s.coins < it.price,
+              onclick: () => {
+                s.coins -= it.price;
+                addItem(s, it.id);
+                toast(`Bought ${it.name}.`);
+                reopen();
+              },
+            },
+            `🪙 ${it.price}`,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+function sellSection(app: App, reopen: () => void): HTMLElement {
+  const s = app.s;
+  const owned = Object.entries(s.inventory).filter(([id, n]) => n > 0 && ITEMS[id]);
+  if (!owned.length) return section('Sell', h('p', { class: 'muted' }, 'Nothing to sell.'));
+  return section(
+    'Sell (50%)',
+    h(
+      'div',
+      { class: 'shop' },
+      owned.map(([id, n]) => {
+        const it = ITEMS[id];
+        const price = Math.floor(it.price / 2);
+        return h(
+          'div',
+          { class: 'shop-row' },
+          h('div', null, h('b', null, `${it.icon} ${it.name} ×${n}`)),
+          h(
+            'button',
+            {
+              class: 'btn small',
+              onclick: () => {
+                addItem(s, id, -1);
+                s.coins += price;
+                reopen();
+              },
+            },
+            `+🪙 ${price}`,
+          ),
+        );
+      }),
+    ),
+  );
+}
+
+function travelSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
+  const s = app.s;
+  const key = `travel:${poi.id}`;
+  const cd = onCooldown(s, key);
+  if (cd) return h('p', null, `Nothing happening here. Come back in ${formatDuration(cd)}.`);
+  let ev = travelEventFor.get(poi.id);
+  if (!ev) {
+    ev = pick(TRAVEL_EVENTS);
+    travelEventFor.set(poi.id, ev);
+  }
+  const event = ev;
+  return section(
+    event.title,
+    h('p', null, event.text),
+    ...event.choices.map((c) =>
+      h(
+        'button',
+        {
+          class: 'btn list',
+          onclick: () => {
+            const good = c.chance === undefined || chance(c.chance);
+            const res = good ? { outcome: c.outcome, effects: c.effects } : c.fail!;
+            const summary = applyEventEffects(s, res.effects);
+            setCooldown(s, key, COOLDOWNS_MS.travel);
+            travelEventFor.delete(poi.id);
+            addLog(s, `${event.title}: ${res.outcome}`);
+            app.changed();
+            openSheet(
+              `${PLACES.travel.icon} ${event.title}`,
+              h('div', null, h('p', null, res.outcome), h('p', { class: 'muted' }, summary || 'Nothing changes.'), h('button', { class: 'btn', onclick: () => closeSheet() }, 'OK')),
+            );
+          },
+        },
+        c.label,
+      ),
+    ),
+  );
+  void reopen;
+}
+
+function applyEventEffects(s: GameState, effects: Partial<Record<string, number>>): string {
+  const p = s.player;
+  const m = maxStats(p);
+  const parts: string[] = [];
+  const icons: Record<string, string> = { dignity: '🎩', caffeine: '☕', patience: '🧘', coins: '🪙' };
+  for (const [k, v] of Object.entries(effects)) {
+    if (!v) continue;
+    if (k === 'coins') {
+      const before = s.coins;
+      s.coins = Math.max(0, s.coins + v);
+      parts.push(`${icons.coins} ${s.coins - before >= 0 ? '+' : ''}${s.coins - before}`);
+    } else if ((RESOURCES as string[]).includes(k)) {
+      const r = k as keyof typeof m;
+      const before = p.cur[r];
+      p.cur[r] = Math.max(r === 'dignity' ? 1 : 0, Math.min(m[r], p.cur[r] + v));
+      const diff = Math.round(p.cur[r] - before);
+      parts.push(`${icons[k]} ${diff >= 0 ? '+' : ''}${diff}`);
+    }
+  }
+  return parts.join('  ');
+}
+
+// ---------- bottom bar sheets ----------
+
+export function openParty(app: App): void {
+  const s = app.s;
+  const body = h(
+    'div',
+    null,
+    party(s).map((c, i) => {
+      const abil = CLASSES[c.classId].abilities.map((id, k) => {
+        const unlocked = unlockedAbilities(c).includes(id);
+        return h('li', { class: unlocked ? '' : 'locked' }, h('b', null, ABILITIES[id].name), unlocked ? ` · ${ABILITIES[id].desc}` : ` · unlocks at Lv ${ABILITY_UNLOCK_LEVELS[k]}`);
+      });
+      return h(
+        'div',
+        { class: 'party-card' },
+        memberLine(c),
+        h('div', { class: 'muted' }, c.level >= MAX_LEVEL ? 'Max level' : `XP ${c.xp}/${xpToNext(c.level)}`),
+        h('ul', { class: 'abilities' }, abil),
+        h('div', { class: 'equip' }, slotButton(app, c, 'weapon'), slotButton(app, c, 'accessory')),
+        i > 0
+          ? h('button', {
+              class: 'btn ghost small',
+              onclick: () => {
+                if (!confirmTwice(`dismiss-${c.id}`)) return toast('Tap again to dismiss.');
+                if (c.weapon) addItem(s, c.weapon);
+                if (c.accessory) addItem(s, c.accessory);
+                s.companions = s.companions.filter((x) => x !== c);
+                addLog(s, `${c.name} left the party.`);
+                app.changed();
+                openParty(app);
+              },
+            }, 'Dismiss')
+          : null,
+      );
+    }),
+  );
+  openSheet('🧑‍🤝‍🧑 Party', body);
+}
+
+function slotButton(app: App, c: Character, slot: 'weapon' | 'accessory'): HTMLElement {
+  const cur = c[slot];
+  const label = cur ? `${ITEMS[cur].icon} ${ITEMS[cur].name}` : slot === 'weapon' ? '👊 Bare fists' : '— none —';
+  return h('button', { class: 'btn small slot', onclick: () => openEquip(app, c, slot) }, h('small', null, slot === 'weapon' ? 'Weapon' : 'Accessory'), ` ${label}`);
+}
+
+function openEquip(app: App, c: Character, slot: 'weapon' | 'accessory'): void {
+  const s = app.s;
+  const kind: ItemKind = slot;
+  const owned = Object.entries(s.inventory).filter(([id, n]) => n > 0 && ITEMS[id]?.kind === kind);
+  const done = () => {
+    clampToMax(c);
+    app.changed();
+    openParty(app);
+  };
+  const body = h(
+    'div',
+    null,
+    c[slot]
+      ? h('button', { class: 'btn list', onclick: () => { addItem(s, c[slot]!); c[slot] = null; done(); } }, 'Unequip')
+      : null,
+    owned.length
+      ? owned.map(([id]) =>
+          h(
+            'button',
+            {
+              class: 'btn list',
+              onclick: () => {
+                if (c[slot]) addItem(s, c[slot]!);
+                addItem(s, id, -1);
+                c[slot] = id;
+                done();
+              },
+            },
+            h('b', null, `${ITEMS[id].icon} ${ITEMS[id].name}`),
+            h('small', null, ITEMS[id].desc),
+          ),
+        )
+      : h('p', { class: 'muted' }, `No ${slot}s in your bag. Try an Armorer.`),
+  );
+  openSheet(`${c.name.split(' ')[0]}: ${slot}`, body);
+}
+
+export function openBag(app: App): void {
+  const s = app.s;
+  const owned = Object.entries(s.inventory).filter(([id, n]) => n > 0 && ITEMS[id]);
+  const body = h(
+    'div',
+    null,
+    h('p', { class: 'muted' }, `🪙 ${s.coins} coins`),
+    owned.length
+      ? owned.map(([id, n]) => {
+          const it = ITEMS[id];
+          const usable = it.kind === 'consumable' && !it.cureAll;
+          return h(
+            'div',
+            { class: 'shop-row' },
+            h('div', null, h('b', null, `${it.icon} ${it.name} ×${n}`), h('div', { class: 'muted' }, it.desc + (it.cureAll ? ' (combat only)' : ''))),
+            usable
+              ? h('div', { class: 'use-targets' }, party(s).map((c) =>
+                  h('button', {
+                    class: 'btn small',
+                    onclick: () => {
+                      applyItem(c, id);
+                      addItem(s, id, -1);
+                      toast(`${c.name.split(' ')[0]} used ${it.name}.`);
+                      app.changed();
+                      openBag(app);
+                    },
+                  }, c.name.split(' ')[0]),
+                ))
+              : null,
+          );
+        })
+      : h('p', { class: 'muted' }, 'Your bag is empty.'),
+  );
+  openSheet('🎒 Bag', body);
+}
+
+export function openQuests(app: App): void {
+  const s = app.s;
+  const body = h(
+    'div',
+    null,
+    s.quests.length
+      ? s.quests.map((q) =>
+          h(
+            'div',
+            { class: 'quest-card' + (q.done ? ' done' : '') },
+            h('b', null, q.title),
+            h('p', null, q.text),
+            h('div', { class: 'quest-status' }, questStatus(q)),
+            h('div', { class: 'muted' }, `Reward: 🪙 ${q.rewardCoins} · ⭐ ${q.rewardXp} XP`),
+            h('button', {
+              class: 'btn ghost small',
+              onclick: () => {
+                if (!confirmTwice(`abandon-${q.id}`)) return toast('Tap again to abandon.');
+                s.quests = s.quests.filter((x) => x !== q);
+                app.changed();
+                openQuests(app);
+              },
+            }, 'Abandon'),
+          ),
+        )
+      : h('p', { class: 'muted' }, 'No active quests. Visit a Tavern 🍺 to find work.'),
+  );
+  openSheet('📜 Quests', body);
+}
+
+export function openMenu(app: App): void {
+  const s = app.s;
+  const debugToggle = h('label', { class: 'toggle' }, h('input', {
+    type: 'checkbox',
+    checked: s.settings.debug,
+    onchange: (e: Event) => {
+      s.settings.debug = (e.target as HTMLInputElement).checked;
+      app.applyMode();
+      app.changed();
+    },
+  }), ' Debug mode (simulated position)');
+
+  const exportArea = h('textarea', { class: 'save-text', readonly: true, rows: 3 });
+  const importArea = h('textarea', { class: 'save-text', rows: 3, placeholder: 'Paste a save here…' });
+
+  const body = h(
+    'div',
+    null,
+    section('Settings', debugToggle,
+      h('button', { class: 'btn small', onclick: () => { app.useRealPois(); closeSheet(); } }, '🔄 Reload places'),
+    ),
+    section('Save',
+      h('p', { class: 'muted' }, 'The game saves automatically on this device. Export a copy before uninstalling or clearing browser data.'),
+      h('button', {
+        class: 'btn small',
+        onclick: async () => {
+          save(s);
+          exportArea.value = serialize(s);
+          exportArea.select();
+          try {
+            await navigator.clipboard.writeText(exportArea.value);
+            toast('Save copied to clipboard.');
+          } catch {
+            toast('Select the text and copy it.');
+          }
+        },
+      }, '📤 Export'),
+      exportArea,
+      importArea,
+      h('button', {
+        class: 'btn small',
+        onclick: () => {
+          try {
+            const ns = deserialize(importArea.value.trim());
+            save(ns);
+            location.reload();
+          } catch (e) {
+            toast(`Import failed: ${(e as Error).message}`);
+          }
+        },
+      }, '📥 Import (replaces current game)'),
+    ),
+    section('Log', h('div', { class: 'log' }, s.log.slice(0, 20).map((l) => h('div', null, l)))),
+    section('Danger zone',
+      h('button', {
+        class: 'btn ghost small',
+        onclick: () => {
+          if (!confirmTwice('reset')) return toast('Tap again to delete your character forever.');
+          wipeSave();
+          location.reload();
+        },
+      }, '🗑️ New game (deletes save)'),
+    ),
+    h('p', { class: 'muted small' }, 'Map data © OpenStreetMap contributors.'),
+  );
+  openSheet('☰ Menu', body);
+}
+
+let confirmKey = '';
+let confirmAt = 0;
+function confirmTwice(key: string): boolean {
+  const now = Date.now();
+  if (confirmKey === key && now - confirmAt < 3000) {
+    confirmKey = '';
+    return true;
+  }
+  confirmKey = key;
+  confirmAt = now;
+  return false;
+}
