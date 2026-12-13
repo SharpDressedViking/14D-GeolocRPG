@@ -82,6 +82,9 @@ export interface WalkState {
   anchor: { lat: number; lon: number; t: number } | null;
   sinceRoll: number; // metres accumulated toward the next encounter roll
   total: number; // metres walked, lifetime
+  day: string; // local date (YYYY-MM-DD) that `today` refers to
+  today: number; // metres walked on `day`
+  goalsClaimed: number; // how many DAILY_GOALS were awarded on `day`
 }
 
 export interface GameState {

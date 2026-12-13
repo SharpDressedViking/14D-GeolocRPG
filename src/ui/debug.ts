@@ -3,7 +3,7 @@ import { gainXp } from '../character';
 import { rollEncounter } from '../combat';
 import { addLog, party } from '../state';
 import { formatDistance } from '../util';
-import { WALK } from '../walk';
+import { nextDailyGoal, WALK } from '../walk';
 import { $, h, toast } from './dom';
 
 const WALK_MS = 1.39; // 5 km/h in m/s
@@ -108,6 +108,7 @@ export function renderDebug(app: App): void {
   infoEl.replaceChildren(
     h('div', null, pos ? `${pos.lat.toFixed(5)}, ${pos.lon.toFixed(5)} ±${Math.round(pos.accuracy)}m` : 'no position'),
     h('div', null, `Walked ${formatDistance(w.total)} · next roll in ${Math.ceil(WALK.rollEvery - w.sinceRoll)} m`),
+    h('div', null, `Today ${formatDistance(nextDailyGoal(app.s)?.today ?? w.today)} · next goal ${nextDailyGoal(app.s) ? formatDistance(nextDailyGoal(app.s)!.metres) : 'done'}`),
     h('div', null, `Places: ${app.pois.length} (${app.poiStatus}) · tap map = teleport`),
   );
 }

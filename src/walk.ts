@@ -1,9 +1,14 @@
+import { gainXp, maxStats } from './character';
+import { DAILY_GOALS, FINDS, type FindDef } from './data/finds';
+import { ITEMS } from './data/items';
+import { party } from './state';
 import type { GameState } from './types';
-import { chance, distance } from './util';
+import { chance, distance, formatDistance, rand, randInt } from './util';
 
 export const WALK = {
   rollEvery: 50, // metres
   encounterChance: 0.15,
+  findChance: 0.05, // per roll without an encounter: about one find per km
   minStep: 5, // metres; smaller moves are GPS noise
   maxSpeedKmh: 25, // faster moves (vehicles) don't count
   maxAccuracy: 50, // metres; worse fixes are ignored
@@ -24,6 +29,10 @@ export interface WalkResult {
   accepted: boolean;
   counted: number;
   encounter: boolean;
+  /** Something found along the way (already applied to the state). */
+  find?: string;
+  /** Daily goal messages (already applied to the state). */
+  daily?: string[];
   reason?: 'accuracy' | 'noise' | 'speed' | 'teleport';
 }
 
@@ -49,14 +58,91 @@ export function processPosition(s: GameState, p: PositionUpdate, canEncounter: b
   }
 
   w.total += d;
+  const daily = addDailyDistance(s, d, p.time);
   let encounter = false;
+  let find: string | undefined;
   if (canEncounter) {
     w.sinceRoll += d;
     while (w.sinceRoll >= WALK.rollEvery) {
       w.sinceRoll -= WALK.rollEvery;
-      if (!encounter && chance(WALK.encounterChance)) encounter = true;
+      if (encounter || find) continue;
+      if (chance(WALK.encounterChance)) encounter = true;
+      else if (chance(WALK.findChance)) find = applyFind(s, pickFind());
     }
     if (encounter) w.sinceRoll = 0;
   }
-  return { accepted: true, counted: d, encounter };
+  return { accepted: true, counted: d, encounter, find, daily: daily.length ? daily : undefined };
+}
+
+export function localDay(time: number): string {
+  const d = new Date(time);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Adds distance to today's total, resetting at local midnight, and awards daily goals reached. */
+export function addDailyDistance(s: GameState, metres: number, time: number): string[] {
+  const w = s.walk;
+  const day = localDay(time);
+  if (w.day !== day) {
+    w.day = day;
+    w.today = 0;
+    w.goalsClaimed = 0;
+  }
+  w.today += metres;
+  const msgs: string[] = [];
+  while (w.goalsClaimed < DAILY_GOALS.length && w.today >= DAILY_GOALS[w.goalsClaimed].metres) {
+    const g = DAILY_GOALS[w.goalsClaimed];
+    w.goalsClaimed++;
+    s.coins += g.coins;
+    let reward = `🪙 +${g.coins}, ⭐ +${g.xp} XP`;
+    if (g.item) {
+      s.inventory[g.item] = (s.inventory[g.item] ?? 0) + 1;
+      reward += `, ${ITEMS[g.item].icon} ${ITEMS[g.item].name}`;
+    }
+    msgs.push(`🚶 Daily walk: ${formatDistance(g.metres)} today! ${reward}`);
+    for (const c of party(s)) msgs.push(...gainXp(c, g.xp));
+  }
+  return msgs;
+}
+
+/** Next daily goal not yet reached, or null when all are done today. */
+export function nextDailyGoal(s: GameState, now = Date.now()): { metres: number; today: number } | null {
+  const today = s.walk.day === localDay(now) ? s.walk.today : 0;
+  const claimed = s.walk.day === localDay(now) ? s.walk.goalsClaimed : 0;
+  const g = DAILY_GOALS[claimed];
+  return g ? { metres: g.metres, today } : null;
+}
+
+function pickFind(): FindDef {
+  const total = FINDS.reduce((a, f) => a + f.weight, 0);
+  let r = rand() * total;
+  for (const f of FINDS) if ((r -= f.weight) < 0) return f;
+  return FINDS[0];
+}
+
+/** Applies a find to the state and returns the message to show. */
+export function applyFind(s: GameState, f: FindDef): string {
+  let reward = '';
+  if (f.coins) {
+    const n = randInt(f.coins[0], f.coins[1]);
+    s.coins += n;
+    reward = `🪙 +${n}`;
+  }
+  if (f.item) {
+    s.inventory[f.item] = (s.inventory[f.item] ?? 0) + 1;
+    reward = `${ITEMS[f.item].icon} ${ITEMS[f.item].name}`;
+  }
+  if (f.effects) {
+    const p = s.player;
+    const m = maxStats(p);
+    const icons = { dignity: '🎩', caffeine: '☕', patience: '🧘' };
+    reward = Object.entries(f.effects)
+      .map(([k, v]) => {
+        const r = k as keyof typeof icons;
+        p.cur[r] = Math.min(m[r], p.cur[r] + v!);
+        return `${icons[r]} +${v}`;
+      })
+      .join(' ');
+  }
+  return `🔎 ${f.text} ${reward}`;
 }

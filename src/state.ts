@@ -24,7 +24,7 @@ export function newGame(name: string, classId: ClassId): GameState {
     tavernOffers: {},
     humiliatedUntil: null,
     lastRegenAt: now,
-    walk: { anchor: null, sinceRoll: 0, total: 0 },
+    walk: { anchor: null, sinceRoll: 0, total: 0, day: '', today: 0, goalsClaimed: 0 },
     log: [],
     settings: { debug: false, simSpeed: 1 },
     lastPos: null,

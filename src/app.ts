@@ -118,6 +118,11 @@ export class App {
     this.dirty = true;
     this.ensurePois();
     this.updateRange();
+    for (const m of [...(res.daily ?? []), ...(res.find ? [res.find] : [])]) {
+      addLog(this.s, m);
+      toast(m, 4000);
+    }
+    if (res.daily || res.find) navigator.vibrate?.(60);
     if (res.encounter && !this.battle && !humiliated) this.startEncounter(rollEncounter(this.s));
     this.renderHud();
     renderDebug(this);

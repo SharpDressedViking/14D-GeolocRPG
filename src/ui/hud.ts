@@ -3,7 +3,8 @@ import { maxStats, xpToNext } from '../character';
 import { CLASSES, MAX_LEVEL } from '../data/classes';
 import { PLACES } from '../data/places';
 import { isHumiliated, party } from '../state';
-import { distance, formatDuration } from '../util';
+import { distance, formatDistance, formatDuration } from '../util';
+import { nextDailyGoal } from '../walk';
 import { $, bar, h } from './dom';
 import { openPlace } from './panels';
 
@@ -36,6 +37,7 @@ export function renderHud(app: App): void {
       bar(p.cur.caffeine, m.caffeine, 'caffeine', `☕ ${Math.floor(p.cur.caffeine)}/${m.caffeine}`),
       bar(p.cur.patience, m.patience, 'patience', `🧘 ${Math.floor(p.cur.patience)}/${m.patience}`),
     ),
+    walkLine(s),
     s.companions.length
       ? h(
           'div',
@@ -82,4 +84,12 @@ export function renderHud(app: App): void {
     near.replaceChildren();
     near.classList.add('hidden');
   }
+}
+
+function walkLine(s: App['s']): HTMLElement {
+  const g = nextDailyGoal(s);
+  const km = (m: number) => (m / 1000).toFixed(1);
+  const text = g ? `🚶 Today ${km(g.today)} / ${km(g.metres)} km` : `🚶 Today ${formatDistance(s.walk.today)} · daily goals done ✓`;
+  const pct = g ? Math.min(100, (g.today / g.metres) * 100) : 100;
+  return h('div', { class: 'hud-walk' }, h('div', { class: 'hud-walk-fill', style: `width:${pct}%` }), h('span', null, text));
 }

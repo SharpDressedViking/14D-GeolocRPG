@@ -73,9 +73,12 @@ h1, h2, h3 { margin: 0; }
 .xp { color: var(--muted); font-weight: 400; font-size: 0.8em; }
 .hud-coins { font-weight: 700; }
 .hud-bars { display: flex; gap: 6px; }
+.hud-walk { position: relative; margin-top: 5px; height: 14px; border-radius: 7px; background: rgba(255,255,255,0.08); overflow: hidden; font-size: 10px; line-height: 14px; text-align: center; }
+.hud-walk-fill { position: absolute; inset: 0 auto 0 0; background: rgba(120,200,140,0.35); }
+.hud-walk span { position: relative; }
 .hud-party { display: flex; gap: 8px; margin-top: 6px; font-size: 11px; }
 .hud-party .mini { flex: 1; display: flex; gap: 4px; align-items: center; }
-#banners { position: absolute; top: calc(92px + var(--safe-top)); left: 10px; right: 10px; z-index: 499; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
+#banners { position: absolute; top: calc(112px + var(--safe-top)); left: 10px; right: 10px; z-index: 499; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
 .banner { background: rgba(38,41,56,0.95); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
 .banner.humiliated { background: #6b2a3a; }
 .banner.subtle { opacity: 0.85; }

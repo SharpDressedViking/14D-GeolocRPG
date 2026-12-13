@@ -265,3 +265,30 @@ describe('place subtypes', () => {
     expect(q.text).toContain(q.dropPoi!.name);
   });
 });
+
+describe('walking rewards', () => {
+  it('finds are rare (~1 per km) and daily goals pay once per day', () => {
+    const s = newGame('T', 'bard');
+    let pos = HOME;
+    let t = new Date(2026, 11, 13, 9, 0).getTime();
+    let finds = 0;
+    const daily: string[] = [];
+    processPosition(s, { ...pos, accuracy: 5, time: t }, true);
+    for (let i = 0; i < 4000; i++) {
+      pos = offset(pos, 10, 0);
+      t += 7200;
+      const r = processPosition(s, { ...pos, accuracy: 5, time: t }, true);
+      if (r.find) finds++;
+      if (r.daily) daily.push(...r.daily.filter((m) => m.startsWith('🚶')));
+    }
+    const perKm = finds / (s.walk.total / 1000);
+    expect(perKm).toBeGreaterThan(0.4);
+    expect(perKm).toBeLessThan(1.8);
+    // 40 km over ~8 hours, same day: both goals, once each
+    expect(daily.length).toBe(2);
+    // next day resets
+    const r = processPosition(s, { ...offset(pos, 10, 0), accuracy: 5, time: t + 24 * 3600 * 1000, simulated: true }, true);
+    expect(s.walk.today).toBeLessThan(20);
+    expect(r.daily).toBeUndefined();
+  });
+});
