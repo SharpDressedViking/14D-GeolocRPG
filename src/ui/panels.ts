@@ -50,7 +50,7 @@ export function openPlace(app: App, poi: Poi): void {
   const def = PLACES[poi.type];
   const dist = app.pos ? distance(app.pos, poi) : Infinity;
   const inRange = app.inRange.has(poi.id);
-  const body = h('div', { class: 'place' }, h('p', { class: 'muted' }, `${def.name} · ${def.desc}`));
+  const body = h('div', { class: 'place' }, h('p', { class: 'muted' }, `${def.name}${poi.kind ? ` (${poi.kind})` : ''} · ${def.desc}`));
   const reopen = () => {
     app.changed();
     openPlace(app, poi);

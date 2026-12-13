@@ -196,4 +196,22 @@ describe('persistence and data', () => {
     expect(pois.map((p) => p.type)).toEqual(['tavern', 'hostile']);
     expect(pois[1].name).toBe('Parking Lot');
   });
+
+  it('keeps specific amenities over transport tags and marks landmark-named stops', () => {
+    const near = (id: number, tags: Record<string, string>) => ({ type: 'node', id, lat: 45.4643 + id * 1e-5, lon: 9.1901, tags });
+    const json = {
+      elements: [
+        near(1, { amenity: 'post_office', name: 'Poste Italiane', public_transport: 'station' }),
+        near(2, { amenity: 'pharmacy', name: 'Farmacia Centrale', highway: 'bus_stop' }),
+        near(3, { highway: 'bus_stop', public_transport: 'platform', name: 'Poste' }),
+        near(4, { highway: 'bus_stop', name: 'Farmacia Comunale' }),
+      ],
+    };
+    const pois = parseOverpass(json, HOME);
+    const byId = Object.fromEntries(pois.map((p) => [p.id, p]));
+    expect(byId['node/1']).toMatchObject({ type: 'guild', kind: 'Post office', name: 'Poste Italiane' });
+    expect(byId['node/2']).toMatchObject({ type: 'alchemist', kind: 'Pharmacy', name: 'Farmacia Centrale' });
+    expect(byId['node/3']).toMatchObject({ type: 'travel', kind: 'Bus stop', name: 'Stop: Poste' });
+    expect(byId['node/4']).toMatchObject({ type: 'travel', kind: 'Bus stop', name: 'Stop: Farmacia Comunale' });
+  });
 });

@@ -40,6 +40,8 @@ export interface Poi {
   id: string; // e.g. "node/123"
   name: string;
   type: PlaceType;
+  /** Real-world kind from OSM tags, e.g. "Bus stop", "Post office". */
+  kind?: string;
   lat: number;
   lon: number;
   fake?: boolean;

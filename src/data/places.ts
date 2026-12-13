@@ -40,3 +40,20 @@ export function placeTypeFromTags(tags: Record<string, string>): PlaceType | nul
   if (tags.landuse === 'industrial' || a === 'parking' || tags.leisure === 'park') return 'hostile';
   return null;
 }
+
+const KIND_LABELS: [string, string, string][] = [
+  ['amenity', 'cafe', 'Café'], ['amenity', 'bar', 'Bar'], ['amenity', 'pub', 'Pub'],
+  ['amenity', 'pharmacy', 'Pharmacy'], ['shop', 'chemist', 'Chemist'],
+  ['shop', 'supermarket', 'Supermarket'], ['shop', 'convenience', 'Convenience store'], ['shop', 'bakery', 'Bakery'],
+  ['shop', 'hardware', 'Hardware store'], ['shop', 'tobacco', 'Tobacconist'], ['shop', 'stationery', 'Stationery'],
+  ['amenity', 'bank', 'Bank'], ['amenity', 'post_office', 'Post office'],
+  ['highway', 'bus_stop', 'Bus stop'], ['railway', 'station', 'Station'], ['public_transport', 'station', 'Station'],
+  ['landuse', 'industrial', 'Industrial area'], ['amenity', 'parking', 'Parking'], ['leisure', 'park', 'Park'],
+];
+
+/** Human label of the real-world thing behind the tags (same priority as placeTypeFromTags). */
+export function kindFromTags(tags: Record<string, string>): string | undefined {
+  const type = placeTypeFromTags(tags);
+  if (!type) return undefined;
+  return KIND_LABELS.find(([k, v]) => tags[k] === v && placeTypeFromTags({ [k]: v }) === type)?.[2];
+}

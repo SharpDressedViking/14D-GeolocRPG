@@ -1,10 +1,10 @@
-import { PLACES, placeTypeFromTags } from './data/places';
+import { PLACES, kindFromTags, placeTypeFromTags } from './data/places';
 import type { PlaceType, Poi } from './types';
 import { distance, offset } from './util';
 
 export const POI_RADIUS = 500;
 export const REFETCH_DISTANCE = 250;
-const CACHE_KEY = 'urbanrpg.poiCache';
+const CACHE_KEY = 'urbanrpg.poiCache.v2'; // v2: POIs carry `kind`, bus stops prefixed
 const CACHE_TTL = 24 * 60 * 60 * 1000;
 const ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
@@ -54,8 +54,12 @@ export function parseOverpass(json: any, center: { lat: number; lon: number }): 
       if (tags.amenity === 'parking') name = 'Parking Lot';
       else if (tags.landuse === 'industrial') name = 'Industrial Wasteland';
       else name = UNNAMED[type];
+    } else if (type === 'travel' && tags.highway === 'bus_stop') {
+      // In OSM (esp. Italy) bus stops are often named after a nearby landmark
+      // ("Poste", "Farmacia ..."): make it obvious this is the stop, not the landmark.
+      name = `Stop: ${name}`;
     }
-    out.push({ id: `${el.type}/${el.id}`, name, type, lat, lon });
+    out.push({ id: `${el.type}/${el.id}`, name, type, kind: kindFromTags(tags), lat, lon });
   }
   return capPerType(out, center);
 }
