@@ -7,6 +7,7 @@ import { processPosition } from '../src/walk';
 import { offset, setRng } from '../src/util';
 import { generateQuestOffers, onBattleWon, onVisit, turnInQuests } from '../src/quests';
 import { fakePois, parseOverpass } from '../src/pois';
+import { REST_PROFILES, restProfile } from '../src/data/places';
 import type { GameState } from '../src/types';
 
 // deterministic PRNG
@@ -214,8 +215,21 @@ describe('persistence and data', () => {
     expect(byId['node/1']).toMatchObject({ type: 'guild', kind: 'Post office', name: 'Poste Italiane' });
     expect(byId['node/2']).toMatchObject({ type: 'alchemist', kind: 'Pharmacy', name: 'Farmacia Centrale' });
     expect(byId['node/3']).toMatchObject({ type: 'travel', kind: 'Bus stop', name: 'Stop: Poste' });
+    expect(restProfile(byId['node/5'].kind).restore.dignity).toBe(1);
     expect(byId['node/5']).toMatchObject({ type: 'tavern', kind: 'Restaurant' });
     expect(byId['node/6']).toMatchObject({ type: 'tavern', kind: 'Ice cream' });
     expect(byId['node/4']).toMatchObject({ type: 'travel', kind: 'Bus stop', name: 'Stop: Farmacia Comunale' });
+  });
+});
+
+describe('tavern rest profiles', () => {
+  it('each kind has a signature resource but restores everything a bit', () => {
+    for (const p of [...Object.values(REST_PROFILES), restProfile(undefined)]) {
+      const v = Object.values(p.restore);
+      expect(Math.min(...v)).toBeGreaterThanOrEqual(0.4);
+      expect(Math.max(...v)).toBeLessThanOrEqual(1);
+    }
+    expect(restProfile('Bar').restore.caffeine).toBe(1);
+    expect(restProfile('Pub').restore.patience).toBe(1);
   });
 });

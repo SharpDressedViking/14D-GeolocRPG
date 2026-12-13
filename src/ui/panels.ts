@@ -4,7 +4,7 @@ import { clampToMax, maxStats, randomCompanion, recruitCost, unlockedAbilities, 
 import { ABILITIES, ABILITY_UNLOCK_LEVELS, CLASSES, MAX_LEVEL } from '../data/classes';
 import { TRAVEL_EVENTS, type TravelEvent } from '../data/events';
 import { ITEMS, type ItemKind } from '../data/items';
-import { COOLDOWNS_MS, PLACES } from '../data/places';
+import { COOLDOWNS_MS, PLACES, restProfile } from '../data/places';
 import { rollEncounter } from '../combat';
 import { generateQuestOffers, questStatus, turnInQuests } from '../quests';
 import {
@@ -102,6 +102,9 @@ function restSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
   const s = app.s;
   const key = `rest:${poi.id}`;
   const cd = onCooldown(s, key);
+  const prof = restProfile(poi.kind);
+  const icons = { dignity: '🎩', caffeine: '☕', patience: '🧘' } as const;
+  const restSummary = RESOURCES.map((r) => `${icons[r]} ${Math.round(prof.restore[r] * 100)}%`).join(' ');
   const btn = h(
     'button',
     {
@@ -110,16 +113,15 @@ function restSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
       onclick: () => {
         for (const c of party(s)) {
           const m = maxStats(c);
-          c.cur.dignity = m.dignity;
-          c.cur.caffeine = m.caffeine;
+          for (const r of RESOURCES) c.cur[r] = Math.min(m[r], c.cur[r] + Math.round(m[r] * prof.restore[r]));
         }
         setCooldown(s, key, COOLDOWNS_MS.rest);
-        addLog(s, `Rested at ${poi.name}.`);
-        toast('Dignity and Caffeine fully restored.');
+        addLog(s, `${prof.label} at ${poi.name}.`);
+        toast(`${prof.label}: ${restSummary}.`);
         reopen();
       },
     },
-    cd ? `Rest again in ${formatDuration(cd)}` : '🛋️ Rest (restore Dignity & Caffeine)',
+    cd ? `Rest again in ${formatDuration(cd)}` : `🛋️ ${prof.label} (${restSummary})`,
   );
   return section('Rest', btn);
 }

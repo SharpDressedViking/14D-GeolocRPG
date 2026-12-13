@@ -1,4 +1,4 @@
-import type { PlaceType } from '../types';
+import type { PlaceType, ResourceId } from '../types';
 
 export interface PlaceDef {
   type: PlaceType;
@@ -57,4 +57,20 @@ export function kindFromTags(tags: Record<string, string>): string | undefined {
   const type = placeTypeFromTags(tags);
   if (!type) return undefined;
   return KIND_LABELS.find(([k, v]) => tags[k] === v && placeTypeFromTags({ [k]: v }) === type)?.[2];
+}
+
+type RestProfile = { label: string; restore: Record<ResourceId, number> };
+
+/** Rest at a tavern: fraction of max restored, by real-world kind. Each kind has a signature resource, but restores everything a bit. */
+export const REST_PROFILES: Record<string, RestProfile> = {
+  'Café': { label: 'Espresso break', restore: { caffeine: 1, dignity: 0.6, patience: 0.5 } },
+  Bar: { label: 'Espresso break', restore: { caffeine: 1, dignity: 0.6, patience: 0.5 } },
+  Pub: { label: 'Pint and a moan', restore: { patience: 1, dignity: 0.6, caffeine: 0.5 } },
+  Restaurant: { label: 'Proper meal', restore: { dignity: 1, caffeine: 0.6, patience: 0.5 } },
+  'Ice cream': { label: 'Gelato therapy', restore: { dignity: 0.8, patience: 0.8, caffeine: 0.4 } },
+};
+const DEFAULT_REST: RestProfile = { label: 'Rest', restore: { dignity: 0.8, caffeine: 0.8, patience: 0.5 } };
+
+export function restProfile(kind?: string): RestProfile {
+  return (kind && REST_PROFILES[kind]) || DEFAULT_REST;
 }
