@@ -31,7 +31,7 @@ export const COOLDOWNS_MS = {
 export function placeTypeFromTags(tags: Record<string, string>): PlaceType | null {
   const a = tags.amenity;
   const s = tags.shop;
-  if (a === 'cafe' || a === 'bar' || a === 'pub') return 'tavern';
+  if (a === 'cafe' || a === 'bar' || a === 'pub' || a === 'restaurant' || a === 'ice_cream' || s === 'ice_cream') return 'tavern';
   if (a === 'pharmacy' || s === 'chemist') return 'alchemist';
   if (s === 'supermarket' || s === 'convenience' || s === 'bakery') return 'emporium';
   if (s === 'hardware' || s === 'tobacco' || s === 'stationery') return 'armorer';
@@ -43,6 +43,7 @@ export function placeTypeFromTags(tags: Record<string, string>): PlaceType | nul
 
 const KIND_LABELS: [string, string, string][] = [
   ['amenity', 'cafe', 'Café'], ['amenity', 'bar', 'Bar'], ['amenity', 'pub', 'Pub'],
+  ['amenity', 'restaurant', 'Restaurant'], ['amenity', 'ice_cream', 'Ice cream'], ['shop', 'ice_cream', 'Ice cream'],
   ['amenity', 'pharmacy', 'Pharmacy'], ['shop', 'chemist', 'Chemist'],
   ['shop', 'supermarket', 'Supermarket'], ['shop', 'convenience', 'Convenience store'], ['shop', 'bakery', 'Bakery'],
   ['shop', 'hardware', 'Hardware store'], ['shop', 'tobacco', 'Tobacconist'], ['shop', 'stationery', 'Stationery'],

@@ -4,7 +4,7 @@ import { distance, offset } from './util';
 
 export const POI_RADIUS = 500;
 export const REFETCH_DISTANCE = 250;
-const CACHE_KEY = 'urbanrpg.poiCache.v2'; // v2: POIs carry `kind`, bus stops prefixed
+const CACHE_KEY = 'urbanrpg.poiCache.v3'; // v3: restaurants & ice cream as taverns
 const CACHE_TTL = 24 * 60 * 60 * 1000;
 const ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
@@ -12,7 +12,7 @@ const ENDPOINTS = [
 ];
 /** Max places kept per type (nearest first), so busy areas stay readable. */
 const PER_TYPE_CAP: Record<PlaceType, number> = {
-  tavern: 10, alchemist: 5, emporium: 8, armorer: 5, guild: 5, travel: 8, hostile: 6,
+  tavern: 12, alchemist: 5, emporium: 8, armorer: 5, guild: 5, travel: 8, hostile: 6,
 };
 
 interface Cache {
@@ -25,8 +25,8 @@ export function buildQuery(lat: number, lon: number, r = POI_RADIUS): string {
   const a = `(around:${r},${lat.toFixed(6)},${lon.toFixed(6)})`;
   return `[out:json][timeout:25];
 (
-  nwr["amenity"~"^(cafe|bar|pub|pharmacy|bank|post_office|parking)$"]${a};
-  nwr["shop"~"^(chemist|supermarket|convenience|bakery|hardware|tobacco|stationery)$"]${a};
+  nwr["amenity"~"^(cafe|bar|pub|restaurant|ice_cream|pharmacy|bank|post_office|parking)$"]${a};
+  nwr["shop"~"^(ice_cream|chemist|supermarket|convenience|bakery|hardware|tobacco|stationery)$"]${a};
   node["highway"="bus_stop"]${a};
   nwr["railway"="station"]${a};
   nwr["landuse"="industrial"]${a};

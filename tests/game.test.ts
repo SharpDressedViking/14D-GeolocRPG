@@ -205,6 +205,8 @@ describe('persistence and data', () => {
         near(2, { amenity: 'pharmacy', name: 'Farmacia Centrale', highway: 'bus_stop' }),
         near(3, { highway: 'bus_stop', public_transport: 'platform', name: 'Poste' }),
         near(4, { highway: 'bus_stop', name: 'Farmacia Comunale' }),
+        near(5, { amenity: 'restaurant', name: 'Trattoria' }),
+        near(6, { shop: 'ice_cream', name: 'Gelateria' }),
       ],
     };
     const pois = parseOverpass(json, HOME);
@@ -212,6 +214,8 @@ describe('persistence and data', () => {
     expect(byId['node/1']).toMatchObject({ type: 'guild', kind: 'Post office', name: 'Poste Italiane' });
     expect(byId['node/2']).toMatchObject({ type: 'alchemist', kind: 'Pharmacy', name: 'Farmacia Centrale' });
     expect(byId['node/3']).toMatchObject({ type: 'travel', kind: 'Bus stop', name: 'Stop: Poste' });
+    expect(byId['node/5']).toMatchObject({ type: 'tavern', kind: 'Restaurant' });
+    expect(byId['node/6']).toMatchObject({ type: 'tavern', kind: 'Ice cream' });
     expect(byId['node/4']).toMatchObject({ type: 'travel', kind: 'Bus stop', name: 'Stop: Farmacia Comunale' });
   });
 });
