@@ -128,23 +128,26 @@ export function clearPoiCache(): void {
 
 /** Debug: a fixed set of fake places around a point, one or two of each type. */
 export function fakePois(center: { lat: number; lon: number }): Poi[] {
-  const spec: [PlaceType, string, number, number][] = [
-    ['tavern', 'The Leaky Espresso', 60, 40],
-    ['tavern', 'Bar Sport Eternal', -180, 220],
-    ['alchemist', 'Pharmacy of the Green Cross', 120, -90],
-    ['emporium', 'Mini Market 24/7-ish', -70, -110],
-    ['armorer', 'Tobacconist & Ironmongery', 200, 150],
-    ['guild', 'Post Office (Queue Since 1998)', -220, -40],
-    ['guild', 'Bank of Small Fees', 260, -200],
-    ['travel', 'Bus Stop Line 90', 30, -200],
-    ['travel', 'Central-ish Station', -300, 250],
-    ['hostile', 'Multi-Storey Car Park', 320, 60],
-    ['hostile', 'Abandoned Park', -150, 330],
+  const spec: [PlaceType, string, number, number, string?][] = [
+    ['tavern', 'The Leaky Espresso', 60, 40, 'Bar'],
+    ['tavern', 'Bar Sport Eternal', -180, 220, 'Pub'],
+    ['tavern', 'Trattoria Da Nonna Wi-Fi', 150, 300, 'Restaurant'],
+    ['alchemist', 'Pharmacy of the Green Cross', 120, -90, 'Pharmacy'],
+    ['emporium', 'Mini Market 24/7-ish', -70, -110, 'Convenience store'],
+    ['emporium', 'Forno Antico', -260, 120, 'Bakery'],
+    ['armorer', 'Tobacconist & Ironmongery', 200, 150, 'Hardware store'],
+    ['guild', 'Post Office (Queue Since 1998)', -220, -40, 'Post office'],
+    ['guild', 'Bank of Small Fees', 260, -200, 'Bank'],
+    ['travel', 'Bus Stop Line 90', 30, -200, 'Bus stop'],
+    ['travel', 'Central-ish Station', -300, 250, 'Station'],
+    ['hostile', 'Multi-Storey Car Park', 320, 60, 'Parking'],
+    ['hostile', 'Abandoned Park', -150, 330, 'Park'],
   ];
-  return spec.map(([type, name, n, e], i) => ({
+  return spec.map(([type, name, n, e, kind], i) => ({
     id: `fake/${i}`,
     name,
     type,
+    kind,
     fake: true,
     ...offset(center, n, e),
   }));

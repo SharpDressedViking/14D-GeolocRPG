@@ -1,6 +1,7 @@
 import { ENEMIES, REGULAR_ENEMY_IDS } from './data/enemies';
 import { PLACES } from './data/places';
 import { QUEST_TEXTS, QUEST_TITLES } from './data/text';
+import { DELIVERY_CARGO, GUILD_BONUS, QUEST_GIVERS } from './data/subtypes';
 import { gainXp } from './character';
 import { party } from './state';
 import type { GameState, PlaceType, Poi, Quest, QuestKind } from './types';
@@ -29,7 +30,7 @@ export function makeQuest(kind: QuestKind, from: Poi, pois: Poi[], level: number
       const r = rewardFor(metres, level);
       return {
         id: uid('q'), kind, title: QUEST_TITLES[kind], done: false,
-        text: fill(pick(QUEST_TEXTS.delivery), { A: a.name, B: b.name }),
+        text: deliveryText(a, b),
         rewardCoins: r.coins, rewardXp: r.xp, pickupPoi: a, dropPoi: b, pickedUp: false,
       };
     }
@@ -70,8 +71,31 @@ export function makeQuest(kind: QuestKind, from: Poi, pois: Poi[], level: number
   }
 }
 
+function deliveryText(a: Poi, b: Poi): string {
+  const cargo = DELIVERY_CARGO[b.type];
+  if (!cargo) return fill(pick(QUEST_TEXTS.delivery), { A: a.name, B: b.name });
+  return `Pick up ${pick(cargo)} at ${a.name} and bring it to ${b.name} (${PLACES[b.type].name}).`;
+}
+
+const ALL_KINDS: QuestKind[] = ['delivery', 'zoneClearing', 'errands', 'pestControl'];
+
+/** Quest kinds in a random order biased by the giver's preferences (weighted sampling without replacement). */
+export function questKindOrder(giverKind?: string): QuestKind[] {
+  const w = (giverKind && QUEST_GIVERS[giverKind]?.weights) || null;
+  const pool = ALL_KINDS.filter((k) => !w || (w[k] ?? 0) > 0);
+  const out: QuestKind[] = [];
+  while (pool.length) {
+    const weights = pool.map((k) => (w ? w[k]! : 1));
+    let r = Math.random() * weights.reduce((x, y) => x + y, 0);
+    let i = 0;
+    while (r >= weights[i] && i < pool.length - 1) r -= weights[i++];
+    out.push(pool.splice(i, 1)[0]);
+  }
+  return out;
+}
+
 export function generateQuestOffers(from: Poi, pois: Poi[], level: number, n = 2): Quest[] {
-  const kinds = shuffle<QuestKind>(['delivery', 'zoneClearing', 'errands', 'pestControl']);
+  const kinds = questKindOrder(from.kind);
   const out: Quest[] = [];
   for (const k of kinds) {
     if (out.length >= n) break;
@@ -138,19 +162,22 @@ export function onBattleWon(s: GameState, defeated: string[], zoneId?: string): 
   return msgs;
 }
 
-function complete(s: GameState, q: Quest, headline: string): string[] {
-  const msgs = [headline, `Quest reward: +${q.rewardCoins} coins, +${q.rewardXp} XP.`];
-  s.coins += q.rewardCoins;
-  for (const c of party(s)) if (c.cur.dignity > 0) msgs.push(...gainXp(c, q.rewardXp));
+function complete(s: GameState, q: Quest, headline: string, mult = { coins: 1, xp: 1 }): string[] {
+  const coins = Math.round(q.rewardCoins * mult.coins);
+  const xp = Math.round(q.rewardXp * mult.xp);
+  const msgs = [headline, `Quest reward: +${coins} coins, +${xp} XP.`];
+  s.coins += coins;
+  for (const c of party(s)) if (c.cur.dignity > 0) msgs.push(...gainXp(c, xp));
   q.done = true;
   return msgs;
 }
 
 /** Hand in all completed quests (at a Tavern or Guild). */
-export function turnInQuests(s: GameState): string[] {
+export function turnInQuests(s: GameState, at?: Poi): string[] {
   const ready = s.quests.filter((q) => q.done);
   const msgs: string[] = [];
-  for (const q of ready) msgs.push(...complete(s, q, `Quest complete: ${q.title}!`));
+  const bonus = (at?.type === 'guild' && at.kind && GUILD_BONUS[at.kind]) || undefined;
+  for (const q of ready) msgs.push(...complete(s, q, `Quest complete: ${q.title}!`, bonus));
   s.quests = s.quests.filter((q) => !ready.includes(q));
   return msgs;
 }

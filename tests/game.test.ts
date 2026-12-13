@@ -5,7 +5,8 @@ import { CLASS_IDS } from '../src/data/classes';
 import { deserialize, newGame, serialize, tick, applyDefeat, isHumiliated } from '../src/state';
 import { processPosition } from '../src/walk';
 import { offset, setRng } from '../src/util';
-import { generateQuestOffers, onBattleWon, onVisit, turnInQuests } from '../src/quests';
+import { generateQuestOffers, onBattleWon, onVisit, questKindOrder, turnInQuests } from '../src/quests';
+import { shopStock } from '../src/data/items';
 import { fakePois, parseOverpass } from '../src/pois';
 import { REST_PROFILES, restProfile } from '../src/data/places';
 import type { GameState } from '../src/types';
@@ -231,5 +232,36 @@ describe('tavern rest profiles', () => {
     }
     expect(restProfile('Bar').restore.caffeine).toBe(1);
     expect(restProfile('Pub').restore.patience).toBe(1);
+  });
+});
+
+describe('place subtypes', () => {
+  it('shops differ by kind but default to category stock', () => {
+    const price = (type: any, kind: string | undefined, id: string) => shopStock(type, kind).find((x) => x.item.id === id)?.price;
+    expect(shopStock('emporium', undefined).map((x) => x.item.id).sort()).toEqual(['chamomile', 'croissant', 'espresso']);
+    expect(price('emporium', 'Bakery', 'croissant')).toBeLessThan(price('emporium', undefined, 'croissant')!);
+    expect(price('emporium', 'Convenience store', 'espresso')).toBeGreaterThan(price('emporium', 'Supermarket', 'espresso')!);
+    expect(price('armorer', 'Stationery', 'keyring')).toBeUndefined();
+  });
+
+  it('quest givers bias quest kinds; post office only gives deliveries', () => {
+    expect(questKindOrder('Post office')).toEqual(['delivery']);
+    expect(questKindOrder(undefined).sort()).toEqual(['delivery', 'errands', 'pestControl', 'zoneClearing']);
+    let pubFights = 0;
+    for (let i = 0; i < 400; i++) if (['pestControl', 'zoneClearing'].includes(questKindOrder('Pub')[0])) pubFights++;
+    expect(pubFights).toBeGreaterThan(240); // expected 75%
+  });
+
+  it('bank hand-in pays 10% more coins; delivery text depends on destination', () => {
+    const s = newGame('T', 'bard');
+    s.quests.push({ id: 'x', kind: 'pestControl', title: 'P', text: '', rewardCoins: 100, rewardXp: 10, enemyId: 'pigeon', count: 1, progress: 1, done: true });
+    const coins = s.coins;
+    turnInQuests(s, { id: 'b', name: 'Bank', type: 'guild', kind: 'Bank', lat: 0, lon: 0 });
+    expect(s.coins).toBe(coins + 110);
+    const pois = fakePois(HOME).filter((p) => p.type === 'guild' || p.type === 'tavern');
+    const from = { ...pois[0], kind: 'Post office' };
+    const [q] = generateQuestOffers(from, pois, 1, 1);
+    expect(q.kind).toBe('delivery');
+    expect(q.text).toContain(q.dropPoi!.name);
   });
 });

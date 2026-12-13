@@ -1,4 +1,5 @@
 import type { PlaceType, ResourceId, Stats } from '../types';
+import { SHOP_PROFILES } from './subtypes';
 
 export type ItemKind = 'consumable' | 'weapon' | 'accessory';
 
@@ -104,3 +105,13 @@ export const FIST_POWER = 4; // [deviation] spec said 2; raised so level-1 fight
 export const CONSUMABLE_IDS = Object.values(ITEMS)
   .filter((i) => i.kind === 'consumable')
   .map((i) => i.id);
+
+/** What a shop sells and at what price, given its category and real-world kind. */
+export function shopStock(type: PlaceType, kind?: string): { item: ItemDef; price: number }[] {
+  const prof = kind ? SHOP_PROFILES[kind] : undefined;
+  const items = prof?.stock ? prof.stock.map((id) => ITEMS[id]) : Object.values(ITEMS).filter((i) => i.soldAt.includes(type));
+  return items.map((item) => ({
+    item,
+    price: Math.max(1, Math.round(item.price * (prof?.priceMult ?? 1) * (prof?.specials?.[item.id] ?? 1))),
+  }));
+}

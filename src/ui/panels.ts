@@ -3,8 +3,9 @@ import { applyItem } from '../combat';
 import { clampToMax, maxStats, randomCompanion, recruitCost, unlockedAbilities, xpToNext, RESOURCES } from '../character';
 import { ABILITIES, ABILITY_UNLOCK_LEVELS, CLASSES, MAX_LEVEL } from '../data/classes';
 import { TRAVEL_EVENTS, type TravelEvent } from '../data/events';
-import { ITEMS, type ItemKind } from '../data/items';
+import { ITEMS, shopStock, type ItemKind } from '../data/items';
 import { COOLDOWNS_MS, PLACES, restProfile } from '../data/places';
+import { GUILD_BONUS, QUEST_GIVERS, SHOP_PROFILES } from '../data/subtypes';
 import { rollEncounter } from '../combat';
 import { generateQuestOffers, questStatus, turnInQuests } from '../quests';
 import {
@@ -72,15 +73,21 @@ export function openPlace(app: App, poi: Poi): void {
 
   switch (poi.type) {
     case 'tavern':
-      body.append(restSection(app, poi, reopen), questBoard(app, poi, reopen), recruitSection(app, poi, reopen), shopSection(app, poi, reopen));
+      body.append(restSection(app, poi, reopen), handInSection(app, reopen, poi), questBoard(app, poi, reopen), recruitSection(app, poi, reopen), shopSection(app, poi, reopen));
       break;
     case 'alchemist':
     case 'emporium':
     case 'armorer':
       body.append(shopSection(app, poi, reopen), sellSection(app, reopen));
       break;
-    case 'guild':
-      body.append(handInSection(app, reopen), h('p', { class: 'muted' }, 'A sign reads: "Deposits: coming soon™".'));
+    case 'guild': {
+      const bonus = poi.kind ? GUILD_BONUS[poi.kind] : undefined;
+      if (bonus) body.append(h('p', { class: 'muted' }, `${poi.kind}: ${bonus.label}.`));
+      body.append(handInSection(app, reopen, poi));
+      if (poi.kind && QUEST_GIVERS[poi.kind]) body.append(questBoard(app, poi, reopen));
+      body.append(h('p', { class: 'muted' }, 'A sign reads: "Deposits: coming soon™".'));
+      break;
+    }
       break;
     case 'travel':
       body.append(travelSection(app, poi, reopen));
@@ -131,11 +138,12 @@ function tavernOffer(app: App, poi: Poi): TavernOffer {
   const now = Date.now();
   let offer = s.tavernOffers[poi.id];
   if (!offer || offer.expires < now) {
-    const n = randInt(1, 2);
+    const isTavern = poi.type === 'tavern';
+    const n = isTavern ? randInt(1, 2) : 0;
     offer = {
       expires: now + COOLDOWNS_MS.tavernOffers,
       companions: Array.from({ length: n }, () => randomCompanion(s.player.level)),
-      quests: generateQuestOffers(poi, app.pois, s.player.level),
+      quests: generateQuestOffers(poi, app.pois, s.player.level, isTavern ? 2 : 1),
     };
     s.tavernOffers[poi.id] = offer;
     // forget expired offers
@@ -144,7 +152,7 @@ function tavernOffer(app: App, poi: Poi): TavernOffer {
   return offer;
 }
 
-function handInSection(app: App, reopen: () => void): HTMLElement {
+function handInSection(app: App, reopen: () => void, at?: Poi): HTMLElement {
   const s = app.s;
   const ready = s.quests.filter((q) => q.done);
   if (!ready.length) return section('Hand in quests', h('p', { class: 'muted' }, 'Nothing to hand in.'));
@@ -155,7 +163,7 @@ function handInSection(app: App, reopen: () => void): HTMLElement {
       {
         class: 'btn primary',
         onclick: () => {
-          const msgs = turnInQuests(s);
+          const msgs = turnInQuests(s, at);
           for (const m of msgs) addLog(s, m);
           toast(msgs.filter((m) => m.startsWith('Quest reward') || m.includes('level')).join(' ') || 'Done.');
           reopen();
@@ -195,7 +203,8 @@ function questBoard(app: App, poi: Poi, reopen: () => void): HTMLElement {
         ),
       )
     : [h('p', { class: 'muted' }, 'No more jobs today. Come back later.')];
-  return h('div', null, handInSection(app, reopen), section('Quest board', ...list));
+  const intro = poi.kind ? QUEST_GIVERS[poi.kind]?.intro : undefined;
+  return section('Quest board', ...(intro ? [h('p', { class: 'muted' }, intro)] : []), ...list);
 }
 
 function recruitSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
@@ -234,14 +243,16 @@ function recruitSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
 
 function shopSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
   const s = app.s;
-  const items = Object.values(ITEMS).filter((i) => i.soldAt.includes(poi.type));
+  const prof = poi.kind ? SHOP_PROFILES[poi.kind] : undefined;
+  const items = shopStock(poi.type, poi.kind);
   if (!items.length) return section('Shop', h('p', { class: 'muted' }, 'Nothing for sale.'));
   return section(
     'Buy',
+    ...(prof ? [h('p', { class: 'muted' }, prof.blurb)] : []),
     h(
       'div',
       { class: 'shop' },
-      items.map((it) =>
+      items.map(({ item: it, price }) =>
         h(
           'div',
           { class: 'shop-row' },
@@ -250,15 +261,15 @@ function shopSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
             'button',
             {
               class: 'btn small',
-              disabled: s.coins < it.price,
+              disabled: s.coins < price,
               onclick: () => {
-                s.coins -= it.price;
+                s.coins -= price;
                 addItem(s, it.id);
                 toast(`Bought ${it.name}.`);
                 reopen();
               },
             },
-            `🪙 ${it.price}`,
+            price < it.price ? `🪙 ${price} ⬇` : `🪙 ${price}`,
           ),
         ),
       ),
