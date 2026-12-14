@@ -8,8 +8,9 @@ import type { AttrId } from '../types';
 export const STAT_PIVOT = 5;
 
 export const STAT = {
-  /** Audacity: physical damage % per point, max Caffeine per point. */
-  physPct: 0.02,
+  /** Damage/heal % per point of the stat an ability scales with. */
+  scalePct: 0.01,
+  /** Audacity: max Caffeine per point. */
   caffeinePer: 4,
   /** Commuter Reflexes: initiative per point, dodge % per point, flee % per point. */
   initPer: 5,
@@ -19,15 +20,13 @@ export const STAT = {
   armorPct: 0.015,
   dignityPer: 5,
   defeatLossPct: 0.04,
-  /** Bureaucratese: mental damage % per point, ability cost -% per point, quest coins % per point. */
-  mentalPct: 0.02,
+  /** Bureaucratese: ability cost -% per point, quest coins % per point. */
   costPct: 0.015,
   questPct: 0.02,
-  /** Street Smarts: status resist % per point, crit % per point, max Patience per point, heal % per point. */
+  /** Street Smarts: status resist % per point, crit % per point, max Patience per point. */
   resistPer: 0.02,
   critPer: 0.01,
   patiencePer: 4,
-  healPct: 0.02,
   /** Small Talk: buff/debuff success % per point, shop & recruit discount % per point. */
   socialPer: 0.02,
   discountPer: 0.01,
@@ -52,7 +51,7 @@ export const STATS: Record<AttrId, StatDef> = {
     icon: '💪',
     dnd: 'STR',
     blurb: 'Pushing in, honking first, never apologising.',
-    effects: ['+2% physical damage per point', `+${STAT.caffeinePer} max Caffeine per point`],
+    effects: ['+1% damage of attacks and Audacity abilities per point', `+${STAT.caffeinePer} max Caffeine per point`, 'Weapons scaling with Audacity hit harder'],
   },
   reflexes: {
     id: 'reflexes',
@@ -79,7 +78,7 @@ export const STATS: Record<AttrId, StatDef> = {
     icon: '📎',
     dnd: 'INT',
     blurb: 'Fluent in forms, footnotes and "as per policy".',
-    effects: ['+2% mental damage per point', 'Abilities cost 1.5% less per point', 'More coins from quests'],
+    effects: ['+1% damage of Bureaucratese abilities per point', 'Abilities cost 1.5% less per point', 'More coins from quests'],
   },
   streetSmarts: {
     id: 'streetSmarts',
@@ -88,7 +87,7 @@ export const STATS: Record<AttrId, StatDef> = {
     icon: '🧭',
     dnd: 'WIS',
     blurb: 'Knows which pharmacy is open on Sunday.',
-    effects: [`+${STAT.patiencePer} max Patience per point`, '+2% heals and status resistance per point', '+1% critical hits per point'],
+    effects: [`+${STAT.patiencePer} max Patience per point`, '+1% heals, +2% status resistance per point', '+1% critical hits per point'],
   },
   smallTalk: {
     id: 'smallTalk',
@@ -97,7 +96,7 @@ export const STATS: Record<AttrId, StatDef> = {
     icon: '💬',
     dnd: 'CHA',
     blurb: 'Can discuss the weather for forty minutes.',
-    effects: ['+2% success for distractions and buffs per point', '-1% shop and companion prices per point'],
+    effects: ['+2% success for distractions and debuffs per point', '-1% shop and companion prices per point'],
   },
 };
 

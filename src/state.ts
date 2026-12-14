@@ -1,7 +1,7 @@
-import { autoSpend, clampToMax, createCharacter, defeatLossMult, ensureAttrs, maxStats, RESOURCES } from './character';
+import { anyHas, autoSpend, clampToMax, hasTalent, createCharacter, defeatLossMult, ensureProgress, maxStats, RESOURCES } from './character';
 import type { Character, ClassId, GameState } from './types';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 /** Saves older than this are wiped on load (2026-12-14: progress reset after the XP curve change). */
 export const MIN_SAVE_VERSION = 2;
 const SAVE_KEY = 'urbanrpg.save';
@@ -12,6 +12,18 @@ export const HUMILIATION_MS = 15 * 60 * 1000;
 /** Dignity everyone gets back when Humiliation ends by waiting (resting at a tavern ends it sooner). */
 export const HUMILIATION_RECOVERY = 0.1;
 export const MAX_COMPANIONS = 2;
+
+/** Party size limit: one more with the Bard's Life of the Party. */
+export function maxCompanions(s: GameState): number {
+  return MAX_COMPANIONS + (hasTalent(s.player, 'lifeOfParty') ? 1 : 0);
+}
+
+/** Discounts from party talents: shops (Price Tag Swap) and tavern/companions (Regular Customer). */
+export function partyDiscount(s: GameState, what: 'shop' | 'tavern'): number {
+  const all = party(s);
+  if (what === 'shop') return anyHas(all, 'priceTagSwap') ? 0.1 : 0;
+  return anyHas(all, 'regularCustomer') ? 0.15 : 0;
+}
 export const MAX_ACTIVE_QUESTS = 3;
 
 export function newGame(name: string, classId: ClassId): GameState {
@@ -109,10 +121,11 @@ function migrate(data: any): GameState {
   const v = data.version ?? 0;
   if (v > SAVE_VERSION) throw new Error(`Save is from a newer version (${v}).`);
   if (v < MIN_SAVE_VERSION) throw new OutdatedSaveError();
-  // v3: 6 stats. Older characters get their class start + unspent points; companions spend theirs.
-  for (const c of [data.player, ...(data.companions ?? [])]) ensureAttrs(c);
+  // v3: 6 stats; v4: talents. Older characters get their class start, own root talent and unspent points;
+  // companions spend theirs.
+  for (const c of [data.player, ...(data.companions ?? [])]) ensureProgress(c);
   for (const c of data.companions ?? []) autoSpend(c);
-  for (const o of Object.values(data.tavernOffers ?? {}) as any[]) for (const c of o.companions ?? []) { ensureAttrs(c); autoSpend(c); }
+  for (const o of Object.values(data.tavernOffers ?? {}) as any[]) for (const c of o.companions ?? []) { ensureProgress(c); autoSpend(c); }
   const base = newGame(data.player.name ?? 'Hero', data.player.classId ?? 'bard');
   const s: GameState = { ...base, ...data, version: SAVE_VERSION };
   s.settings = { ...base.settings, ...(data.settings ?? {}) };

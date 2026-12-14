@@ -1,6 +1,6 @@
 import { maxStats, RESOURCES } from './character';
 import { restProfile } from './data/places';
-import { addLog, party } from './state';
+import { addLog, party, partyDiscount } from './state';
 import type { GameState, ResourceId } from './types';
 
 /** Paid rest at taverns. Stronger rest costs more; cost scales with level (a won fight pays ~20 x level). */
@@ -20,7 +20,7 @@ export const REST_TIERS: RestTier[] = [
 export const TAP_WATER = { id: 'water', name: 'Tap Water', dignity: 0.1 };
 
 export function restCost(s: GameState, t: RestTier): number {
-  return t.costPerLevel * s.player.level;
+  return Math.round(t.costPerLevel * s.player.level * (1 - partyDiscount(s, 'tavern')));
 }
 
 /** Fraction of max restored per resource for a tier at a tavern of this kind. */

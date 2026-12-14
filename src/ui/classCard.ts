@@ -1,6 +1,7 @@
 import { abilityCost } from '../combat';
 import { maxStats } from '../character';
-import { ABILITIES, ABILITY_UNLOCK_LEVELS, CLASSES, STAT_POINTS_PER_LEVEL } from '../data/classes';
+import { CLASSES, STAT_POINTS_PER_LEVEL, TALENT_EVERY } from '../data/classes';
+import { ABILITIES, coneRoot, coneTalents, HEX, hexDistance } from '../data/talents';
 import { STATS, STAT_IDS } from '../data/stats';
 import type { AttrId, Attributes, Character, ClassId } from '../types';
 import { h } from './dom';
@@ -50,6 +51,8 @@ function blank(classId: ClassId): Character {
     cur: { dignity: 0, caffeine: 0, patience: 0 },
     attrs: { ...CLASSES[classId].attrs },
     statPoints: 0,
+    talents: [coneRoot(classId).id],
+    talentPoints: 0,
     weapon: null,
     accessory: null,
   };
@@ -93,23 +96,40 @@ export function classDetail(id: ClassId): HTMLElement {
     h('h3', null, 'Stats'),
     h('p', { class: 'muted small' }, `Highlighted: the class's best two. You get +${STAT_POINTS_PER_LEVEL} points to spend every level, on any stat (Party screen).`),
     statRows(c.attrs),
-    h('h3', null, 'Abilities'),
+    h('h3', null, 'Starting ability'),
+    (() => {
+      const root = coneRoot(id);
+      const def = ABILITIES[root.id];
+      const cost = abilityCost(ch, root.id);
+      const costTxt = [cost.caffeine ? `☕${cost.caffeine}` : '', cost.patience ? `🧘${cost.patience}` : '', def.cost.dignityPct ? `🎩${def.cost.dignityPct}%` : '']
+        .filter(Boolean)
+        .join(' ');
+      return h(
+        'div',
+        { class: 'cd-root' },
+        h('div', null, h('b', null, `⚡ ${def.name}`), h('span', { class: 'cost' }, ` ${costTxt}`)),
+        h('div', { class: 'muted small' }, def.desc + (def.scale ? ` Scales with ${STATS[def.scale].name}.` : '')),
+      );
+    })(),
+    h('h3', null, 'Talent cone'),
+    h('p', { class: 'muted small' }, `1 talent point every ${TALENT_EVERY} levels. Each talent needs the one before it. ⚡ ability · 🔸 passive.`),
     h(
-      'ul',
-      { class: 'cd-abilities' },
-      c.abilities.map((ab, i) => {
-        const def = ABILITIES[ab];
-        const cost = abilityCost(ch, ab);
-        const costTxt = [cost.caffeine ? `☕${cost.caffeine}` : '', cost.patience ? `🧘${cost.patience}` : '', def.cost.dignityPct ? `🎩${def.cost.dignityPct}%` : '']
-          .filter(Boolean)
-          .join(' ');
-        return h(
-          'li',
-          null,
-          h('div', null, h('b', null, def.name), h('span', { class: 'cd-lv' }, ` Lv ${ABILITY_UNLOCK_LEVELS[i]}`), h('span', { class: 'cost' }, ` ${costTxt}`)),
-          h('div', { class: 'muted small' }, def.desc + (def.scale ? ` Scales with ${STATS[def.scale].name}.` : '')),
-        );
-      }),
+      'div',
+      { class: 'cd-cone' },
+      [2, 3, 4].map((r) =>
+        h('div', { class: 'cd-ring' }, h('span', { class: 'cd-lv' }, `Ring ${r}`), ' ',
+          coneTalents(id).filter((x) => x.ring === r).map((x) => h('span', { class: 'cd-talent', title: x.desc }, `${x.kind === 'active' ? '⚡' : '🔸'} ${x.name}`)),
+        ),
+      ),
+    ),
+    h(
+      'p',
+      { class: 'muted small' },
+      (() => {
+        const near = HEX.filter((x) => hexDistance(id, x) === 1).map((x) => CLASSES[x].name);
+        const opp = HEX.find((x) => hexDistance(id, x) === 3)!;
+        return `Can also learn from ${near.join(' and ')} (1 point each) and the two classes beyond them (2 points). Never from ${CLASSES[opp].name}, the opposite class.`;
+      })(),
     ),
   );
 }

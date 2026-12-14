@@ -1,34 +1,44 @@
 import { it } from 'vitest';
-import { act, alive, current, rollEncounter, startBattle, stepAuto } from '../src/combat';
-import { canAfford } from '../src/combat';
-import { autoSpend, gainXp, maxStats, unlockedAbilities, xpToNext, createCharacter } from '../src/character';
-import { CLASS_IDS } from '../src/data/classes';
+import { rollEncounter, startBattle } from '../src/combat';
+import { autoplay } from './bot';
+import { autoSpend, gainXp, maxStats, xpToNext, createCharacter } from '../src/character';
+import { CLASSES, CLASS_IDS } from '../src/data/classes';
 import { newGame } from '../src/state';
 import { zoneWave } from '../src/zones';
 import { ZONE_THEMES } from '../src/data/zones';
-import type { GameState, Zone } from '../src/types';
+import type { Character, GameState, Zone } from '../src/types';
 import type { Battle } from '../src/combat';
 
 function fight(b: Battle, s: GameState) {
-  let g = 0;
-  while (b.phase !== 'over' && g++ < 500) {
-    if (b.phase === 'auto') { stepAuto(b, s); continue; }
-    const a = current(b)!; const t = b.enemies.find(alive)!; const ch = a.char!;
-    const ab = unlockedAbilities(ch).slice().reverse().find((id) => canAfford(ch, id) && ['vlookup','hornBlast','leftOnRead','perMyLastEmail', 'unexpectedItem', 'skipQueue', 'cartRam', 'wellActually', 'wallOfText','roadRage','replyAll'].includes(id));
-    if (ab) act(b, s, { type: 'ability', id: ab, target: t.key }); else act(b, s, { type: 'attack', target: t.key });
-  }
+  autoplay(b, s);
+}
+
+/** Bots get a single-stat A weapon for their best stat from Lv10 (a player would buy one). */
+const WEAPON_FOR: Record<string, string> = { audacity: 'newspaper', reflexes: 'trolley', thickSkin: 'bikeChain', bureaucratese: 'orgChart', streetSmarts: 'receipt', smallTalk: 'selfieStick' };
+function gearUp(c: Character) {
+  if (c.level < 10) return;
+  const a = CLASSES[c.classId].attrs;
+  const best = (Object.keys(a) as (keyof typeof a)[]).sort((x, y) => a[y] - a[x])[0];
+  c.weapon = WEAPON_FOR[best];
+  c.cur = { ...maxStats(c) };
 }
 
 function run(level: number, hostile: boolean, comps: number) {
   const out: string[] = [];
   for (const cls of CLASS_IDS) {
-    let wins = 0, lost = 0, xp = 0; const N = 300;
+    let wins = 0, lost = 0, xp = 0; const N = 200;
     for (let i = 0; i < N; i++) {
       const s = newGame('T', cls);
       let need = 0; for (let l = 1; l < level; l++) need += xpToNext(l);
       gainXp(s.player, need);
       autoSpend(s.player);
-      for (let c = 0; c < comps; c++) s.companions.push(createCharacter('C', CLASS_IDS[(c + 1) % CLASS_IDS.length], level));
+      gearUp(s.player);
+      for (let c = 0; c < comps; c++) {
+        const m = createCharacter('C', CLASS_IDS[(c + 1) % CLASS_IDS.length], level);
+        autoSpend(m);
+        gearUp(m);
+        s.companions.push(m);
+      }
       if (!hostile) {
         const b = startBattle(s, rollEncounter(s));
         fight(b, s);
@@ -54,5 +64,7 @@ function run(level: number, hostile: boolean, comps: number) {
 }
 
 it('balance report', () => {
-  run(1, false, 0); run(1, true, 0); run(2, true, 0); run(3, false, 0); run(3, true, 0); run(3, true, 1); run(5, false, 2); run(5, true, 2); run(8, true, 2);
+  const only = (globalThis as any).process?.env?.LEVELS?.split(',').map(Number);
+  const plan: [number, boolean, number][] = [[1, false, 0], [1, true, 0], [3, false, 0], [3, true, 1], [5, false, 2], [5, true, 2], [8, true, 2], [12, false, 2], [12, true, 2], [20, false, 2], [20, true, 2], [33, false, 2], [33, true, 2]];
+  for (const [l, h, c] of plan) if (!only || only.includes(l)) run(l, h, c);
 });

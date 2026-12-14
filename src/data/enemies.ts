@@ -110,3 +110,9 @@ export const REGULAR_ENEMY_IDS = Object.values(ENEMIES)
 
 /** Per-level scaling applied to an enemy's hp and power. */
 export const ENEMY_LEVEL_SCALE = 0.3;
+/** Extra scaling per level above 10, to keep up with talents, gear and stat points. */
+export const ENEMY_HIGH_SCALE = { hp: 0.06, power: 0.03 };
+
+export function enemyScale(level: number, what: 'hp' | 'power'): number {
+  return 1 + ENEMY_LEVEL_SCALE * (level - 1) + ENEMY_HIGH_SCALE[what] * Math.max(0, level - 10) ** 1.5;
+}

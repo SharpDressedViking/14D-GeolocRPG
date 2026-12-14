@@ -17,9 +17,9 @@ export const SHOP_PROFILES: Record<string, ShopProfile> = {
   Bakery: { stock: ['croissant', 'espresso'], specials: { croissant: 0.7 }, blurb: 'Croissants fresh-ish from the oven.' },
   Pharmacy: { specials: { ibuprofen: 0.85 }, blurb: 'A queue, a number, a lecture.' },
   Chemist: { stock: ['antacid', 'chamomile'], specials: { antacid: 0.8 }, blurb: 'Soaps, remedies, herbal optimism.' },
-  'Hardware store': { stock: ['umbrella', 'keyring'], specials: { keyring: 0.85 }, blurb: 'Everything heavy, nothing explained.' },
-  Tobacconist: { stock: ['umbrella', 'highlighter', 'espresso'], priceMult: 1.1, blurb: 'Umbrellas on rainy days, stamps, gossip.' },
-  Stationery: { stock: ['highlighter', 'umbrella'], specials: { highlighter: 0.75 }, blurb: 'Smells of new notebooks.' },
+  'Hardware store': { stock: ['umbrella', 'keyring', 'bikeChain', 'antenna', 'entitlement', 'spikedCase', 'gymHoodie'], specials: { keyring: 0.85 }, blurb: 'Everything heavy, nothing explained.' },
+  Tobacconist: { stock: ['umbrella', 'highlighter', 'espresso', 'newspaper', 'lottery'], priceMult: 1.1, blurb: 'Umbrellas on rainy days, stamps, gossip.' },
+  Stationery: { stock: ['highlighter', 'umbrella', 'orgChart', 'stapler', 'redPen', 'lanyard', 'businessCards'], specials: { highlighter: 0.75 }, blurb: 'Smells of new notebooks.' },
 };
 
 /** Guild hand-in bonuses (multipliers on quest rewards handed in here). */

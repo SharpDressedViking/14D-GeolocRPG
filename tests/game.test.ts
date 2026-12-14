@@ -1,7 +1,8 @@
 import { describe, expect, it, beforeEach } from 'vitest';
-import { act, alive, current, rollEncounter, startBattle, stepAuto, walkAway, type Battle } from '../src/combat';
+import { act, alive, rollEncounter, startBattle, stepAuto, walkAway, type Battle } from '../src/combat';
 import { canDrinkTapWater, rest, REST_TIERS } from '../src/rest';
-import { createCharacter, gainXp, maxStats, unlockedAbilities, canAffordProxy } from './helpers';
+import { createCharacter, gainXp, maxStats, unlockedAbilities } from './helpers';
+import { autoplay as bot } from './bot';
 import { CLASS_IDS } from '../src/data/classes';
 import { deserialize, newGame, serialize, tick, applyDefeat, isHumiliated } from '../src/state';
 import { processPosition } from '../src/walk';
@@ -72,26 +73,8 @@ describe('walking', () => {
   });
 });
 
-/** Simple autopilot: use the first affordable damaging ability sometimes, otherwise attack. */
 function autoplay(b: Battle, s: GameState, useAbilities: boolean): void {
-  let guard = 0;
-  while (b.phase !== 'over' && guard++ < 500) {
-    if (b.phase === 'auto') {
-      stepAuto(b, s);
-      continue;
-    }
-    const actor = current(b)!;
-    const target = b.enemies.find(alive)!;
-    const ch = actor.char!;
-    const abil = useAbilities ? unlockedAbilities(ch).find((id) => canAffordProxy(ch, id)) : undefined;
-    if (abil && ['vlookup', 'hornBlast', 'leftOnRead', 'perMyLastEmail', 'unexpectedItem', 'skipQueue', 'cartRam', 'wellActually', 'wallOfText', 'roadRage', 'replyAll'].includes(abil)) {
-      act(b, s, { type: 'ability', id: abil, target: target.key });
-    } else if (abil === 'takeTwo' && ch.cur.dignity < maxStats(ch).dignity * 0.5) {
-      act(b, s, { type: 'ability', id: abil, target: actor.key });
-    } else {
-      act(b, s, { type: 'attack', target: target.key });
-    }
-  }
+  bot(b, s, useAbilities);
   expect(b.phase).toBe('over');
 }
 
@@ -201,13 +184,14 @@ describe('combat', () => {
 });
 
 describe('progression', () => {
-  it('levels up and unlocks abilities at 3 and 5', () => {
+  it('levels up: +2 stat points each level, +1 talent point every 3 levels', () => {
     const c = createCharacter('T', 'wizard');
-    expect(unlockedAbilities(c)).toHaveLength(1);
+    expect(unlockedAbilities(c)).toEqual(['vlookup']);
     const msgs = gainXp(c, 2000);
     expect(c.level).toBeGreaterThanOrEqual(5);
-    expect(unlockedAbilities(c)).toHaveLength(3);
-    expect(msgs.some((m) => m.includes('Reply All'))).toBe(true);
+    expect(c.statPoints).toBe(2 * (c.level - 1));
+    expect(c.talentPoints).toBe(Math.floor(c.level / 3));
+    expect(msgs.some((m) => m.includes('talent point'))).toBe(true);
   });
 });
 

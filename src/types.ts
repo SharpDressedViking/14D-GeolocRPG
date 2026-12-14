@@ -12,7 +12,16 @@ export type StatusId =
   | 'pumped' // +20% damage dealt (Group Selfie)
   | 'taunt' // draws enemy attacks, damage taken -40% (Double Parking)
   | 'stunned' // skips next turn (Pointless Small Talk)
-  | 'spotlight'; // draws enemy attacks, no damage reduction (Well, Actually)
+  | 'spotlight' // draws enemy attacks, no damage reduction (Well, Actually)
+  | 'hyped'
+  | 'toasted'
+  | 'sanitized'
+  | 'confused'
+  | 'poisoned'
+  | 'weakened'
+  | 'exposed'
+  | 'tagged'
+  | 'dugIn';
 
 export interface Stats {
   dignity: number;
@@ -31,6 +40,10 @@ export interface Character {
   attrs: Attributes;
   /** Stat points earned on level-up and not spent yet (+2 per level). */
   statPoints: number;
+  /** Learned talents (own root first). */
+  talents: string[];
+  /** Talent points not spent yet (+1 every 3 levels). */
+  talentPoints: number;
   weapon: string | null;
   accessory: string | null;
 }

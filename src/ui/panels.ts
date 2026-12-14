@@ -1,9 +1,11 @@
 import type { App } from '../app';
 import { applyItem } from '../combat';
-import { clampToMax, maxStats, priceMult, randomCompanion, recruitCost, spendPoint, unlockedAbilities, xpToNext, RESOURCES } from '../character';
-import { ABILITIES, ABILITY_UNLOCK_LEVELS, CLASSES, MAX_LEVEL } from '../data/classes';
+import { attackPower, clampToMax, maxStats, priceMult, randomCompanion, recruitCost, spendPoint, unlockedAbilities, xpToNext, RESOURCES } from '../character';
+import { ABILITIES, CLASSES, MAX_LEVEL } from '../data/classes';
+import { localDay } from '../walk';
 import { TRAVEL_EVENTS, type TravelEvent } from '../data/events';
-import { ITEMS, shopStock, type ItemKind } from '../data/items';
+import { gearSummary, ITEMS, shopStock, type ItemDef, type ItemKind } from '../data/items';
+import { STATS } from '../data/stats';
 import { COOLDOWNS_MS, PLACES, restProfile } from '../data/places';
 import { GUILD_BONUS, QUEST_GIVERS, SHOP_PROFILES } from '../data/subtypes';
 import { ENEMIES } from '../data/enemies';
@@ -13,11 +15,13 @@ import { zoneTheme } from '../zones';
 import { canDrinkTapWater, rest, REST_TIERS, restAmounts, restCost, TAP_WATER } from '../rest';
 import { generateQuestOffers, questStatus, turnInQuests } from '../quests';
 import {
-  addLog, deserialize, isHumiliated, MAX_ACTIVE_QUESTS, MAX_COMPANIONS, onCooldown, party, save, serialize, setCooldown, wipeSave,
+  addLog, deserialize, isHumiliated, MAX_ACTIVE_QUESTS, maxCompanions, onCooldown, partyDiscount, party, save, serialize, setCooldown, wipeSave,
 } from '../state';
 import type { Character, GameState, Poi, Spawn, TavernOffer, Zone } from '../types';
 import { chance, distance, formatDistance, formatDuration, pick, randInt } from '../util';
 import { statRows } from './classCard';
+import { openTalents } from './talents';
+import { TALENTS } from '../data/talents';
 import { bar, closeSheet, h, openSheet, toast } from './dom';
 
 // ---------- shared bits ----------
@@ -265,10 +269,10 @@ function questBoard(app: App, poi: Poi, reopen: () => void): HTMLElement {
 function recruitSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
   const s = app.s;
   const offer = tavernOffer(app, poi);
-  const full = s.companions.length >= MAX_COMPANIONS;
+  const full = s.companions.length >= maxCompanions(s);
   const list = offer.companions.length
     ? offer.companions.map((c) => {
-        const cost = recruitCost(c, s.player);
+        const cost = recruitCost(c, s.player, partyDiscount(s, 'tavern'));
         return h(
           'div',
           { class: 'recruit' },
@@ -299,8 +303,8 @@ function recruitSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
 function shopSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
   const s = app.s;
   const prof = poi.kind ? SHOP_PROFILES[poi.kind] : undefined;
-  const pm = priceMult(s.player);
-  const items = shopStock(poi.type, poi.kind).map((x) => ({ ...x, price: Math.max(1, Math.round(x.price * pm)) }));
+  const pm = priceMult(s.player) * (1 - partyDiscount(s, 'shop'));
+  const items = shopStock(poi.type, poi.kind, poi.id + localDay(Date.now())).map((x) => ({ ...x, price: Math.max(1, Math.round(x.price * pm)) }));
   if (!items.length) return section('Shop', h('p', { class: 'muted' }, 'Nothing for sale.'));
   return section(
     'Buy',
@@ -312,7 +316,7 @@ function shopSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
         h(
           'div',
           { class: 'shop-row' },
-          h('div', null, h('b', null, `${it.icon} ${it.name}`), h('div', { class: 'muted' }, `${it.desc}${s.inventory[it.id] ? ` · owned ${s.inventory[it.id]}` : ''}`)),
+          h('div', null, h('b', null, `${it.icon} ${it.name}`), h('div', { class: 'muted' }, `${gearText(it)}${s.inventory[it.id] ? ` · owned ${s.inventory[it.id]}` : ''}`)),
           h(
             'button',
             {
@@ -437,16 +441,17 @@ export function openParty(app: App): void {
     'div',
     null,
     party(s).map((c, i) => {
-      const abil = CLASSES[c.classId].abilities.map((id, k) => {
-        const unlocked = unlockedAbilities(c).includes(id);
-        return h('li', { class: unlocked ? '' : 'locked' }, h('b', null, ABILITIES[id].name), unlocked ? ` · ${ABILITIES[id].desc}` : ` · unlocks at Lv ${ABILITY_UNLOCK_LEVELS[k]}`);
-      });
+      const abil = unlockedAbilities(c).map((id) => h('li', null, h('b', null, ABILITIES[id].name), ` · ${ABILITIES[id].desc}`));
+      const passives = c.talents.filter((id) => TALENTS[id]?.kind === 'passive');
+      if (passives.length) abil.push(h('li', { class: 'locked' }, `Passives: ${passives.map((id) => TALENTS[id].name).join(', ')}`));
       return h(
         'div',
         { class: 'party-card' },
         memberLine(c),
-        h('div', { class: 'muted' }, c.level >= MAX_LEVEL ? 'Max level' : `XP ${c.xp}/${xpToNext(c.level)}`),
+        h('div', { class: 'muted' }, `${c.level >= MAX_LEVEL ? 'Max level' : `XP ${c.xp}/${xpToNext(c.level)}`} · ⚔️ Attack ${attackPower(c)}`),
         h('ul', { class: 'abilities' }, abil),
+        h('button', { class: `btn small${i === 0 && c.talentPoints > 0 ? ' primary' : ''}`, onclick: () => openTalents(app, c, i === 0) },
+          i === 0 && c.talentPoints > 0 ? `🌳 Talents · ${c.talentPoints} point${c.talentPoints > 1 ? 's' : ''} to spend` : '🌳 Talents'),
         i === 0 && c.statPoints > 0 ? h('div', { class: 'stat-points' }, `${c.statPoints} stat point${c.statPoints > 1 ? 's' : ''} to spend`) : null,
         h(
           'details',
@@ -485,6 +490,13 @@ function slotButton(app: App, c: Character, slot: 'weapon' | 'accessory'): HTMLE
   return h('button', { class: 'btn small slot', onclick: () => openEquip(app, c, slot) }, h('small', null, slot === 'weapon' ? 'Weapon' : 'Accessory'), ` ${label}`);
 }
 
+function gearText(it: ItemDef): string {
+  return gearSummary(it, (id) => STATS[id].name);
+}
+function attackWith(c: Character, weaponId: string): number {
+  return attackPower({ ...c, weapon: weaponId });
+}
+
 function openEquip(app: App, c: Character, slot: 'weapon' | 'accessory'): void {
   const s = app.s;
   const kind: ItemKind = slot;
@@ -514,7 +526,7 @@ function openEquip(app: App, c: Character, slot: 'weapon' | 'accessory'): void {
               },
             },
             h('b', null, `${ITEMS[id].icon} ${ITEMS[id].name}`),
-            h('small', null, ITEMS[id].desc),
+            h('small', null, gearText(ITEMS[id]) + (slot === 'weapon' ? ` → attack ${attackWith(c, id)} (now ${attackPower(c)})` : '')),
           ),
         )
       : h('p', { class: 'muted' }, `No ${slot}s in your bag. Try an Armorer.`),
@@ -536,7 +548,7 @@ export function openBag(app: App): void {
           return h(
             'div',
             { class: 'shop-row' },
-            h('div', null, h('b', null, `${it.icon} ${it.name} ×${n}`), h('div', { class: 'muted' }, it.desc + (it.cureAll ? ' (combat only)' : ''))),
+            h('div', null, h('b', null, `${it.icon} ${it.name} ×${n}`), h('div', { class: 'muted' }, gearText(it) + (it.cureAll ? ' (combat only)' : ''))),
             usable
               ? h('div', { class: 'use-targets' }, party(s).map((c) =>
                   h('button', {

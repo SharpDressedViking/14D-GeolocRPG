@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { autoSpend, createCharacter, gainXp, maxStats, spendPoint, xpToNext } from '../src/character';
-import { CLASSES, CLASS_IDS, ABILITIES } from '../src/data/classes';
+import { attackPower, autoSpend, canLearn, createCharacter, gainXp, learnTalent, maxStats, spendPoint, unlockedAbilities, xpToNext } from '../src/character';
+import { ITEMS, shopStock } from '../src/data/items';
+import { CLASSES, CLASS_IDS } from '../src/data/classes';
+import { coneCost, coneTalents, TALENTS } from '../src/data/talents';
 import { STAT_IDS } from '../src/data/stats';
 import { deserialize, newGame, serialize } from '../src/state';
 
@@ -9,7 +11,7 @@ describe('classes and stats', () => {
     expect(CLASS_IDS).toHaveLength(6);
     for (const id of CLASS_IDS) {
       expect(STAT_IDS.map((s) => CLASSES[id].attrs[s]).sort((a, b) => a - b)).toEqual([1, 3, 4, 5, 7, 10]);
-      for (const ab of CLASSES[id].abilities) expect(ABILITIES[ab]).toBeDefined();
+      expect(coneTalents(id)).toHaveLength(10);
     }
     for (const s of STAT_IDS) {
       expect(CLASS_IDS.map((id) => CLASSES[id].attrs[s]).sort((a, b) => a - b)).toEqual([1, 3, 4, 5, 7, 10]);
@@ -37,12 +39,71 @@ describe('classes and stats', () => {
     s.companions.push(createCharacter('C', 'cleric', 4));
     const data = JSON.parse(serialize(s));
     data.version = 2;
-    for (const c of [data.player, ...data.companions]) { delete c.attrs; delete c.statPoints; }
+    for (const c of [data.player, ...data.companions]) { delete c.attrs; delete c.statPoints; delete c.talents; delete c.talentPoints; }
     const m = deserialize(JSON.stringify(data));
     expect(m.player.level).toBe(3);
     expect(m.player.attrs).toEqual(CLASSES.wizard.attrs);
     expect(m.player.statPoints).toBe(4);
     expect(m.companions[0].statPoints).toBe(0);
     expect(m.companions[0].attrs.streetSmarts).toBeGreaterThan(CLASSES.cleric.attrs.streetSmarts);
+  });
+
+  it('every cone has rings of 1/2/3/4 with the agreed active/passive split, parents one ring in', () => {
+    for (const id of CLASS_IDS) {
+      const cone = coneTalents(id);
+      const ring = (r: number) => cone.filter((x) => x.ring === r);
+      expect([1, 2, 3, 4].map((r) => ring(r).length)).toEqual([1, 2, 3, 4]);
+      expect([1, 2, 3, 4].map((r) => ring(r).filter((x) => x.kind === 'active').length)).toEqual([1, 1, 1, 2]);
+      for (const x of cone) if (x.parent) expect(TALENTS[x.parent].ring).toBe(x.ring - 1);
+    }
+  });
+
+  it('cone costs: own and neighbours 1, distance two 2, opposite forbidden', () => {
+    expect(coneCost('barbarian', 'barbarian')).toBe(1);
+    expect(coneCost('barbarian', 'rogue')).toBe(1);
+    expect(coneCost('barbarian', 'warrior')).toBe(1);
+    expect(coneCost('barbarian', 'cleric')).toBe(2);
+    expect(coneCost('barbarian', 'wizard')).toBe(2);
+    expect(coneCost('barbarian', 'bard')).toBeNull();
+  });
+
+  it('talents need points, the parent, and never the opposite cone', () => {
+    const c = createCharacter('T', 'barbarian', 9); // 3 talent points
+    expect(unlockedAbilities(c)).toEqual(['roadRage']);
+    expect(canLearn(c, 'hornBlast').ok).toBe(false); // needs Leaded Fuel
+    expect(learnTalent(c, 'leadedFuel')).toBe(true);
+    expect(learnTalent(c, 'hornBlast')).toBe(true);
+    expect(canLearn(c, 'happyHour').reason).toMatch(/forbidden/);
+    expect(learnTalent(c, 'vlookup')).toBe(false); // costs 2, only 1 left
+    expect(learnTalent(c, 'unexpectedItem')).toBe(true); // neighbour root, 1 point
+    expect(c.talentPoints).toBe(0);
+    expect(unlockedAbilities(c)).toEqual(['roadRage', 'hornBlast', 'unexpectedItem']);
+  });
+
+  it('weapons scale with stats by letter grade; accessories add stats', () => {
+    const c = createCharacter('T', 'barbarian'); // Audacity 10
+    const fists = attackPower(c);
+    c.weapon = 'newspaper'; // power 4, Audacity A: +3 at 10
+    expect(attackPower(c)).toBe(fists + 3);
+    c.accessory = 'brassRings';
+    expect(attackPower(c)).toBe(fists + 3); // 12 x 0.3 = 3.6 -> 3
+    c.accessory = 'pufferJacket';
+    expect(maxStats(c).dignity).toBeGreaterThan(maxStats({ ...c, accessory: null }).dignity);
+    expect(Object.values(ITEMS).filter((i) => i.scaling)).toHaveLength(12);
+    expect(Object.values(ITEMS).filter((i) => i.attrBonus)).toHaveLength(12);
+    expect(shopStock('armorer', undefined, 'x').filter((x) => x.item.scaling || x.item.attrBonus)).toHaveLength(6);
+  });
+
+  it('migrates a version-3 save (stats, no talents) without wiping it', () => {
+    const s = newGame('Old', 'cleric');
+    gainXp(s.player, xpToNext(1) + xpToNext(2) + xpToNext(3) + xpToNext(4) + xpToNext(5));
+    const data = JSON.parse(serialize(s));
+    data.version = 3;
+    delete data.player.talents;
+    delete data.player.talentPoints;
+    const m = deserialize(JSON.stringify(data));
+    expect(m.player.level).toBe(6);
+    expect(m.player.talents).toEqual(['takeTwo']);
+    expect(m.player.talentPoints).toBe(2);
   });
 });
