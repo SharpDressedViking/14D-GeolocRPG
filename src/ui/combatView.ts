@@ -81,7 +81,8 @@ export function renderCombat(app: App, el: HTMLElement, b: Battle): void {
   }
 
   el.replaceChildren(
-    h('div', { class: 'combat-head' }, h('span', null, b.zone ? `☠️ Hostile Zone · Wave ${b.zone.wave + 1}/${b.zone.waves}` : '⚔️ Encounter'), h('span', null, `Round ${b.round}`)),
+    h('div', { class: 'combat-head' }, h('span', null, b.zone ? `☠️ Hostile Zone · Wave ${b.zone.wave + 1}/${b.zone.waves}` : '⚔️ Encounter'), h('span', null, `Round ${b.round}`),
+      app.s.settings.debug && b.phase !== 'over' ? h('button', { class: 'btn small', onclick: () => app.simStep(b.zone ? 55 : 35, 0) }, `🐞 Walk ${b.zone ? 55 : 35} m`) : null),
     enemies,
     log,
     partyEl,

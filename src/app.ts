@@ -1,5 +1,5 @@
 import { maxStats } from './character';
-import { act, startBattle, stepAuto, type Action, type Battle, type BattleOpts, type EnemySpec } from './combat';
+import { act, startBattle, stepAuto, walkAway, type Action, type Battle, type BattleOpts, type EnemySpec } from './combat';
 import { PLACES } from './data/places';
 import { ZONE_RULES } from './data/zones';
 import { cacheCenter, cachedPois, fakePois, fetchPois, REFETCH_DISTANCE } from './pois';
@@ -19,6 +19,10 @@ import { distance, offset } from './util';
 import { processPosition, type WalkResult } from './walk';
 
 const DEFAULT_POS = { lat: 45.4642, lon: 9.19 };
+/** Walking away mid-fight: warning distance, flee distance (metres) and how long you must stay beyond it. */
+export const WALK_AWAY_FIGHT = { warn: 40, flee: 60, holdMs: 10_000 };
+/** Hostile Zone runs are bigger areas: more room before walking away counts, and it costs the day's attempt. */
+export const WALK_AWAY_ZONE = { warn: 80, flee: 100, holdMs: 10_000 };
 
 export class App {
   map!: GameMap;
@@ -120,6 +124,7 @@ export class App {
     }
     this.pos = { lat: f.lat, lon: f.lon, accuracy: f.accuracy };
     this.map.setPlayer(f.lat, f.lon);
+    this.checkWalkAway();
     this.dirty = true;
     this.ensurePois();
     this.updateRange();
@@ -279,10 +284,42 @@ export class App {
 
   // ---------- combat ----------
 
+  private battleOrigin: { lat: number; lon: number } | null = null;
+  private farSince: number | null = null;
+  private warnedFar = false;
+
+  /** Walking away from a fight counts as fleeing. GPS jumps 20-50 m in cities, so: warn, then wait. */
+  private checkWalkAway(now = Date.now()): void {
+    const b = this.battle;
+    if (!b || b.outcome || !this.battleOrigin || !this.pos) return;
+    const d = distance(this.battleOrigin, this.pos);
+    const WALK_AWAY = b.zone ? WALK_AWAY_ZONE : WALK_AWAY_FIGHT;
+    if (d > WALK_AWAY.warn && !this.warnedFar) {
+      this.warnedFar = true;
+      toast(`⚠️ You're walking away from the fight (${Math.round(d)} m). Past ${WALK_AWAY.flee} m it counts as running away${b.zone ? ' and the zone closes for today' : ''}.`, 5000);
+      navigator.vibrate?.([100, 80, 100]);
+    }
+    if (d <= WALK_AWAY.flee) {
+      this.farSince = null;
+      if (d <= WALK_AWAY.warn) this.warnedFar = false;
+      return;
+    }
+    this.farSince ??= now;
+    if (now - this.farSince >= WALK_AWAY.holdMs) {
+      walkAway(b);
+      this.renderCombat();
+    }
+  }
+
   startEncounter(specs: EnemySpec[], opts: BattleOpts = {}): void {
     if (this.battle) return;
     closeSheet();
     this.battle = startBattle(this.s, specs, opts);
+    // In a zone, distance counts from the zone's centre, so later waves don't move the goalposts.
+    const zone = opts.zone && findZone(this.s, opts.zone.id);
+    this.battleOrigin = zone ? { lat: zone.lat, lon: zone.lon } : this.pos ? { lat: this.pos.lat, lon: this.pos.lon } : null;
+    this.farSince = null;
+    this.warnedFar = false;
     navigator.vibrate?.(200);
     this.renderCombat();
   }
@@ -328,6 +365,7 @@ export class App {
         return;
       }
       abandonZone(this.s, z);
+      if (b.walkedAway) z.lost = true;
     }
     this.flush(true);
     this.renderAll();
@@ -371,7 +409,7 @@ export class App {
   }
 
   renderZones(): void {
-    const cooling = new Set(this.s.zones.list.filter((z) => onCooldown(this.s, `zone:${z.id}`)).map((z) => z.id));
+    const cooling = new Set(this.s.zones.list.filter((z) => z.lost || onCooldown(this.s, `zone:${z.id}`)).map((z) => z.id));
     this.map?.setZones(this.s.zones.list, cooling, (z) => openZone(this, z));
   }
 
@@ -401,6 +439,7 @@ export class App {
       this.updateRange();
     }
     if (!this.battle) this.updateWorld();
+    else this.checkWalkAway();
     this.renderHud();
   }
 

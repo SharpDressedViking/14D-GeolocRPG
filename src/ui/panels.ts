@@ -10,6 +10,7 @@ import { ENEMIES } from '../data/enemies';
 import { ZONE_RULES } from '../data/zones';
 import { SPAWN } from '../spawns';
 import { zoneTheme } from '../zones';
+import { canDrinkTapWater, rest, REST_TIERS, restAmounts, restCost, TAP_WATER } from '../rest';
 import { generateQuestOffers, questStatus, turnInQuests } from '../quests';
 import {
   addLog, deserialize, isHumiliated, MAX_ACTIVE_QUESTS, MAX_COMPANIONS, onCooldown, party, save, serialize, setCooldown, wipeSave,
@@ -69,7 +70,8 @@ export function openPlace(app: App, poi: Poi): void {
     return;
   }
   if (isHumiliated(s)) {
-    body.append(h('p', null, 'You are far too humiliated to show your face in here. Come back later.'));
+    if (poi.type === 'tavern') body.append(restSection(app, poi, () => { app.changed(); openPlace(app, poi); }));
+    else body.append(h('p', null, 'You are far too humiliated to show your face in here. Rest at a tavern, or wait.'));
     openSheet(`${def.icon} ${poi.name}`, body);
     return;
   }
@@ -139,6 +141,8 @@ export function openZone(app: App, z: Zone): void {
   const cd = onCooldown(s, `zone:${z.id}`);
   if (z.cleared) {
     body.append(h('p', null, '✅ Cleared today. A new batch of trouble appears tomorrow, somewhere else.'));
+  } else if (z.lost) {
+    body.append(h('p', null, 'You walked out mid-run. The zone won\'t let you back in today.'));
   } else if (cd) {
     body.append(h('p', null, `The locals regroup. Try again in ${formatDuration(cd)}.`));
   } else if (!app.zoneInRange(z)) {
@@ -157,30 +161,30 @@ export function openZone(app: App, z: Zone): void {
 
 function restSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
   const s = app.s;
-  const key = `rest:${poi.id}`;
-  const cd = onCooldown(s, key);
-  const prof = restProfile(poi.kind);
   const icons = { dignity: '🎩', caffeine: '☕', patience: '🧘' } as const;
-  const restSummary = RESOURCES.map((r) => `${icons[r]} ${Math.round(prof.restore[r] * 100)}%`).join(' ');
-  const btn = h(
-    'button',
-    {
-      class: 'btn',
-      disabled: cd > 0,
-      onclick: () => {
-        for (const c of party(s)) {
-          const m = maxStats(c);
-          for (const r of RESOURCES) c.cur[r] = Math.min(m[r], c.cur[r] + Math.round(m[r] * prof.restore[r]));
-        }
-        setCooldown(s, key, COOLDOWNS_MS.rest);
-        addLog(s, `${prof.label} at ${poi.name}.`);
-        toast(`${prof.label}: ${restSummary}.`);
-        reopen();
-      },
-    },
-    cd ? `Rest again in ${formatDuration(cd)}` : `🛋️ ${prof.label} (${restSummary})`,
-  );
-  return section('Rest', btn);
+  const done = (name: string) => {
+    toast(`${name}. Party rested.`);
+    reopen();
+  };
+  const buttons: HTMLElement[] = REST_TIERS.map((t) => {
+    const cost = restCost(s, t);
+    const amt = restAmounts(poi.kind, t);
+    const summary = RESOURCES.map((r) => `${icons[r]}+${Math.round(amt[r] * 100)}%`).join(' ');
+    return h(
+      'button',
+      { class: 'btn list', disabled: s.coins < cost, onclick: () => rest(s, poi.kind, t.id) && done(t.name) },
+      h('b', null, `${t.name} · 🪙 ${cost}`),
+      h('small', null, summary),
+    );
+  });
+  if (canDrinkTapWater(s)) {
+    buttons.push(
+      h('button', { class: 'btn list', onclick: () => rest(s, poi.kind, TAP_WATER.id) && done(TAP_WATER.name) },
+        h('b', null, `${TAP_WATER.name} · free`), h('small', null, `🎩+${TAP_WATER.dignity * 100}% (for when you're broke)`)),
+    );
+  }
+  const note = isHumiliated(s) ? h('p', { class: 'muted' }, 'Any rest here ends your Humiliation right away.') : null;
+  return section(`Rest (${restProfile(poi.kind).label})`, note, h('div', { class: 'list-wrap' }, buttons));
 }
 
 function tavernOffer(app: App, poi: Poi): TavernOffer {

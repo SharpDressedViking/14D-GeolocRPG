@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeEach } from 'vitest';
-import { act, alive, current, rollEncounter, startBattle, stepAuto, type Battle } from '../src/combat';
+import { act, alive, current, rollEncounter, startBattle, stepAuto, walkAway, type Battle } from '../src/combat';
+import { canDrinkTapWater, rest, REST_TIERS } from '../src/rest';
 import { createCharacter, gainXp, maxStats, unlockedAbilities, canAffordProxy } from './helpers';
 import { CLASS_IDS } from '../src/data/classes';
 import { deserialize, newGame, serialize, tick, applyDefeat, isHumiliated } from '../src/state';
@@ -116,16 +117,69 @@ describe('combat', () => {
     for (const r of rates) expect(r).toBeGreaterThan(0.85);
   });
 
-  it('defeat costs 30% coins and humiliates for 30 minutes', () => {
+  it('defeat costs 10% coins, humiliates for 15 minutes, then back at 10% Dignity', () => {
     const s = newGame('T', 'wizard');
     s.coins = 100;
     const now = 1_000_000;
     applyDefeat(s, now);
-    expect(s.coins).toBe(70);
-    expect(isHumiliated(s, now + 29 * 60000)).toBe(true);
-    tick(s, now + 31 * 60000);
-    expect(isHumiliated(s, now + 31 * 60000)).toBe(false);
-    expect(s.player.cur.dignity).toBeGreaterThanOrEqual(Math.round(maxStats(s.player).dignity * 0.5));
+    expect(s.coins).toBe(90);
+    expect(isHumiliated(s, now + 14 * 60000)).toBe(true);
+    tick(s, now + 16 * 60000);
+    expect(isHumiliated(s, now + 16 * 60000)).toBe(false);
+    expect(s.player.cur.dignity).toBeGreaterThanOrEqual(Math.round(maxStats(s.player).dignity * 0.1));
+  });
+
+  it('the fight goes on while a companion stands; defeat only on a full wipe', () => {
+    const s = newGame('T', 'bard');
+    s.companions.push(createCharacter('Ugo', 'barbarian'));
+    const b = startBattle(s, [{ id: 'pigeon', level: 1 }]);
+    s.player.cur.dignity = 0;
+    let g = 0;
+    while (b.phase !== 'over' && g++ < 300) {
+      if (b.phase === 'auto') { stepAuto(b, s); continue; }
+      act(b, s, { type: 'attack', target: b.enemies.find(alive)!.key });
+    }
+    if (b.outcome === 'win') {
+      expect(s.player.cur.dignity).toBe(1); // back up after the win
+      expect(s.humiliatedUntil).toBeNull();
+    } else {
+      expect(b.outcome).toBe('lose');
+      expect(b.party.every((c) => !alive(c))).toBe(true);
+    }
+  });
+
+  it('walking away flees with no rewards', () => {
+    const s = newGame('T', 'bard');
+    const b = startBattle(s, [{ id: 'pigeon', level: 1 }], { zone: { id: 'z', wave: 0, waves: 3 } });
+    const coins = s.coins;
+    walkAway(b);
+    expect(b.outcome).toBe('fled');
+    expect(b.walkedAway).toBe(true);
+    expect(b.rewards).toBeUndefined();
+    expect(s.coins).toBe(coins);
+  });
+
+  it('tavern rest: tiers cost more and restore more, end humiliation; tap water only when broke', () => {
+    const s = newGame('T', 'bard');
+    s.player.level = 2;
+    const m = maxStats(s.player);
+    applyDefeat(s, Date.now());
+    s.coins = 100;
+    expect(canDrinkTapWater(s)).toBe(false);
+    expect(rest(s, 'Pub', 'lunch')).toBe(true);
+    expect(s.coins).toBe(100 - 24);
+    expect(s.humiliatedUntil).toBeNull();
+    expect(s.player.cur.dignity).toBeGreaterThan(0);
+    expect(REST_TIERS.map((t) => t.costPerLevel)).toEqual([...REST_TIERS.map((t) => t.costPerLevel)].sort((a, b) => a - b));
+    s.coins = 3;
+    expect(rest(s, 'Pub', 'full')).toBe(false);
+    expect(canDrinkTapWater(s)).toBe(true);
+    s.player.cur.dignity = 0;
+    expect(rest(s, 'Pub', 'water')).toBe(true);
+    expect(s.player.cur.dignity).toBe(Math.round(m.dignity * 0.1));
+    s.coins = 1000;
+    rest(s, 'Pub', 'full');
+    expect(s.player.cur).toEqual(m);
   });
 
   it('companions fight and get back up after a win', () => {

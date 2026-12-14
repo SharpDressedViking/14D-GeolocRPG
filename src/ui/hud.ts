@@ -56,7 +56,7 @@ export function renderHud(app: App): void {
   // status banners
   const banners: HTMLElement[] = [];
   if (isHumiliated(s)) {
-    banners.push(h('div', { class: 'banner humiliated' }, `😖 Humiliated. Back in ${formatDuration(s.humiliatedUntil! - Date.now())}. No fights, places or quests.`));
+    banners.push(h('div', { class: 'banner humiliated' }, `😖 Humiliated. Rest at a tavern, or wait ${formatDuration(s.humiliatedUntil! - Date.now())}.`));
   }
   if (!s.settings.debug && GPS_TEXT[app.gpsStatus]) banners.push(h('div', { class: 'banner' }, GPS_TEXT[app.gpsStatus]));
   if (app.poiStatus === 'loading') banners.push(h('div', { class: 'banner subtle' }, '🗺️ Looking for places nearby…'));

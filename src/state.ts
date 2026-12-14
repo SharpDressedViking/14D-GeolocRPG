@@ -7,8 +7,10 @@ export const MIN_SAVE_VERSION = 2;
 const SAVE_KEY = 'urbanrpg.save';
 
 export const REGEN_PER_MIN = { dignity: 0.005, caffeine: 0.01, patience: 0.01 };
-export const DEFEAT_COIN_LOSS = 0.3;
-export const HUMILIATION_MS = 30 * 60 * 1000;
+export const DEFEAT_COIN_LOSS = 0.1;
+export const HUMILIATION_MS = 15 * 60 * 1000;
+/** Dignity everyone gets back when Humiliation ends by waiting (resting at a tavern ends it sooner). */
+export const HUMILIATION_RECOVERY = 0.1;
 export const MAX_COMPANIONS = 2;
 export const MAX_ACTIVE_QUESTS = 3;
 
@@ -68,8 +70,8 @@ export function tick(s: GameState, now = Date.now()): void {
       s.lastRegenAt = now;
       return;
     }
-    // Humiliation over: everyone back at 50% Dignity.
-    for (const c of party(s)) c.cur.dignity = Math.max(c.cur.dignity, Math.round(maxStats(c).dignity * 0.5));
+    // Humiliation over: everyone back at 10% Dignity.
+    for (const c of party(s)) c.cur.dignity = Math.max(c.cur.dignity, Math.round(maxStats(c).dignity * HUMILIATION_RECOVERY));
     s.humiliatedUntil = null;
     addLog(s, 'You have recovered your Dignity. Mostly.');
   }

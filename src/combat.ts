@@ -60,6 +60,8 @@ export interface Battle {
   zone?: { id: string; wave: number; waves: number };
   /** Set when the fight started from a map spawn. */
   spawnId?: string;
+  /** The party walked away mid-fight (counts as fleeing). */
+  walkedAway?: boolean;
   /** Lines shown after the fight by the caller (zone progress, chest). */
   extra?: string[];
   /** What the current turn needs: player input, or an automatic step (enemy / skipped turn). */
@@ -289,10 +291,10 @@ function advance(b: Battle, s: GameState): void {
 
 function checkEnd(b: Battle, s: GameState): void {
   if (b.outcome) return;
-  if (!alive(b.party[0])) {
+  if (b.party.every((c) => !alive(c))) {
     b.outcome = 'lose';
     const lost = applyDefeat(s);
-    say(b, `You collapse in public. Humiliated! (-${lost} coins)`);
+    say(b, `The whole party collapses in public. Humiliated! (-${lost} coins)`);
   } else if (b.enemies.every((e) => !alive(e))) {
     b.outcome = 'win';
     b.rewards = grantRewards(b, s);
@@ -302,9 +304,9 @@ function checkEnd(b: Battle, s: GameState): void {
 
 function finish(b: Battle): void {
   b.phase = 'over';
-  // KO companions get back up with 1 Dignity; temporary statuses vanish.
+  // If anyone is still standing, the fallen get back up with 1 Dignity; temporary statuses vanish.
   for (const c of b.party) {
-    if (c.char && c.key !== 'p0' && c.char.cur.dignity <= 0 && b.outcome !== 'lose') c.char.cur.dignity = 1;
+    if (c.char && c.char.cur.dignity <= 0 && b.outcome !== 'lose') c.char.cur.dignity = 1;
     c.statuses = {};
   }
 }
@@ -334,6 +336,16 @@ function grantRewards(b: Battle, s: GameState): Rewards {
   for (const m of messages) addLog(s, m);
   addLog(s, `Victory! +${xp} XP, +${coins} coins.`);
   return { xp, coins, items, messages, defeated: b.enemies.map((e) => e.enemyId!) };
+}
+
+/** The party walked away from the fight: counts as fleeing, no rewards. */
+export function walkAway(b: Battle): void {
+  if (b.outcome) return;
+  say(b, 'You walk away mid-fight. Nobody follows. Nobody claps either.');
+  if (b.zone) say(b, 'The zone closes behind you. No second attempt today.');
+  b.outcome = 'fled';
+  b.walkedAway = true;
+  finish(b);
 }
 
 // ---------- player actions ----------

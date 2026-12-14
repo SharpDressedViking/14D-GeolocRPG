@@ -107,6 +107,7 @@ export interface Zone {
   found: boolean; // revealed by walking close enough
   wave: number; // waves already cleared in the current run
   cleared: boolean;
+  lost?: boolean; // walked away mid-run: closed until tomorrow
 }
 
 export interface ZoneState {
