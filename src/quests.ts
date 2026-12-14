@@ -16,7 +16,7 @@ function fill(t: string, v: Record<string, string | number>): string {
 function rewardFor(metres: number, level: number): { coins: number; xp: number } {
   // 50-150 coins scaled by distance (0-1000 m), XP alongside.
   const f = Math.max(0, Math.min(1, metres / 1000));
-  return { coins: Math.round(50 + 100 * f), xp: Math.round((30 + 50 * f) * (1 + 0.25 * (level - 1))) };
+  return { coins: Math.round(50 + 100 * f), xp: Math.round((30 + 50 * f) * (1 + 0.5 * (level - 1))) };
 }
 
 /** Generate a quest of the given kind, or null if there aren't enough suitable places. */

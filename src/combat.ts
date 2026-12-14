@@ -319,6 +319,8 @@ function grantRewards(b: Battle, s: GameState): Rewards {
     xp += Math.round(def.xp * (1 + 0.5 * (e.level - 1)) * big);
     coins += randInt(5, 15) * e.level * (def.boss ? 3 : 1) * big;
   }
+  // Bigger parties meet bigger groups: share the XP a bit so companions don't double the pace.
+  xp = Math.round(xp / Math.sqrt(b.party.length));
   if (b.hostile) coins = Math.round(coins * 1.5);
   const lootRolls = b.boss ? 2 : 1;
   for (let i = 0; i < lootRolls; i++) {
