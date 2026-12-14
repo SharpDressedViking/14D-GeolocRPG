@@ -1,9 +1,9 @@
-import { attackPower, defense, gainXp, maxStats } from './character';
+import { attackPower, autoSpend, costMult, critChance, damageTakenMult, defense, dodgeChance, fleeBonus, gainXp, initiative, maxStats, resistChance, scaleMult, socialBonus } from './character';
 import { ABILITIES, MAX_LEVEL } from './data/classes';
 import { ENEMIES, ENEMY_LEVEL_SCALE, REGULAR_ENEMY_IDS } from './data/enemies';
 import { CONSUMABLE_IDS, ITEMS } from './data/items';
 import { addLog, applyDefeat, party } from './state';
-import type { Character, GameState, StatusId } from './types';
+import type { AttrId, Character, GameState, StatusId } from './types';
 import { chance, pick, rand, randInt } from './util';
 
 export const STATUS_TURNS = 3;
@@ -16,6 +16,7 @@ export const STATUS_INFO: Record<StatusId, { name: string; icon: string; desc: s
   pumped: { name: 'Selfie Glow', icon: '🤳', desc: 'Damage dealt +20%' },
   taunt: { name: 'Double Parked', icon: '🚧', desc: 'Draws attacks, damage taken -40%' },
   stunned: { name: 'Stuck in Small Talk', icon: '💬', desc: 'Loses the next turn' },
+  spotlight: { name: 'Actually Correct', icon: '☝️', desc: 'Enemies must attack them' },
 };
 
 export interface Combatant {
@@ -30,6 +31,8 @@ export interface Combatant {
   hp: number; // enemies only
   maxHp: number; // enemies only
   statuses: Partial<Record<StatusId, number>>;
+  /** How many times each ability was used this fight (Wall of Text grows with it). */
+  uses?: Record<string, number>;
 }
 
 export type Action =
@@ -67,6 +70,8 @@ export interface Battle {
   /** What the current turn needs: player input, or an automatic step (enemy / skipped turn). */
   phase: 'input' | 'auto' | 'over';
   skip?: string; // reason the current actor loses its turn
+  extraTurn?: string; // key of a combatant that acts again right after this turn (Skip the Queue)
+  bonusGiven?: string; // "round:key" of the last extra turn granted: at most one per round each
   rewards?: Rewards;
 }
 
@@ -117,7 +122,7 @@ function defOf(c: Combatant): number {
   return c.char ? defense(c.char) : ENEMIES[c.enemyId!].defense + Math.floor(c.level / 3) + (c.elite ? 1 : 0);
 }
 function speed(c: Combatant): number {
-  return c.char ? c.char.cur.caffeine : ENEMIES[c.enemyId!].speed;
+  return c.char ? initiative(c.char) : ENEMIES[c.enemyId!].speed;
 }
 
 /** Damage = power x mult, +-20%, minus defense, then status modifiers. Minimum 1. */
@@ -125,21 +130,37 @@ export function computeDamage(
   attacker: Combatant,
   target: Combatant,
   mult = 1,
-  opts: { ignoreDefense?: boolean } = {},
+  opts: { ignoreDefense?: boolean; scale?: AttrId; crit?: boolean } = {},
 ): number {
   let dmg = power(attacker) * mult * (0.8 + rand() * 0.4);
+  if (attacker.char) dmg *= scaleMult(attacker.char, opts.scale ?? 'audacity');
+  if (opts.crit) dmg *= CRIT_MULT;
   if (has(attacker, 'backPain')) dmg *= 0.7;
   if (has(attacker, 'pumped')) dmg *= 1.2;
   if (!opts.ignoreDefense) dmg -= defOf(target);
   if (has(target, 'embarrassed')) dmg *= 1.25;
   if (has(target, 'taunt')) dmg *= 0.6;
+  if (target.char) dmg *= damageTakenMult(target.char);
   return Math.max(1, Math.round(dmg));
 }
 
-function hit(b: Battle, attacker: Combatant, target: Combatant, mult = 1, ignoreDefense = false): number {
-  const dmg = computeDamage(attacker, target, mult, { ignoreDefense });
+export const CRIT_MULT = 1.5;
+
+interface HitOpts {
+  ignoreDefense?: boolean;
+  scale?: AttrId; // stat that scales the damage (default Audacity: physical)
+  critBonus?: number; // extra critical chance
+}
+
+function hit(b: Battle, attacker: Combatant, target: Combatant, mult = 1, opts: HitOpts = {}): number {
+  if (attacker.side === 'enemy' && target.char && chance(dodgeChance(target.char))) {
+    say(b, `${target.name} dodges like it's rush hour.`);
+    return 0;
+  }
+  const crit = !!attacker.char && chance(critChance(attacker.char) + (opts.critBonus ?? 0));
+  const dmg = computeDamage(attacker, target, mult, { ...opts, crit });
   setHp(target, hp(target) - dmg);
-  say(b, `${target.name} loses ${dmg} Dignity.`);
+  say(b, `${crit ? 'Critical! ' : ''}${target.name} loses ${dmg} Dignity.`);
   if (!alive(target)) say(b, target.side === 'enemy' ? `${target.name} gives up and leaves.` : `${target.name} is KO!`);
   return dmg;
 }
@@ -267,6 +288,13 @@ function beginTurn(b: Battle, s: GameState): void {
 
 function endTurn(b: Battle, s: GameState): void {
   const c = current(b);
+  if (c && b.extraTurn === c.key) {
+    b.extraTurn = undefined;
+    if (alive(c)) {
+      b.order.splice(b.turn + 1, 0, c.key);
+      b.bonusGiven = `${b.round}:${c.key}`;
+    }
+  }
   if (c) {
     for (const k of Object.keys(c.statuses) as StatusId[]) {
       if (k === 'stunned') continue;
@@ -333,6 +361,7 @@ function grantRewards(b: Battle, s: GameState): Rewards {
   for (const it of items) s.inventory[it] = (s.inventory[it] ?? 0) + 1;
   const messages: string[] = [];
   for (const c of b.party) if (c.char && alive(c)) messages.push(...gainXp(c.char, xp));
+  for (const c of s.companions) autoSpend(c);
   for (const m of messages) addLog(s, m);
   addLog(s, `Victory! +${xp} XP, +${coins} coins.`);
   return { xp, coins, items, messages, defeated: b.enemies.map((e) => e.enemyId!) };
@@ -350,10 +379,19 @@ export function walkAway(b: Battle): void {
 
 // ---------- player actions ----------
 
+/** Actual Caffeine/Patience cost after Bureaucratese. */
+export function abilityCost(c: Character, abilityId: string): { caffeine: number; patience: number } {
+  const cost = ABILITIES[abilityId].cost;
+  const m = costMult(c);
+  const f = (v?: number) => (v ? Math.max(1, Math.round(v * m)) : 0);
+  return { caffeine: f(cost.caffeine), patience: f(cost.patience) };
+}
+
 export function canAfford(c: Character, abilityId: string): boolean {
   const cost = ABILITIES[abilityId].cost;
-  if ((cost.caffeine ?? 0) > c.cur.caffeine) return false;
-  if ((cost.patience ?? 0) > c.cur.patience) return false;
+  const real = abilityCost(c, abilityId);
+  if (real.caffeine > c.cur.caffeine) return false;
+  if (real.patience > c.cur.patience) return false;
   if (cost.dignityPct && c.cur.dignity <= Math.ceil((maxStats(c).dignity * cost.dignityPct) / 100)) return false;
   return true;
 }
@@ -363,7 +401,7 @@ export function canFlee(b: Battle): boolean {
 }
 
 export function fleeChance(c: Character): number {
-  return 0.4 + 0.3 * (c.cur.patience / maxStats(c).patience);
+  return Math.max(0.2, Math.min(0.95, 0.4 + 0.3 * (c.cur.patience / maxStats(c).patience) + fleeBonus(c)));
 }
 
 /** Execute the current party member's action. Throws on invalid input. */
@@ -380,7 +418,7 @@ export function act(b: Battle, s: GameState, a: Action): void {
       break;
     }
     case 'ability':
-      useAbility(b, actor, ch, a.id, a.target ? find(b, a.target) : undefined);
+      useAbility(b, s, actor, ch, a.id, a.target ? find(b, a.target) : undefined);
       break;
     case 'item': {
       const def = ITEMS[a.id];
@@ -421,7 +459,7 @@ export function applyItem(c: Character, itemId: string): void {
   }
 }
 
-function useAbility(b: Battle, actor: Combatant, ch: Character, id: string, target?: Combatant): void {
+function useAbility(b: Battle, s: GameState, actor: Combatant, ch: Character, id: string, target?: Combatant): void {
   const def = ABILITIES[id];
   if (!def) throw new Error('Unknown ability');
   if (!canAfford(ch, id)) throw new Error('Not enough resources');
@@ -429,16 +467,19 @@ function useAbility(b: Battle, actor: Combatant, ch: Character, id: string, targ
       (def.target === 'ally' && (!target || target.side !== 'party' || !alive(target)))) {
     throw new Error('Invalid target');
   }
-  ch.cur.caffeine -= def.cost.caffeine ?? 0;
-  ch.cur.patience -= def.cost.patience ?? 0;
+  const paid = abilityCost(ch, id);
+  ch.cur.caffeine -= paid.caffeine;
+  ch.cur.patience -= paid.patience;
+  actor.uses = { ...actor.uses, [id]: (actor.uses?.[id] ?? 0) + 1 };
   if (def.cost.dignityPct) ch.cur.dignity -= Math.ceil((maxStats(ch).dignity * def.cost.dignityPct) / 100);
   say(b, `${actor.name} uses ${def.name}!`);
   const enemies = b.enemies.filter(alive);
   const allies = b.party.filter(alive);
-  const healAmt = (base: number, perLvl: number) => base + perLvl * ch.level;
+  const healAmt = (base: number, perLvl: number) => Math.round((base + perLvl * ch.level) * scaleMult(ch, 'streetSmarts'));
+  const sc = { scale: def.scale };
   switch (id) {
     case 'smallTalk':
-      if (chance(0.5)) {
+      if (chance(0.5 + socialBonus(ch))) {
         addStatus(target!, 'stunned', 1);
         say(b, `${target!.name} is trapped in a conversation about the weather.`);
       } else say(b, `${target!.name} just says "mm-hm" and walks on.`);
@@ -448,20 +489,20 @@ function useAbility(b: Battle, actor: Combatant, ch: Character, id: string, targ
       say(b, 'Everyone looks great. Confidence up!');
       break;
     case 'leftOnRead':
-      hit(b, actor, target!, 2.2);
+      hit(b, actor, target!, 2.2, sc);
       break;
     case 'vlookup':
-      hit(b, actor, target!, 1.3, true);
+      hit(b, actor, target!, 1.3, { ...sc, ignoreDefense: true });
       break;
-    case 'passiveAggressive':
-      hit(b, actor, target!, 1.2);
+    case 'perMyLastEmail':
+      hit(b, actor, target!, 1.2, sc);
       if (alive(target!)) addStatus(target!, 'embarrassed');
       break;
     case 'replyAll':
-      for (const e of enemies) hit(b, actor, e, 0.9);
+      for (const e of enemies) hit(b, actor, e, 0.9, sc);
       break;
     case 'hornBlast':
-      hit(b, actor, target!, 1.3);
+      hit(b, actor, target!, 1.3, sc);
       if (alive(target!) && chance(0.3)) {
         addStatus(target!, 'exhaustion');
         say(b, `${target!.name} is exhausted by the noise.`);
@@ -472,7 +513,7 @@ function useAbility(b: Battle, actor: Combatant, ch: Character, id: string, targ
       say(b, `${actor.name} blocks the whole street. All eyes on them.`);
       break;
     case 'roadRage':
-      hit(b, actor, target!, 2.6);
+      hit(b, actor, target!, 2.6, sc);
       break;
     case 'takeTwo': {
       const amt = healAmt(25, 5);
@@ -484,6 +525,46 @@ function useAbility(b: Battle, actor: Combatant, ch: Character, id: string, targ
       target!.statuses = {};
       say(b, `${target!.name} feels loose and free of ailments.`);
       break;
+    case 'unexpectedItem': {
+      hit(b, actor, target!, 0.8, sc);
+      const coins = randInt(2, 5) * Math.max(1, target!.level);
+      s.coins += coins;
+      say(b, `${actor.name} pockets ${coins} coins. Nobody saw anything.`);
+      if (chance(0.15)) {
+        const it = pick(CONSUMABLE_IDS);
+        s.inventory[it] = (s.inventory[it] ?? 0) + 1;
+        say(b, `...and a ${ITEMS[it].name}.`);
+      }
+      break;
+    }
+    case 'skipQueue':
+      hit(b, actor, target!, 0.9, sc);
+      if (b.bonusGiven !== `${b.round}:${actor.key}`) {
+        b.extraTurn = actor.key;
+        say(b, `${actor.name} slips to the front of the queue.`);
+      }
+      break;
+    case 'cartRam':
+      hit(b, actor, target!, 1.9, { ...sc, critBonus: 0.35 });
+      break;
+    case 'wellActually':
+      hit(b, actor, target!, 1.1, sc);
+      addStatus(actor, 'spotlight', 2);
+      say(b, `"Well, actually..." Everyone turns to ${actor.name}.`);
+      break;
+    case 'source':
+      hit(b, actor, target!, 0.6, sc);
+      if (alive(target!)) {
+        addStatus(target!, 'embarrassed');
+        say(b, `${target!.name} has no source. Embarrassing.`);
+      }
+      break;
+    case 'wallOfText': {
+      const n = (actor.uses?.wallOfText ?? 1) - 1;
+      hit(b, actor, target!, 1.2 + 0.4 * Math.min(3, n), sc);
+      if (n > 0) say(b, `The wall is ${n + 1} paragraphs long now.`);
+      break;
+    }
     case 'groupPharmacy': {
       const amt = healAmt(15, 4);
       for (const a of allies) setHp(a, hp(a) + amt);
@@ -511,7 +592,7 @@ function enemyTurn(b: Battle, s: GameState, e: Combatant): void {
   const def = ENEMIES[e.enemyId!];
   const targets = b.party.filter(alive);
   if (targets.length === 0) return;
-  const taunting = targets.find((t) => has(t, 'taunt'));
+  const taunting = targets.find((t) => has(t, 'taunt')) ?? targets.find((t) => has(t, 'spotlight'));
   const target = taunting ?? pick(targets);
   if (chance(def.special.chance)) {
     const sp = def.special;
@@ -527,8 +608,11 @@ function enemyTurn(b: Battle, s: GameState, e: Combatant): void {
       say(b, `${e.name} pockets ${stolen} coins "for the spot".`);
     }
     if (sp.status && alive(target)) {
-      addStatus(target, sp.status);
-      say(b, `${target.name}: ${STATUS_INFO[sp.status].name}!`);
+      if (target.char && chance(resistChance(target.char))) say(b, `${target.name} saw that one coming. No ${STATUS_INFO[sp.status].name}.`);
+      else {
+        addStatus(target, sp.status);
+        say(b, `${target.name}: ${STATUS_INFO[sp.status].name}!`);
+      }
     }
   } else {
     say(b, `${e.name} attacks ${target.name}.`);

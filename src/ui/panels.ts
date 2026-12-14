@@ -1,6 +1,6 @@
 import type { App } from '../app';
 import { applyItem } from '../combat';
-import { clampToMax, maxStats, randomCompanion, recruitCost, unlockedAbilities, xpToNext, RESOURCES } from '../character';
+import { clampToMax, maxStats, priceMult, randomCompanion, recruitCost, spendPoint, unlockedAbilities, xpToNext, RESOURCES } from '../character';
 import { ABILITIES, ABILITY_UNLOCK_LEVELS, CLASSES, MAX_LEVEL } from '../data/classes';
 import { TRAVEL_EVENTS, type TravelEvent } from '../data/events';
 import { ITEMS, shopStock, type ItemKind } from '../data/items';
@@ -17,6 +17,7 @@ import {
 } from '../state';
 import type { Character, GameState, Poi, Spawn, TavernOffer, Zone } from '../types';
 import { chance, distance, formatDistance, formatDuration, pick, randInt } from '../util';
+import { statRows } from './classCard';
 import { bar, closeSheet, h, openSheet, toast } from './dom';
 
 // ---------- shared bits ----------
@@ -267,7 +268,7 @@ function recruitSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
   const full = s.companions.length >= MAX_COMPANIONS;
   const list = offer.companions.length
     ? offer.companions.map((c) => {
-        const cost = recruitCost(c);
+        const cost = recruitCost(c, s.player);
         return h(
           'div',
           { class: 'recruit' },
@@ -298,7 +299,8 @@ function recruitSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
 function shopSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
   const s = app.s;
   const prof = poi.kind ? SHOP_PROFILES[poi.kind] : undefined;
-  const items = shopStock(poi.type, poi.kind);
+  const pm = priceMult(s.player);
+  const items = shopStock(poi.type, poi.kind).map((x) => ({ ...x, price: Math.max(1, Math.round(x.price * pm)) }));
   if (!items.length) return section('Shop', h('p', { class: 'muted' }, 'Nothing for sale.'));
   return section(
     'Buy',
@@ -445,6 +447,17 @@ export function openParty(app: App): void {
         memberLine(c),
         h('div', { class: 'muted' }, c.level >= MAX_LEVEL ? 'Max level' : `XP ${c.xp}/${xpToNext(c.level)}`),
         h('ul', { class: 'abilities' }, abil),
+        i === 0 && c.statPoints > 0 ? h('div', { class: 'stat-points' }, `${c.statPoints} stat point${c.statPoints > 1 ? 's' : ''} to spend`) : null,
+        h(
+          'details',
+          { class: 'stats-box', open: i === 0 && c.statPoints > 0 },
+          h('summary', { class: 'muted' }, 'Stats'),
+          statRows(c.attrs, {
+            start: CLASSES[c.classId].attrs,
+            explain: i === 0,
+            onPlus: i === 0 && c.statPoints > 0 ? (id) => { spendPoint(c, id); app.changed(); openParty(app); } : undefined,
+          }),
+        ),
         h('div', { class: 'equip' }, slotButton(app, c, 'weapon'), slotButton(app, c, 'accessory')),
         i > 0
           ? h('button', {

@@ -1,4 +1,7 @@
-export type ClassId = 'bard' | 'wizard' | 'barbarian' | 'cleric';
+export type ClassId = 'barbarian' | 'rogue' | 'cleric' | 'bard' | 'wizard' | 'warrior';
+/** The 6 character stats (D&D style): STR, DEX, CON, INT, WIS, CHA. */
+export type AttrId = 'audacity' | 'reflexes' | 'thickSkin' | 'bureaucratese' | 'streetSmarts' | 'smallTalk';
+export type Attributes = Record<AttrId, number>;
 export type ResourceId = 'dignity' | 'caffeine' | 'patience';
 export type StatusId =
   | 'backPain'
@@ -8,7 +11,8 @@ export type StatusId =
   // internal combat-only effects
   | 'pumped' // +20% damage dealt (Group Selfie)
   | 'taunt' // draws enemy attacks, damage taken -40% (Double Parking)
-  | 'stunned'; // skips next turn (Pointless Small Talk)
+  | 'stunned' // skips next turn (Pointless Small Talk)
+  | 'spotlight'; // draws enemy attacks, no damage reduction (Well, Actually)
 
 export interface Stats {
   dignity: number;
@@ -23,6 +27,10 @@ export interface Character {
   level: number;
   xp: number;
   cur: Stats;
+  /** Current stat values: class start + points spent. */
+  attrs: Attributes;
+  /** Stat points earned on level-up and not spent yet (+2 per level). */
+  statPoints: number;
   weapon: string | null;
   accessory: string | null;
 }

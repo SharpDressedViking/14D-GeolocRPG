@@ -27,7 +27,7 @@ export function renderHud(app: App): void {
     h(
       'div',
       { class: 'hud-top' },
-      h('div', { class: 'hud-name' }, `${CLASSES[p.classId].icon} ${p.name}`, h('span', { class: 'lvl' }, ` Lv ${p.level}`), h('span', { class: 'xp' }, ` · ${xpLine}`)),
+      h('div', { class: 'hud-name' }, `${CLASSES[p.classId].icon} ${p.name}`, h('span', { class: 'lvl' }, ` Lv ${p.level}`), h('span', { class: 'xp' }, ` · ${xpLine}`), p.statPoints > 0 ? h('span', { class: 'lvl' }, ` · ✨${p.statPoints} pts`) : null),
       h('div', { class: 'hud-coins' }, `🪙 ${s.coins}`),
     ),
     h(

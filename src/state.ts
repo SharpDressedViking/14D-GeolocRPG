@@ -1,7 +1,7 @@
-import { clampToMax, createCharacter, maxStats, RESOURCES } from './character';
+import { autoSpend, clampToMax, createCharacter, defeatLossMult, ensureAttrs, maxStats, RESOURCES } from './character';
 import type { Character, ClassId, GameState } from './types';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 /** Saves older than this are wiped on load (2026-12-14: progress reset after the XP curve change). */
 export const MIN_SAVE_VERSION = 2;
 const SAVE_KEY = 'urbanrpg.save';
@@ -85,7 +85,7 @@ export function tick(s: GameState, now = Date.now()): void {
 }
 
 export function applyDefeat(s: GameState, now = Date.now()): number {
-  const lost = Math.floor(s.coins * DEFEAT_COIN_LOSS);
+  const lost = Math.floor(s.coins * DEFEAT_COIN_LOSS * defeatLossMult(s.player));
   s.coins -= lost;
   s.humiliatedUntil = now + HUMILIATION_MS;
   for (const c of party(s)) c.cur.dignity = 0;
@@ -109,7 +109,10 @@ function migrate(data: any): GameState {
   const v = data.version ?? 0;
   if (v > SAVE_VERSION) throw new Error(`Save is from a newer version (${v}).`);
   if (v < MIN_SAVE_VERSION) throw new OutdatedSaveError();
-  // future migrations go here: if (v < 2) { ... }
+  // v3: 6 stats. Older characters get their class start + unspent points; companions spend theirs.
+  for (const c of [data.player, ...(data.companions ?? [])]) ensureAttrs(c);
+  for (const c of data.companions ?? []) autoSpend(c);
+  for (const o of Object.values(data.tavernOffers ?? {}) as any[]) for (const c of o.companions ?? []) { ensureAttrs(c); autoSpend(c); }
   const base = newGame(data.player.name ?? 'Hero', data.player.classId ?? 'bard');
   const s: GameState = { ...base, ...data, version: SAVE_VERSION };
   s.settings = { ...base.settings, ...(data.settings ?? {}) };

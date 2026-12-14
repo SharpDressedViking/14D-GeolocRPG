@@ -84,7 +84,7 @@ function autoplay(b: Battle, s: GameState, useAbilities: boolean): void {
     const target = b.enemies.find(alive)!;
     const ch = actor.char!;
     const abil = useAbilities ? unlockedAbilities(ch).find((id) => canAffordProxy(ch, id)) : undefined;
-    if (abil && ['vlookup', 'hornBlast', 'leftOnRead', 'passiveAggressive', 'roadRage', 'replyAll'].includes(abil)) {
+    if (abil && ['vlookup', 'hornBlast', 'leftOnRead', 'perMyLastEmail', 'unexpectedItem', 'skipQueue', 'cartRam', 'wellActually', 'wallOfText', 'roadRage', 'replyAll'].includes(abil)) {
       act(b, s, { type: 'ability', id: abil, target: target.key });
     } else if (abil === 'takeTwo' && ch.cur.dignity < maxStats(ch).dignity * 0.5) {
       act(b, s, { type: 'ability', id: abil, target: actor.key });

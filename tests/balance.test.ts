@@ -1,7 +1,7 @@
 import { it } from 'vitest';
 import { act, alive, current, rollEncounter, startBattle, stepAuto } from '../src/combat';
 import { canAfford } from '../src/combat';
-import { gainXp, maxStats, unlockedAbilities, xpToNext, createCharacter } from '../src/character';
+import { autoSpend, gainXp, maxStats, unlockedAbilities, xpToNext, createCharacter } from '../src/character';
 import { CLASS_IDS } from '../src/data/classes';
 import { newGame } from '../src/state';
 import { zoneWave } from '../src/zones';
@@ -14,7 +14,7 @@ function fight(b: Battle, s: GameState) {
   while (b.phase !== 'over' && g++ < 500) {
     if (b.phase === 'auto') { stepAuto(b, s); continue; }
     const a = current(b)!; const t = b.enemies.find(alive)!; const ch = a.char!;
-    const ab = unlockedAbilities(ch).slice().reverse().find((id) => canAfford(ch, id) && ['vlookup','hornBlast','leftOnRead','passiveAggressive','roadRage','replyAll'].includes(id));
+    const ab = unlockedAbilities(ch).slice().reverse().find((id) => canAfford(ch, id) && ['vlookup','hornBlast','leftOnRead','perMyLastEmail', 'unexpectedItem', 'skipQueue', 'cartRam', 'wellActually', 'wallOfText','roadRage','replyAll'].includes(id));
     if (ab) act(b, s, { type: 'ability', id: ab, target: t.key }); else act(b, s, { type: 'attack', target: t.key });
   }
 }
@@ -27,7 +27,8 @@ function run(level: number, hostile: boolean, comps: number) {
       const s = newGame('T', cls);
       let need = 0; for (let l = 1; l < level; l++) need += xpToNext(l);
       gainXp(s.player, need);
-      for (let c = 0; c < comps; c++) s.companions.push(createCharacter('C', CLASS_IDS[(c + 1) % 4], level));
+      autoSpend(s.player);
+      for (let c = 0; c < comps; c++) s.companions.push(createCharacter('C', CLASS_IDS[(c + 1) % CLASS_IDS.length], level));
       if (!hostile) {
         const b = startBattle(s, rollEncounter(s));
         fight(b, s);

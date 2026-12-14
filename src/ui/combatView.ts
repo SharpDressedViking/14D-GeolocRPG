@@ -1,7 +1,7 @@
 import type { App } from '../app';
 import { maxStats, unlockedAbilities } from '../character';
 import {
-  alive, canAfford, canFlee, current, fleeChance, hp, maxHp, STATUS_INFO,
+  abilityCost, alive, canAfford, canFlee, current, fleeChance, hp, maxHp, STATUS_INFO,
   type Action, type Battle, type Combatant,
 } from '../combat';
 import { ABILITIES } from '../data/classes';
@@ -105,9 +105,10 @@ function actionPanel(app: App, b: Battle, actor: Combatant): HTMLElement {
   if (menu.kind === 'abilities') {
     const list = unlockedAbilities(ch).map((id) => {
       const def = ABILITIES[id];
+      const real = abilityCost(ch, id);
       const cost = [
-        def.cost.caffeine ? `☕${def.cost.caffeine}` : '',
-        def.cost.patience ? `🧘${def.cost.patience}` : '',
+        real.caffeine ? `☕${real.caffeine}` : '',
+        real.patience ? `🧘${real.patience}` : '',
         def.cost.dignityPct ? `🎩${def.cost.dignityPct}%` : '',
       ].filter(Boolean).join(' ');
       const ok = canAfford(ch, id);

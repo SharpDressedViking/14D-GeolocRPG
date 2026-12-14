@@ -2,7 +2,7 @@ import { ENEMIES, REGULAR_ENEMY_IDS } from './data/enemies';
 import { PLACES } from './data/places';
 import { QUEST_TEXTS, QUEST_TITLES } from './data/text';
 import { DELIVERY_CARGO, GUILD_BONUS, QUEST_GIVERS } from './data/subtypes';
-import { gainXp } from './character';
+import { autoSpend, gainXp, questCoinMult } from './character';
 import { party } from './state';
 import type { GameState, PlaceType, Poi, Quest, QuestKind } from './types';
 import { distance, pick, randInt, shuffle, uid } from './util';
@@ -161,11 +161,12 @@ export function onBattleWon(s: GameState, defeated: string[], zoneCleared = fals
 }
 
 function complete(s: GameState, q: Quest, headline: string, mult = { coins: 1, xp: 1 }): string[] {
-  const coins = Math.round(q.rewardCoins * mult.coins);
+  const coins = Math.round(q.rewardCoins * mult.coins * questCoinMult(s.player));
   const xp = Math.round(q.rewardXp * mult.xp);
   const msgs = [headline, `Quest reward: +${coins} coins, +${xp} XP.`];
   s.coins += coins;
   for (const c of party(s)) if (c.cur.dignity > 0) msgs.push(...gainXp(c, xp));
+  for (const c of s.companions) autoSpend(c);
   q.done = true;
   return msgs;
 }
