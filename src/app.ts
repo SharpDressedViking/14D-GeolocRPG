@@ -2,7 +2,7 @@ import { maxStats } from './character';
 import { act, startBattle, stepAuto, walkAway, type Action, type Battle, type BattleOpts, type EnemySpec } from './combat';
 import { PLACES } from './data/places';
 import { ZONE_RULES } from './data/zones';
-import { cacheCenter, cachedPois, fakePois, fetchPois, REFETCH_DISTANCE } from './pois';
+import { cacheCenter, cachedPois, fakePois, fetchPois, poiRetryIn, REFETCH_DISTANCE, stalePois } from './pois';
 import { onBattleWon, onVisit } from './quests';
 import { addLog, isHumiliated, onCooldown, save, tick } from './state';
 import { removeSpawn, SPAWN, updateSpawns } from './spawns';
@@ -30,10 +30,10 @@ export class App {
   gpsStatus: GpsStatus = 'off';
   pos: { lat: number; lon: number; accuracy: number } | null = null;
   pois: Poi[] = [];
-  poiStatus: 'idle' | 'loading' | 'ok' | 'error' | 'fake' = 'idle';
+  poiStatus: 'idle' | 'loading' | 'ok' | 'stale' | 'error' | 'fake' = 'idle';
   inRange = new Set<string>();
   private poiCenter: { lat: number; lon: number } | null = null;
-  private poiErrorAt = 0;
+  private poiFailToasted = false;
   battle: Battle | null = null;
   lastWalk: WalkResult | null = null;
   private dirty = false;
@@ -141,11 +141,7 @@ export class App {
   ensurePois(force = false): void {
     if (!this.pos || this.poiStatus === 'loading') return;
     if (this.poiStatus === 'fake' && !force) return;
-    if (!force && this.poiCenter && distance(this.poiCenter, this.pos) < REFETCH_DISTANCE) {
-      if (this.poiStatus === 'ok') return;
-      // After an error, retry only every 2 minutes unless we moved far.
-      if (this.poiStatus === 'error' && Date.now() - this.poiErrorAt < 120000) return;
-    }
+    if (!force && this.poiStatus === 'ok' && this.poiCenter && distance(this.poiCenter, this.pos) < REFETCH_DISTANCE) return;
     const at = { lat: this.pos.lat, lon: this.pos.lon };
     const cached = force ? null : cachedPois(at);
     if (cached) {
@@ -155,6 +151,11 @@ export class App {
       this.renderPois();
       return;
     }
+    // After failures, wait (1 → 15 min, kept across reloads) instead of hammering Overpass.
+    if (!force && poiRetryIn() > 0) {
+      if (this.poiStatus !== 'stale' && this.poiStatus !== 'error') this.usePoiFallback(at);
+      return;
+    }
     this.poiStatus = 'loading';
     this.poiCenter = at;
     this.renderHud();
@@ -162,13 +163,13 @@ export class App {
       .then((pois) => {
         this.pois = pois;
         this.poiStatus = 'ok';
+        if (this.poiFailToasted) toast('🗺️ Places loaded.');
+        this.poiFailToasted = false;
         if (pois.length === 0) toast('No places around here. Only wandering enemies and Hostile Zones.');
       })
       .catch((e) => {
         console.warn(e);
-        this.poiStatus = 'error';
-        this.poiErrorAt = Date.now();
-        toast('Could not load places (Overpass). Only wandering enemies and Hostile Zones.');
+        this.usePoiFallback(at);
       })
       .finally(() => {
         this.inRange.clear();
@@ -177,6 +178,33 @@ export class App {
         this.renderPois();
         this.renderHud();
       });
+  }
+
+  /** Overpass unreachable: show the last known places if any, retry later quietly. */
+  private usePoiFallback(at: { lat: number; lon: number }): void {
+    const stale = stalePois(at);
+    if (stale) {
+      this.pois = stale;
+      this.poiStatus = 'stale';
+      this.poiCenter = cacheCenter() ?? at;
+    } else {
+      this.poiStatus = 'error';
+      this.poiCenter = at;
+    }
+    if (!this.poiFailToasted) {
+      this.poiFailToasted = true;
+      toast(
+        stale
+          ? 'Map server busy: showing places from your last visit. Will retry in the background.'
+          : 'Map server busy: no places yet. Will retry in the background.',
+        5000,
+      );
+    }
+    this.inRange.clear();
+    this.updateRange();
+    this.updateWorld();
+    this.renderPois();
+    this.renderHud();
   }
 
   useFakePois(): void {
@@ -230,7 +258,7 @@ export class App {
     const rangeChanged = near.size !== this.spawnsInRange.size || [...near].some((id) => !this.spawnsInRange.has(id));
     this.spawnsInRange = near;
     if (spawnsChanged || rangeChanged) this.renderSpawns();
-    const ready = this.poiStatus === 'ok' || this.poiStatus === 'fake' || this.poiStatus === 'error';
+    const ready = this.poiStatus === 'ok' || this.poiStatus === 'stale' || this.poiStatus === 'fake' || this.poiStatus === 'error';
     const z = updateZones(this.s, this.pos, this.pois, ready);
     for (const zone of z.revealed) {
       const m = `☠️ Hostile Zone spotted nearby: ${zone.name}!`;

@@ -6,10 +6,26 @@ export const POI_RADIUS = 500;
 export const REFETCH_DISTANCE = 250;
 const CACHE_KEY = 'urbanrpg.poiCache.v3'; // v3: restaurants & ice cream as taverns
 const CACHE_TTL = 24 * 60 * 60 * 1000;
-const ENDPOINTS = [
+/** Stale cache is still used as a fallback when Overpass is unreachable. */
+const STALE_TTL = 14 * 24 * 60 * 60 * 1000;
+const STALE_DISTANCE = 1000;
+/**
+ * Public Overpass instances, tried in order (the last one that worked goes first).
+ * The main overpass-api.de instance discourages app use and has been overloaded /
+ * strict (429, 406, 504) through 2026, so it is the last resort.
+ * See https://wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances
+ */
+export const ENDPOINTS = [
+  'https://overpass.private.coffee/api/interpreter',
+  'https://maps.vk.com/osm/tools/overpass/api/interpreter',
+  'https://ovp.dresel.systems/api/interpreter',
   'https://overpass-api.de/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter',
 ];
+const ENDPOINT_KEY = 'urbanrpg.poiEndpoint';
+const BACKOFF_KEY = 'urbanrpg.poiBackoff';
+/** Wait after 1, 2, 3, 4, 5+ consecutive failed rounds. */
+const BACKOFF_MS = [60_000, 2 * 60_000, 5 * 60_000, 10 * 60_000, 15 * 60_000];
+const REQUEST_TIMEOUT = 20000;
 /** Max places kept per type (nearest first), so busy areas stay readable. */
 const PER_TYPE_CAP: Record<PlaceType, number> = {
   tavern: 12, alchemist: 5, emporium: 8, armorer: 5, guild: 5, travel: 8, hostile: 6,
@@ -23,7 +39,7 @@ interface Cache {
 
 export function buildQuery(lat: number, lon: number, r = POI_RADIUS): string {
   const a = `(around:${r},${lat.toFixed(6)},${lon.toFixed(6)})`;
-  return `[out:json][timeout:25];
+  return `[out:json][timeout:15];
 (
   nwr["amenity"~"^(cafe|bar|pub|restaurant|ice_cream|pharmacy|bank|post_office|parking)$"]${a};
   nwr["shop"~"^(ice_cream|chemist|supermarket|convenience|bakery|hardware|tobacco|stationery)$"]${a};
@@ -94,32 +110,101 @@ export function cachedPois(pos: { lat: number; lon: number }): Poi[] | null {
   return c.pois;
 }
 
+/** Old or slightly distant cache, used only when Overpass can't be reached. */
+export function stalePois(pos: { lat: number; lon: number }): Poi[] | null {
+  const c = readCache();
+  if (!c || c.pois.length === 0) return null;
+  if (Date.now() - c.time > STALE_TTL) return null;
+  if (distance(c.center, pos) > STALE_DISTANCE) return null;
+  return c.pois;
+}
+
 export function cacheCenter(): { lat: number; lon: number } | null {
   return readCache()?.center ?? null;
 }
 
-export async function fetchPois(pos: { lat: number; lon: number }): Promise<Poi[]> {
-  const query = buildQuery(pos.lat, pos.lon);
-  let lastErr: unknown;
-  for (const url of ENDPOINTS) {
+interface Backoff {
+  failures: number;
+  until: number;
+}
+
+function readBackoff(): Backoff {
+  try {
+    const b = JSON.parse(localStorage.getItem(BACKOFF_KEY) ?? 'null');
+    if (b && typeof b.failures === 'number' && typeof b.until === 'number') return b;
+  } catch {
+    /* ignore */
+  }
+  return { failures: 0, until: 0 };
+}
+
+/** ms until the next Overpass attempt is allowed (0 = now). Survives reloads. */
+export function poiRetryIn(now = Date.now()): number {
+  return Math.max(0, readBackoff().until - now);
+}
+
+export function backoffDelay(failures: number): number {
+  return BACKOFF_MS[Math.min(Math.max(failures, 1), BACKOFF_MS.length) - 1];
+}
+
+function noteFailure(): void {
+  const failures = readBackoff().failures + 1;
+  localStorage.setItem(BACKOFF_KEY, JSON.stringify({ failures, until: Date.now() + backoffDelay(failures) }));
+}
+
+export function resetPoiBackoff(): void {
+  localStorage.removeItem(BACKOFF_KEY);
+}
+
+function endpointOrder(): string[] {
+  const last = localStorage.getItem(ENDPOINT_KEY);
+  return last && ENDPOINTS.includes(last) ? [last, ...ENDPOINTS.filter((u) => u !== last)] : [...ENDPOINTS];
+}
+
+async function query(url: string, data: string): Promise<any> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT);
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      body: new URLSearchParams({ data }),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) throw new Error(`Overpass HTTP ${res.status} at ${url}`);
+    const text = await res.text();
+    let json: any;
     try {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 30000);
-      const res = await fetch(url, {
-        method: 'POST',
-        body: new URLSearchParams({ data: query }),
-        signal: ctrl.signal,
-      });
-      clearTimeout(timer);
-      if (!res.ok) throw new Error(`Overpass HTTP ${res.status}`);
-      const pois = parseOverpass(await res.json(), pos);
+      json = JSON.parse(text);
+    } catch {
+      throw new Error(`Overpass non-JSON reply at ${url}`);
+    }
+    // Overpass can answer 200 with a runtime error and partial/empty data.
+    if (typeof json?.remark === 'string' && /runtime error|timed out|out of memory/i.test(json.remark)) {
+      throw new Error(`Overpass ${json.remark} at ${url}`);
+    }
+    return json;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** One round over all endpoints. On total failure, records a backoff and throws. */
+export async function fetchPois(pos: { lat: number; lon: number }): Promise<Poi[]> {
+  const q = buildQuery(pos.lat, pos.lon);
+  const errors: string[] = [];
+  for (const url of endpointOrder()) {
+    try {
+      const pois = parseOverpass(await query(url, q), pos);
       localStorage.setItem(CACHE_KEY, JSON.stringify({ center: pos, time: Date.now(), pois } satisfies Cache));
+      localStorage.setItem(ENDPOINT_KEY, url);
+      resetPoiBackoff();
       return pois;
     } catch (e) {
-      lastErr = e;
+      errors.push(e instanceof Error ? e.message : String(e));
     }
   }
-  throw lastErr;
+  noteFailure();
+  throw new Error(errors.join(' | '));
 }
 
 export function clearPoiCache(): void {
