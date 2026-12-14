@@ -46,9 +46,9 @@ export function unlockedAbilities(c: Character): string[] {
 
 /** XP needed to go from `level` to `level + 1`. */
 export function xpToNext(level: number): number {
-  // ~8 solo fights at Lv1, growing with level (was 40 + 35/level: 3-5 fights per level).
+  // Quick first levels (~4 fights), then quadratic growth: ~10 fights by Lv5, ~20 by Lv9.
   const n = level - 1;
-  return Math.round((100 * (1 + 0.5 * n) * (1 + 0.2 * n)) / 10) * 10;
+  return Math.round((50 + 30 * n * n) / 10) * 10;
 }
 
 export function createCharacter(name: string, classId: ClassId, level = 1): Character {
