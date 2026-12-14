@@ -1,7 +1,9 @@
 import { clampToMax, createCharacter, maxStats, RESOURCES } from './character';
 import type { Character, ClassId, GameState } from './types';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
+/** Saves older than this are wiped on load (2026-12-14: progress reset after the XP curve change). */
+export const MIN_SAVE_VERSION = 2;
 const SAVE_KEY = 'urbanrpg.save';
 
 export const REGEN_PER_MIN = { dignity: 0.005, caffeine: 0.01, patience: 0.01 };
@@ -104,6 +106,7 @@ export function deserialize(text: string): GameState {
 function migrate(data: any): GameState {
   const v = data.version ?? 0;
   if (v > SAVE_VERSION) throw new Error(`Save is from a newer version (${v}).`);
+  if (v < MIN_SAVE_VERSION) throw new OutdatedSaveError();
   // future migrations go here: if (v < 2) { ... }
   const base = newGame(data.player.name ?? 'Hero', data.player.classId ?? 'bard');
   const s: GameState = { ...base, ...data, version: SAVE_VERSION };
@@ -121,12 +124,24 @@ export function save(s: GameState): void {
   }
 }
 
+export class OutdatedSaveError extends Error {
+  constructor() {
+    super('This save is from before the progress reset. Start a new character.');
+  }
+}
+
 export function load(): GameState | null {
   const text = localStorage.getItem(SAVE_KEY);
   if (!text) return null;
   try {
     return deserialize(text);
   } catch (e) {
+    if (e instanceof OutdatedSaveError) {
+      // Keep a copy just in case, then start fresh.
+      localStorage.setItem(`${SAVE_KEY}.old`, text);
+      localStorage.removeItem(SAVE_KEY);
+      return null;
+    }
     console.warn('Load failed', e);
     return null;
   }

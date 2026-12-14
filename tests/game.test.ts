@@ -380,3 +380,11 @@ describe('daily hostile zones', () => {
     expect(s.quests[0].done).toBe(true);
   });
 });
+
+describe('save reset', () => {
+  it('rejects saves from before the progress reset', () => {
+    const s = newGame('T', 'bard');
+    expect(deserialize(serialize(s)).player.name).toBe('T');
+    expect(() => deserialize(JSON.stringify({ ...s, version: 1 }))).toThrow(/progress reset/);
+  });
+});
