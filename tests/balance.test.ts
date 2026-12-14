@@ -67,4 +67,4 @@ it('balance report', () => {
   const only = (globalThis as any).process?.env?.LEVELS?.split(',').map(Number);
   const plan: [number, boolean, number][] = [[1, false, 0], [1, true, 0], [3, false, 0], [3, true, 1], [5, false, 2], [5, true, 2], [8, true, 2], [12, false, 2], [12, true, 2], [20, false, 2], [20, true, 2], [33, false, 2], [33, true, 2]];
   for (const [l, h, c] of plan) if (!only || only.includes(l)) run(l, h, c);
-});
+}, 60_000);

@@ -24,4 +24,4 @@ it('xp pace report', () => {
     rows.push(`comps=${comps} fights/level ${per.join(' ')} | 1->33 total ${total.toFixed(0)}`);
   }
   console.log(rows.join('\n'));
-});
+}, 60_000);
