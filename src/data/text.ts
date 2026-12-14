@@ -20,8 +20,8 @@ export const QUEST_TEXTS = {
     'A local committee demands action against {T}. Defeat {N}. Minutes will be taken.',
   ],
   zoneClearing: [
-    'Trouble brewing at {Z}. Go there and win a fight. Bring sensible shoes.',
-    'The regulars say {Z} is "not what it used to be". Win a fight there to restore order.',
+    'Hostile Zones pop up somewhere new every day. Find one and clear it, boss included. Bring sensible shoes.',
+    'The regulars say the neighbourhood is "not what it used to be". Clear a Hostile Zone to restore order.',
   ],
   errands: [
     'Your aunt needs things from {N} different {T}s. Don\'t ask why. Just visit them.',

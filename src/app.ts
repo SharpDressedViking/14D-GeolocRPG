@@ -1,16 +1,19 @@
 import { maxStats } from './character';
-import { act, rollEncounter, startBattle, stepAuto, type Action, type Battle, type EnemySpec } from './combat';
-import { COOLDOWNS_MS, PLACES } from './data/places';
+import { act, startBattle, stepAuto, type Action, type Battle, type BattleOpts, type EnemySpec } from './combat';
+import { PLACES } from './data/places';
+import { ZONE_RULES } from './data/zones';
 import { cacheCenter, cachedPois, fakePois, fetchPois, REFETCH_DISTANCE } from './pois';
 import { onBattleWon, onVisit } from './quests';
-import { addLog, isHumiliated, onCooldown, save, setCooldown, tick } from './state';
-import type { GameState, Poi } from './types';
+import { addLog, isHumiliated, onCooldown, save, tick } from './state';
+import { removeSpawn, SPAWN, updateSpawns } from './spawns';
+import type { GameState, Poi, Spawn, Zone } from './types';
+import { abandonZone, findZone, openChest, updateZones, zoneWave } from './zones';
 import { $, closeSheet, toast } from './ui/dom';
 import { Gps, keepScreenOn, type Fix, type GpsStatus } from './ui/gps';
 import { GameMap } from './ui/map';
 import { renderHud } from './ui/hud';
 import { renderCombat } from './ui/combatView';
-import { openBag, openMenu, openParty, openPlace, openQuests } from './ui/panels';
+import { openBag, openMenu, openParty, openPlace, openQuests, openSpawn, openZone } from './ui/panels';
 import { renderDebug } from './ui/debug';
 import { distance, offset } from './util';
 import { processPosition, type WalkResult } from './walk';
@@ -55,6 +58,8 @@ export class App {
     $('#btn-quests').onclick = () => openQuests(this);
     $('#btn-center').onclick = () => this.map.recenter();
     tick(this.s);
+    // A run can't survive a reload (no resting between waves by closing the app).
+    for (const z of this.s.zones.list) if (z.wave > 0 && !z.cleared) abandonZone(this.s, z);
     this.applyMode();
     window.setInterval(() => this.onTimer(), 1000);
     window.setInterval(() => this.flush(), 5000);
@@ -123,7 +128,7 @@ export class App {
       toast(m, 4000);
     }
     if (res.daily || res.find) navigator.vibrate?.(60);
-    if (res.encounter && !this.battle && !humiliated) this.startEncounter(rollEncounter(this.s));
+    this.updateWorld();
     this.renderHud();
     renderDebug(this);
   }
@@ -152,17 +157,18 @@ export class App {
       .then((pois) => {
         this.pois = pois;
         this.poiStatus = 'ok';
-        if (pois.length === 0) toast('No places around here. Only random encounters.');
+        if (pois.length === 0) toast('No places around here. Only wandering enemies and Hostile Zones.');
       })
       .catch((e) => {
         console.warn(e);
         this.poiStatus = 'error';
         this.poiErrorAt = Date.now();
-        toast('Could not load places (Overpass). Random encounters only.');
+        toast('Could not load places (Overpass). Only wandering enemies and Hostile Zones.');
       })
       .finally(() => {
         this.inRange.clear();
         this.updateRange();
+        this.updateWorld();
         this.renderPois();
         this.renderHud();
       });
@@ -175,6 +181,7 @@ export class App {
     this.inRange.clear();
     this.renderPois();
     this.updateRange();
+    this.updateWorld();
     this.renderHud();
   }
 
@@ -187,7 +194,7 @@ export class App {
     if (!this.pos) return;
     const now = new Set<string>();
     for (const p of this.pois) {
-      if (distance(this.pos, p) <= PLACES[p.type].radius) now.add(p.id);
+      if (p.type !== 'hostile' && distance(this.pos, p) <= PLACES[p.type].radius) now.add(p.id);
     }
     const entered = this.pois.filter((p) => now.has(p.id) && !this.inRange.has(p.id));
     const changed = entered.length > 0 || [...this.inRange].some((id) => !now.has(id));
@@ -202,17 +209,77 @@ export class App {
         addLog(this.s, m);
         toast(m);
       }
-      if (p.type === 'hostile' && !this.battle && !onCooldown(this.s, `hostile:${p.id}`)) {
-        toast(`You enter ${p.name}. Trouble finds you.`);
-        this.startEncounter(rollEncounter(this.s, true), { hostile: true, zoneId: p.id });
-      }
     }
     if (changed) this.renderPois();
   }
 
+  // ---------- map spawns and daily zones ----------
+
+  private spawnsInRange = new Set<string>();
+
+  /** Refresh enemy spawns and today's zones around the player. */
+  updateWorld(): void {
+    if (!this.pos) return;
+    const spawnsChanged = updateSpawns(this.s, this.pos);
+    const near = new Set(this.s.spawns.filter((sp) => distance(this.pos!, sp) <= SPAWN.tapRange).map((sp) => sp.id));
+    const rangeChanged = near.size !== this.spawnsInRange.size || [...near].some((id) => !this.spawnsInRange.has(id));
+    this.spawnsInRange = near;
+    if (spawnsChanged || rangeChanged) this.renderSpawns();
+    const ready = this.poiStatus === 'ok' || this.poiStatus === 'fake' || this.poiStatus === 'error';
+    const z = updateZones(this.s, this.pos, this.pois, ready);
+    for (const zone of z.revealed) {
+      const m = `☠️ Hostile Zone spotted nearby: ${zone.name}!`;
+      addLog(this.s, m);
+      toast(m, 4000);
+      navigator.vibrate?.([80, 60, 80]);
+    }
+    if (z.changed) {
+      this.dirty = true;
+      this.renderZones();
+    }
+  }
+
+  spawnInRange(sp: Spawn): boolean {
+    return !!this.pos && distance(this.pos, sp) <= SPAWN.tapRange;
+  }
+
+  zoneInRange(z: Zone): boolean {
+    return !!this.pos && distance(this.pos, z) <= ZONE_RULES.enterRange;
+  }
+
+  private onSpawnClick(sp: Spawn): void {
+    if (this.battle) return;
+    if (this.spawnInRange(sp) && !isHumiliated(this.s)) {
+      this.startEncounter(sp.enemies, { spawnId: sp.id });
+    } else {
+      openSpawn(this, sp);
+    }
+  }
+
+  /** Start (or continue) a run in a Hostile Zone. */
+  startZoneWave(z: Zone): void {
+    this.startEncounter(zoneWave(this.s, z, z.wave), { hostile: true, zone: { id: z.id, wave: z.wave, waves: ZONE_RULES.waves } });
+  }
+
+  /** After a zone wave is won: record progress, and open the chest after the last wave. */
+  private applyZoneWin(b: Battle): void {
+    const z = b.zone && findZone(this.s, b.zone.id);
+    if (!z || b.extra) return;
+    z.wave = b.zone!.wave + 1;
+    if (z.wave >= b.zone!.waves) {
+      z.cleared = true;
+      b.extra = [`☠️ ${z.name} cleared!`, ...openChest(this.s)];
+      for (const m of onBattleWon(this.s, [], true)) b.extra.push(m);
+      addLog(this.s, `Cleared Hostile Zone: ${z.name}.`);
+    } else {
+      b.extra = [`Wave ${z.wave}/${b.zone!.waves} cleared. No time to rest.`];
+    }
+    this.flush(true);
+  }
+
   // ---------- combat ----------
 
-  startEncounter(specs: EnemySpec[], opts: { hostile?: boolean; zoneId?: string } = {}): void {
+  startEncounter(specs: EnemySpec[], opts: BattleOpts = {}): void {
     if (this.battle) return;
     closeSheet();
     this.battle = startBattle(this.s, specs, opts);
@@ -224,6 +291,7 @@ export class App {
     if (!this.battle) return;
     try {
       act(this.battle, this.s, a);
+      if (this.battle.outcome === 'win') this.applyZoneWin(this.battle);
     } catch (e) {
       toast((e as Error).message);
     }
@@ -237,22 +305,30 @@ export class App {
     this.autoTimer = window.setTimeout(() => {
       if (this.battle !== b) return;
       stepAuto(b, this.s);
+      if (b.outcome === 'win') this.applyZoneWin(b);
       this.renderCombat();
     }, 750);
   }
 
-  endBattle(): void {
+  /** Close the result screen. In a zone, `next` starts the following wave right away. */
+  endBattle(next = false): void {
     const b = this.battle;
     if (!b) return;
     if (b.outcome === 'win') {
-      const msgs = onBattleWon(this.s, b.rewards!.defeated, b.zoneId);
+      const msgs = onBattleWon(this.s, b.rewards!.defeated);
       for (const m of msgs) addLog(this.s, m);
-      if (b.zoneId) setCooldown(this.s, `hostile:${b.zoneId}`, COOLDOWNS_MS.hostileWin);
-    } else if (b.zoneId) {
-      setCooldown(this.s, `hostile:${b.zoneId}`, COOLDOWNS_MS.hostileRetreat);
     }
+    if (b.spawnId && b.outcome !== 'lose') removeSpawn(this.s, b.spawnId);
+    const z = b.zone && findZone(this.s, b.zone.id);
     this.battle = null;
     $('#combat').classList.add('hidden');
+    if (z && !z.cleared) {
+      if (b.outcome === 'win' && next && !isHumiliated(this.s)) {
+        this.startZoneWave(z);
+        return;
+      }
+      abandonZone(this.s, z);
+    }
     this.flush(true);
     this.renderAll();
   }
@@ -280,19 +356,30 @@ export class App {
     for (const q of this.s.quests) {
       if (q.done) continue;
       if (q.kind === 'delivery') quest.add(q.pickedUp ? q.dropPoi!.id : q.pickupPoi!.id);
-      if (q.kind === 'zoneClearing') quest.add(q.zonePoi!.id);
     }
     const cooling = new Set<string>();
     for (const p of this.pois) {
-      if (p.type === 'hostile' && onCooldown(this.s, `hostile:${p.id}`)) cooling.add(p.id);
       if (p.type === 'travel' && onCooldown(this.s, `travel:${p.id}`)) cooling.add(p.id);
     }
-    this.map?.setPois(this.pois, this.inRange, quest, cooling);
+    // Parks, car parks and industrial areas are no longer places: they only anchor daily zones.
+    const shown = this.pois.filter((p) => p.type !== 'hostile');
+    this.map?.setPois(shown, this.inRange, quest, cooling);
+  }
+
+  renderSpawns(): void {
+    this.map?.setSpawns(this.s.spawns, this.spawnsInRange, (sp) => this.onSpawnClick(sp));
+  }
+
+  renderZones(): void {
+    const cooling = new Set(this.s.zones.list.filter((z) => onCooldown(this.s, `zone:${z.id}`)).map((z) => z.id));
+    this.map?.setZones(this.s.zones.list, cooling, (z) => openZone(this, z));
   }
 
   renderAll(): void {
     this.renderHud();
     this.renderPois();
+    this.renderSpawns();
+    this.renderZones();
     this.renderCombat();
     renderDebug(this);
   }
@@ -302,6 +389,8 @@ export class App {
     this.dirty = true;
     this.renderHud();
     this.renderPois();
+    this.renderSpawns();
+    this.renderZones();
   }
 
   private onTimer(): void {
@@ -311,6 +400,7 @@ export class App {
       toast('You have recovered your Dignity. Back to the streets!');
       this.updateRange();
     }
+    if (!this.battle) this.updateWorld();
     this.renderHud();
   }
 

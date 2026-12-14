@@ -26,6 +26,7 @@ export interface Combatant {
   level: number;
   char?: Character; // party members: resources live on the character
   enemyId?: string;
+  elite?: boolean; // zone boss version of a regular enemy
   hp: number; // enemies only
   maxHp: number; // enemies only
   statuses: Partial<Record<StatusId, number>>;
@@ -55,7 +56,12 @@ export interface Battle {
   outcome: null | 'win' | 'lose' | 'fled';
   boss: boolean;
   hostile: boolean;
-  zoneId?: string;
+  /** Set when the fight is a wave of a Hostile Zone run (wave is 0-based). */
+  zone?: { id: string; wave: number; waves: number };
+  /** Set when the fight started from a map spawn. */
+  spawnId?: string;
+  /** Lines shown after the fight by the caller (zone progress, chest). */
+  extra?: string[];
   /** What the current turn needs: player input, or an automatic step (enemy / skipped turn). */
   phase: 'input' | 'auto' | 'over';
   skip?: string; // reason the current actor loses its turn
@@ -99,13 +105,14 @@ function say(b: Battle, msg: string): void {
 
 function enemyPower(c: Combatant): number {
   const def = ENEMIES[c.enemyId!];
-  return Math.round(def.power * (1 + ENEMY_LEVEL_SCALE * (c.level - 1))) + 2 * c.level;
+  const base = Math.round(def.power * (1 + ENEMY_LEVEL_SCALE * (c.level - 1))) + 2 * c.level;
+  return c.elite ? Math.round(base * ELITE.power) : base;
 }
 function power(c: Combatant): number {
   return c.char ? attackPower(c.char) : enemyPower(c);
 }
 function defOf(c: Combatant): number {
-  return c.char ? defense(c.char) : ENEMIES[c.enemyId!].defense + Math.floor(c.level / 3);
+  return c.char ? defense(c.char) : ENEMIES[c.enemyId!].defense + Math.floor(c.level / 3) + (c.elite ? 1 : 0);
 }
 function speed(c: Combatant): number {
   return c.char ? c.char.cur.caffeine : ENEMIES[c.enemyId!].speed;
@@ -140,25 +147,28 @@ function hit(b: Battle, attacker: Combatant, target: Combatant, mult = 1, ignore
 export interface EnemySpec {
   id: string;
   level: number;
+  /** Boss version of a regular enemy, with its own name. */
+  elite?: { name: string; icon?: string };
 }
 
-export function rollEncounter(s: GameState, hostile = false): EnemySpec[] {
+/** Multipliers for elite (zone boss) enemies. */
+export const ELITE = { hp: 2.5, power: 1.2, rewards: 3 };
+
+export function rollEncounter(s: GameState): EnemySpec[] {
   const lvl = s.player.level;
   const levelFor = (bonus: number) => Math.max(1, Math.min(MAX_LEVEL, lvl + bonus + pick([-1, 0, 0, 0, 1])));
   const maxN = Math.min(3, 1 + s.companions.length + (lvl >= 5 ? 1 : 0));
-  if (hostile) {
-    // One more enemy than a normal encounter can have, one level higher; the mini-boss shows up from level 3.
-    const n = Math.min(3, maxN + 1);
-    const out: EnemySpec[] = [];
-    for (let i = 0; i < n; i++) out.push({ id: pick(REGULAR_ENEMY_IDS), level: levelFor(1) });
-    if (lvl >= 3 && chance(0.35)) out[0] = { id: 'attendant', level: Math.max(1, lvl) };
-    return out;
-  }
   const n = randInt(1, maxN);
   return Array.from({ length: n }, () => ({ id: pick(REGULAR_ENEMY_IDS), level: levelFor(0) }));
 }
 
-export function startBattle(s: GameState, specs: EnemySpec[], opts: { hostile?: boolean; zoneId?: string } = {}): Battle {
+export interface BattleOpts {
+  hostile?: boolean;
+  zone?: Battle['zone'];
+  spawnId?: string;
+}
+
+export function startBattle(s: GameState, specs: EnemySpec[], opts: BattleOpts = {}): Battle {
   const p: Combatant[] = party(s).map((c, i) => ({
     key: `p${i}`,
     side: 'party',
@@ -173,17 +183,21 @@ export function startBattle(s: GameState, specs: EnemySpec[], opts: { hostile?: 
   const counts: Record<string, number> = {};
   const e: Combatant[] = specs.map((spec, i) => {
     const def = ENEMIES[spec.id];
-    const total = specs.filter((x) => x.id === spec.id).length;
-    counts[spec.id] = (counts[spec.id] ?? 0) + 1;
-    const suffix = total > 1 ? ` ${String.fromCharCode(64 + counts[spec.id])}` : '';
-    const mhp = Math.round(def.hp * (1 + ENEMY_LEVEL_SCALE * (spec.level - 1)));
+    const total = specs.filter((x) => x.id === spec.id && !x.elite).length;
+    let suffix = '';
+    if (!spec.elite) {
+      counts[spec.id] = (counts[spec.id] ?? 0) + 1;
+      suffix = total > 1 ? ` ${String.fromCharCode(64 + counts[spec.id])}` : '';
+    }
+    const mhp = Math.round(def.hp * (1 + ENEMY_LEVEL_SCALE * (spec.level - 1)) * (spec.elite ? ELITE.hp : 1));
     return {
       key: `e${i}`,
       side: 'enemy',
-      name: def.name + suffix,
-      icon: def.icon,
+      name: spec.elite ? spec.elite.name : def.name + suffix,
+      icon: spec.elite?.icon ?? def.icon,
       level: spec.level,
       enemyId: spec.id,
+      elite: !!spec.elite,
       hp: mhp,
       maxHp: mhp,
       statuses: {},
@@ -197,13 +211,16 @@ export function startBattle(s: GameState, specs: EnemySpec[], opts: { hostile?: 
     round: 0,
     log: [],
     outcome: null,
-    boss: specs.some((x) => ENEMIES[x.id].boss),
+    boss: specs.some((x) => ENEMIES[x.id].boss || x.elite),
     hostile: !!opts.hostile,
-    zoneId: opts.zoneId,
+    zone: opts.zone,
+    spawnId: opts.spawnId,
     phase: 'auto',
   };
   const firstDef = ENEMIES[specs[0].id];
-  say(b, specs.length === 1 ? `A wild ${firstDef.name} appears!` : `${specs.length} enemies block your way!`);
+  if (opts.zone) say(b, `Wave ${opts.zone.wave + 1}/${opts.zone.waves}${b.boss ? ': the boss!' : ''}`);
+  if (specs[0].elite) say(b, `${specs[0].elite.name} steps forward. ${specs.length > 1 ? 'With friends.' : ''}`);
+  else say(b, specs.length === 1 ? `A wild ${firstDef.name} appears!` : `${specs.length} enemies block your way!`);
   say(b, firstDef.line);
   newRound(b);
   beginTurn(b, s);
@@ -298,8 +315,9 @@ function grantRewards(b: Battle, s: GameState): Rewards {
   const items: string[] = [];
   for (const e of b.enemies) {
     const def = ENEMIES[e.enemyId!];
-    xp += Math.round(def.xp * (1 + 0.5 * (e.level - 1)));
-    coins += randInt(5, 15) * e.level * (def.boss ? 3 : 1);
+    const big = e.elite ? ELITE.rewards : 1;
+    xp += Math.round(def.xp * (1 + 0.5 * (e.level - 1)) * big);
+    coins += randInt(5, 15) * e.level * (def.boss ? 3 : 1) * big;
   }
   if (b.hostile) coins = Math.round(coins * 1.5);
   const lootRolls = b.boss ? 2 : 1;

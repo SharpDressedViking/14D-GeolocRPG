@@ -45,14 +45,12 @@ export function makeQuest(kind: QuestKind, from: Poi, pois: Poi[], level: number
       };
     }
     case 'zoneClearing': {
-      const zones = pois.filter((p) => p.type === 'hostile');
-      if (zones.length === 0) return null;
-      const z = pick(zones);
-      const r = rewardFor(distance(from, z) * 2 + 300, level);
+      // Zones move every day, so the quest accepts any of them.
+      const r = rewardFor(1000, level);
       return {
         id: uid('q'), kind, title: QUEST_TITLES[kind], done: false,
-        text: fill(pick(QUEST_TEXTS.zoneClearing), { Z: z.name }),
-        rewardCoins: r.coins, rewardXp: r.xp, zonePoi: z,
+        text: pick(QUEST_TEXTS.zoneClearing),
+        rewardCoins: r.coins, rewardXp: r.xp,
       };
     }
     case 'errands': {
@@ -114,7 +112,7 @@ export function questStatus(q: Quest): string {
     case 'pestControl':
       return `${q.progress}/${q.count} ${ENEMIES[q.enemyId!].plural} defeated`;
     case 'zoneClearing':
-      return `Win a fight at ${q.zonePoi!.name}`;
+      return 'Clear any Hostile Zone (all waves)';
     case 'errands':
       return `${q.visited!.length}/${q.count} ${PLACES[q.placeType!].name}s visited`;
   }
@@ -143,7 +141,7 @@ export function onVisit(s: GameState, poi: Poi): string[] {
   return msgs;
 }
 
-export function onBattleWon(s: GameState, defeated: string[], zoneId?: string): string[] {
+export function onBattleWon(s: GameState, defeated: string[], zoneCleared = false): string[] {
   const msgs: string[] = [];
   for (const q of s.quests) {
     if (q.done) continue;
@@ -154,9 +152,9 @@ export function onBattleWon(s: GameState, defeated: string[], zoneId?: string): 
         msgs.push(`Pest Control: ${q.progress}/${q.count}.`);
         if (q.progress! >= q.count!) q.done = true;
       }
-    } else if (q.kind === 'zoneClearing' && zoneId && q.zonePoi!.id === zoneId) {
+    } else if (q.kind === 'zoneClearing' && zoneCleared) {
       q.done = true;
-      msgs.push(`Zone cleared: ${q.zonePoi!.name}.`);
+      msgs.push('Zone Clearing quest complete.');
     }
   }
   return msgs;

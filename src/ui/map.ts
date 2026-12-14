@@ -1,13 +1,17 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { ENEMIES } from '../data/enemies';
 import { PLACES } from '../data/places';
-import type { Poi } from '../types';
+import { ZONE_RULES } from '../data/zones';
+import type { Poi, Spawn, Zone } from '../types';
 
 export class GameMap {
   map: L.Map;
   private player: L.Marker;
   private range: L.Circle;
   private poiLayer = L.layerGroup();
+  private zoneLayer = L.layerGroup();
+  private spawnLayer = L.layerGroup();
   private follow = true;
 
   constructor(el: HTMLElement, onMapClick: (lat: number, lon: number) => void, onPoiClick: (p: Poi) => void) {
@@ -23,7 +27,9 @@ export class GameMap {
       interactive: false,
     });
     this.range = L.circle([0, 0], { radius: 25, color: '#ffcc33', weight: 1, fillOpacity: 0.08, interactive: false });
+    this.zoneLayer.addTo(this.map);
     this.poiLayer.addTo(this.map);
+    this.spawnLayer.addTo(this.map);
     this.map.on('click', (e: L.LeafletMouseEvent) => onMapClick(e.latlng.lat, e.latlng.lng));
     this.map.on('dragstart', () => (this.follow = false));
   }
@@ -49,6 +55,59 @@ export class GameMap {
     if (ll.lat !== 0 || ll.lng !== 0) this.map.setView(ll, Math.max(this.map.getZoom(), 16));
   }
 
+  setSpawns(spawns: Spawn[], inRange: Set<string>, onClick: (sp: Spawn) => void): void {
+    this.spawnLayer.clearLayers();
+    for (const sp of spawns) {
+      const lead = ENEMIES[sp.enemies[0].id];
+      const n = sp.enemies.length;
+      const lvl = Math.max(...sp.enemies.map((e) => e.level));
+      const cls = ['spawn-marker', inRange.has(sp.id) ? 'in-range' : ''].filter(Boolean).join(' ');
+      const m = L.marker([sp.lat, sp.lon], {
+        icon: L.divIcon({
+          className: cls,
+          html: `<div class="spawn-icon">${lead.icon}</div><div class="spawn-badge">${n > 1 ? `×${n} ` : ''}L${lvl}</div>`,
+          iconSize: [30, 30],
+          iconAnchor: [15, 15],
+        }),
+        zIndexOffset: 500,
+      });
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onClick(sp);
+      });
+      m.addTo(this.spawnLayer);
+    }
+  }
+
+  setZones(zones: Zone[], cooling: Set<string>, onClick: (z: Zone) => void): void {
+    this.zoneLayer.clearLayers();
+    for (const z of zones) {
+      if (!z.found) continue;
+      const done = z.cleared || cooling.has(z.id);
+      L.circle([z.lat, z.lon], {
+        radius: ZONE_RULES.radius,
+        color: done ? '#888' : '#d33',
+        weight: 2,
+        dashArray: '6 4',
+        fillOpacity: done ? 0.04 : 0.12,
+        interactive: false,
+      }).addTo(this.zoneLayer);
+      const m = L.marker([z.lat, z.lon], {
+        icon: L.divIcon({
+          className: `poi-marker poi-hostile${done ? ' cooling' : ''}`,
+          html: `<div class="poi-icon">${z.cleared ? '✅' : '☠️'}</div>`,
+          iconSize: [34, 34],
+          iconAnchor: [17, 17],
+        }),
+      });
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onClick(z);
+      });
+      m.addTo(this.zoneLayer);
+    }
+  }
+
   setPois(pois: Poi[], highlight: Set<string>, questTargets: Set<string>, cooling: Set<string>): void {
     this.poiLayer.clearLayers();
     for (const p of pois) {
@@ -70,9 +129,6 @@ export class GameMap {
         this.onPoiClick(p);
       });
       m.addTo(this.poiLayer);
-      if (p.type === 'hostile') {
-        L.circle([p.lat, p.lon], { radius: def.radius, color: '#d33', weight: 1, fillOpacity: 0.07, interactive: false }).addTo(this.poiLayer);
-      }
     }
   }
 }

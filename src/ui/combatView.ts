@@ -81,7 +81,7 @@ export function renderCombat(app: App, el: HTMLElement, b: Battle): void {
   }
 
   el.replaceChildren(
-    h('div', { class: 'combat-head' }, h('span', null, b.hostile ? '☠️ Hostile Zone' : '⚔️ Encounter'), h('span', null, `Round ${b.round}`)),
+    h('div', { class: 'combat-head' }, h('span', null, b.zone ? `☠️ Hostile Zone · Wave ${b.zone.wave + 1}/${b.zone.waves}` : '⚔️ Encounter'), h('span', null, `Round ${b.round}`)),
     enemies,
     log,
     partyEl,
@@ -167,11 +167,15 @@ function resultPanel(app: App, b: Battle): HTMLElement {
     for (const m of r.messages) lines.push(h('b', null, `⭐ ${m}`));
   }
   if (b.outcome === 'lose') lines.push('You need time to recover your Dignity before facing the city again.');
-  return h(
-    'div',
-    { class: 'controls result' },
-    h('div', { class: 'controls-head' }, title),
-    lines.map((l) => h('div', null, l)),
-    h('button', { class: 'btn primary', onclick: () => app.endBattle() }, 'Continue'),
-  );
+  for (const l of b.extra ?? []) lines.push(h('b', null, l));
+  const moreWaves = b.outcome === 'win' && b.zone && b.zone.wave + 1 < b.zone.waves;
+  const buttons = moreWaves
+    ? h(
+        'div',
+        { class: 'btn-row' },
+        h('button', { class: 'btn primary', onclick: () => app.endBattle(true) }, `➡️ Wave ${b.zone!.wave + 2}${b.zone!.wave + 2 === b.zone!.waves ? ' (boss)' : ''}`),
+        h('button', { class: 'btn', onclick: () => app.endBattle(false) }, '🏃 Leave with loot'),
+      )
+    : h('button', { class: 'btn primary', onclick: () => app.endBattle() }, 'Continue');
+  return h('div', { class: 'controls result' }, h('div', { class: 'controls-head' }, title), lines.map((l) => h('div', null, l)), buttons);
 }

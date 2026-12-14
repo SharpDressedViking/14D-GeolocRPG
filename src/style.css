@@ -97,6 +97,15 @@ h1, h2, h3 { margin: 0; }
   display: flex; align-items: center; justify-content: center; font-size: 18px; }
 .poi-marker.in-range .poi-icon { border-color: var(--accent); box-shadow: 0 0 10px var(--accent); }
 .poi-marker.cooling .poi-icon { opacity: 0.45; }
+.spawn-marker { position: relative; }
+.spawn-marker .spawn-icon { width: 30px; height: 30px; border-radius: 50%; background: rgba(90,20,20,0.85); border: 2px solid #d33;
+  display: flex; align-items: center; justify-content: center; font-size: 17px; animation: spawn-bob 2.4s ease-in-out infinite; }
+.spawn-marker .spawn-badge { position: absolute; left: 50%; top: 28px; transform: translateX(-50%); white-space: nowrap;
+  font-size: 10px; font-weight: 700; color: #fff; background: rgba(0,0,0,0.7); border-radius: 6px; padding: 0 4px; }
+.spawn-marker.in-range .spawn-icon { border-color: var(--accent); box-shadow: 0 0 12px var(--accent); }
+@keyframes spawn-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+.btn-row { display: flex; gap: 8px; }
+.btn-row .btn { flex: 1; }
 .poi-hostile .poi-icon { border-color: #d33; }
 .poi-quest { position: absolute; top: -10px; right: -6px; font-size: 16px; }
 

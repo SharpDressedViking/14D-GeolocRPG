@@ -1,7 +1,8 @@
 # Urban Quest
 
 A satirical, GPS-based, turn-based urban RPG for the mobile browser. Your neighbourhood is the dungeon;
-real places from OpenStreetMap become Taverns, Alchemists, Guilds and Hostile Zones.
+real places from OpenStreetMap become Taverns, Alchemists and Guilds. Enemies wander the map (walk close and
+tap one to fight), and every day new Hostile Zones appear: mini-dungeons of 3 waves ending with a boss and a chest.
 
 ## Run
 

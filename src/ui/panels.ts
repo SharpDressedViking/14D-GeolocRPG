@@ -6,12 +6,15 @@ import { TRAVEL_EVENTS, type TravelEvent } from '../data/events';
 import { ITEMS, shopStock, type ItemKind } from '../data/items';
 import { COOLDOWNS_MS, PLACES, restProfile } from '../data/places';
 import { GUILD_BONUS, QUEST_GIVERS, SHOP_PROFILES } from '../data/subtypes';
-import { rollEncounter } from '../combat';
+import { ENEMIES } from '../data/enemies';
+import { ZONE_RULES } from '../data/zones';
+import { SPAWN } from '../spawns';
+import { zoneTheme } from '../zones';
 import { generateQuestOffers, questStatus, turnInQuests } from '../quests';
 import {
   addLog, deserialize, isHumiliated, MAX_ACTIVE_QUESTS, MAX_COMPANIONS, onCooldown, party, save, serialize, setCooldown, wipeSave,
 } from '../state';
-import type { Character, GameState, Poi, TavernOffer } from '../types';
+import type { Character, GameState, Poi, Spawn, TavernOffer, Zone } from '../types';
 import { chance, distance, formatDistance, formatDuration, pick, randInt } from '../util';
 import { bar, closeSheet, h, openSheet, toast } from './dom';
 
@@ -92,17 +95,64 @@ export function openPlace(app: App, poi: Poi): void {
     case 'travel':
       body.append(travelSection(app, poi, reopen));
       break;
-    case 'hostile': {
-      const cd = onCooldown(s, `hostile:${poi.id}`);
-      body.append(
-        cd
-          ? h('p', null, `Quiet, for now. Trouble returns in ${formatDuration(cd)}.`)
-          : h('button', { class: 'btn primary', onclick: () => app.startEncounter(rollEncounter(s, true), { hostile: true, zoneId: poi.id }) }, '⚔️ Look for trouble'),
-      );
-      break;
-    }
   }
   openSheet(`${def.icon} ${poi.name}`, body);
+}
+
+// ---------- map spawns ----------
+
+/** Info sheet for an enemy group that is out of reach (in reach, tapping starts the fight directly). */
+export function openSpawn(app: App, sp: Spawn): void {
+  const s = app.s;
+  const dist = app.pos ? distance(app.pos, sp) : Infinity;
+  const lead = ENEMIES[sp.enemies[0].id];
+  const body = h(
+    'div',
+    { class: 'place' },
+    h('p', { class: 'muted' }, lead.line),
+    h('ul', null, sp.enemies.map((e) => h('li', null, `${ENEMIES[e.id].icon} ${ENEMIES[e.id].name} Lv${e.level}`))),
+    h('p', { class: 'muted' }, `Leaves in ${formatDuration(sp.expires - Date.now())}.`),
+  );
+  if (isHumiliated(s)) body.append(h('p', null, 'You are in no state to pick a fight. Recover your Dignity first.'));
+  else if (dist > SPAWN.tapRange) body.append(h('p', null, `You are ${formatDistance(dist)} away. Get within ${SPAWN.tapRange} m and tap it to fight.`));
+  else body.append(h('button', { class: 'btn primary', onclick: () => app.startEncounter(sp.enemies, { spawnId: sp.id }) }, '⚔️ Fight'));
+  if (s.settings.debug && dist > SPAWN.tapRange) {
+    body.append(h('button', { class: 'btn', onclick: () => { app.moveTo(sp.lat, sp.lon, { teleport: true }); openSpawn(app, sp); } }, '🐞 Teleport next to it'));
+  }
+  openSheet(`${lead.icon} ${sp.enemies.length > 1 ? `${lead.name} & co.` : lead.name}`, body);
+}
+
+// ---------- daily hostile zones ----------
+
+export function openZone(app: App, z: Zone): void {
+  const s = app.s;
+  const theme = zoneTheme(z);
+  const dist = app.pos ? distance(app.pos, z) : Infinity;
+  const body = h(
+    'div',
+    { class: 'place' },
+    h('p', { class: 'muted' }, `Hostile Zone${z.place ? ` at ${z.place}` : ''} · today only`),
+    h('p', null, theme.intro),
+    h('p', { class: 'muted' }, `${ZONE_RULES.waves} fights in a row with no rest, the last one is the boss. Leave between fights and keep what you won, but the zone resets. Clear it for a chest.`),
+  );
+  const reopen = () => openZone(app, z);
+  const cd = onCooldown(s, `zone:${z.id}`);
+  if (z.cleared) {
+    body.append(h('p', null, '✅ Cleared today. A new batch of trouble appears tomorrow, somewhere else.'));
+  } else if (cd) {
+    body.append(h('p', null, `The locals regroup. Try again in ${formatDuration(cd)}.`));
+  } else if (!app.zoneInRange(z)) {
+    body.append(h('p', null, `You are ${formatDistance(dist)} away. Get within ${ZONE_RULES.enterRange} m to go in.`));
+    if (s.settings.debug) body.append(h('button', { class: 'btn', onclick: () => { app.moveTo(z.lat, z.lon, { teleport: true }); reopen(); } }, '🐞 Teleport here'));
+  } else if (isHumiliated(s)) {
+    body.append(h('p', null, 'You are far too humiliated to go in there. Come back later.'));
+  } else {
+    body.append(
+      h('div', null, h('b', null, 'Your party'), party(s).map((c) => memberLine(c))),
+      h('button', { class: 'btn primary', onclick: () => app.startZoneWave(z) }, `⚔️ Go in (${ZONE_RULES.waves} waves)`),
+    );
+  }
+  openSheet(`☠️ ${z.name}`, body);
 }
 
 function restSection(app: App, poi: Poi, reopen: () => void): HTMLElement {

@@ -4,6 +4,10 @@ import { createCharacter, gainXp, maxStats, unlockedAbilities, canAffordProxy } 
 import { CLASS_IDS } from '../src/data/classes';
 import { deserialize, newGame, serialize, tick, applyDefeat, isHumiliated } from '../src/state';
 import { processPosition } from '../src/walk';
+import { removeSpawn, SPAWN, updateSpawns } from '../src/spawns';
+import { abandonZone, updateZones, zoneWave } from '../src/zones';
+import { ZONE_RULES } from '../src/data/zones';
+import { distance } from '../src/util';
 import { offset, setRng } from '../src/util';
 import { generateQuestOffers, onBattleWon, onVisit, questKindOrder, turnInQuests } from '../src/quests';
 import { shopStock } from '../src/data/items';
@@ -48,20 +52,22 @@ describe('walking', () => {
     expect(s.walk.total).toBe(0);
   });
 
-  it('averages roughly one encounter per ~330 m', () => {
+  it('walking gives about one find per km and never starts fights', () => {
     const s = newGame('T', 'bard');
     let pos = HOME;
     let t = 0;
-    let encounters = 0;
+    let finds = 0;
     processPosition(s, { ...pos, accuracy: 5, time: t }, true);
     for (let i = 0; i < 4000; i++) {
       pos = offset(pos, 10, 0);
       t += 7200; // 5 km/h
-      if (processPosition(s, { ...pos, accuracy: 5, time: t }, true).encounter) encounters++;
+      const r = processPosition(s, { ...pos, accuracy: 5, time: t }, true);
+      expect('encounter' in r).toBe(false);
+      if (r.find) finds++;
     }
-    const perKm = encounters / (s.walk.total / 1000);
-    expect(perKm).toBeGreaterThan(2);
-    expect(perKm).toBeLessThan(4.5);
+    const perKm = finds / (s.walk.total / 1000);
+    expect(perKm).toBeGreaterThan(0.5);
+    expect(perKm).toBeLessThan(1.6);
   });
 });
 
@@ -290,5 +296,87 @@ describe('walking rewards', () => {
     const r = processPosition(s, { ...offset(pos, 10, 0), accuracy: 5, time: t + 24 * 3600 * 1000, simulated: true }, true);
     expect(s.walk.today).toBeLessThan(20);
     expect(r.daily).toBeUndefined();
+  });
+});
+
+describe('map spawns', () => {
+  it('fills an empty area, trickles in up to the target, expires and drops far groups', () => {
+    const s = newGame('T', 'bard');
+    const t0 = 1_000_000;
+    expect(updateSpawns(s, HOME, t0)).toBe(true);
+    expect(s.spawns.length).toBe(SPAWN.target / 2);
+    for (const sp of s.spawns) {
+      const d = distance(HOME, sp);
+      expect(d).toBeGreaterThanOrEqual(SPAWN.minDist - 1);
+      expect(d).toBeLessThanOrEqual(SPAWN.radius + 1);
+    }
+    expect(updateSpawns(s, HOME, t0 + 1000)).toBe(false); // throttled
+    for (let i = 1; i <= 10; i++) updateSpawns(s, HOME, t0 + i * SPAWN.refillMs);
+    expect(s.spawns.length).toBe(SPAWN.target);
+    removeSpawn(s, s.spawns[0].id);
+    expect(s.spawns.length).toBe(SPAWN.target - 1);
+    // walk 2 km away: old groups vanish, a new batch appears
+    const far = offset(HOME, 2000, 0);
+    updateSpawns(s, far, t0 + 300_000);
+    expect(s.spawns.every((sp) => distance(far, sp) <= SPAWN.radius + 1)).toBe(true);
+    // everything expires eventually
+    updateSpawns(s, far, t0 + 300_000 + SPAWN.lifetimeMax + 1);
+    expect(s.spawns.every((sp) => sp.expires > t0 + 300_000 + SPAWN.lifetimeMax)).toBe(true);
+  });
+});
+
+describe('daily hostile zones', () => {
+  it('generates once per day around the player, prefers real anchors, reveals by walking', () => {
+    const s = newGame('T', 'bard');
+    const day1 = new Date(2026, 11, 14, 10).getTime();
+    const pois = fakePois(HOME);
+    expect(updateZones(s, HOME, pois, false, day1).revealed).toEqual([]);
+    expect(s.zones.list.length).toBe(0); // waits for places
+    updateZones(s, HOME, pois, true, day1);
+    expect(s.zones.cells.length).toBe(9);
+    const n = s.zones.list.length;
+    updateZones(s, HOME, pois, true, day1 + 1000);
+    expect(s.zones.list.length).toBe(n); // stable during the day
+    for (const z of s.zones.list) {
+      if (z.place) expect(pois.some((p) => p.type === 'hostile' && p.name === z.place)).toBe(true);
+    }
+    // walking onto each zone reveals it
+    for (const z of s.zones.list.slice(0, n)) updateZones(s, z, pois, true, day1 + 2000);
+    expect(s.zones.list.slice(0, n).every((z) => z.found)).toBe(true);
+    // next day: fresh set
+    updateZones(s, HOME, pois, true, new Date(2026, 11, 15, 10).getTime());
+    expect(s.zones.list.every((z) => !z.found && z.wave === 0)).toBe(true);
+  });
+
+  it('roughly matches the configured density', () => {
+    const s = newGame('T', 'bard');
+    const day = new Date(2026, 11, 14, 10).getTime();
+    for (let i = 0; i < 20; i++) for (let j = 0; j < 20; j++) updateZones(s, offset(HOME, i * 1500, j * 1500), [], true, day);
+    const perCell = s.zones.list.length / s.zones.cells.length;
+    expect(perCell).toBeGreaterThan(ZONE_RULES.chancePerCell - 0.1);
+    expect(perCell).toBeLessThan(ZONE_RULES.chancePerCell + 0.1);
+  });
+
+  it('waves end with a boss you cannot flee from; abandoning resets with a cooldown', () => {
+    const s = newGame('T', 'barbarian');
+    updateZones(s, HOME, [], true, Date.now());
+    const z = s.zones.list[0] ?? { id: 'z', name: 'Z', theme: 'park', lat: 0, lon: 0, found: true, wave: 0, cleared: false };
+    const w1 = zoneWave(s, z, 0);
+    expect(w1.length).toBeGreaterThan(0);
+    const boss = startBattle(s, zoneWave(s, z, ZONE_RULES.waves - 1), { hostile: true, zone: { id: z.id, wave: 2, waves: 3 } });
+    expect(boss.boss).toBe(true);
+    z.wave = 2;
+    abandonZone(s, z);
+    expect(z.wave).toBe(0);
+    expect(s.cooldowns[`zone:${z.id}`]).toBeGreaterThan(Date.now());
+  });
+
+  it('clearing a zone completes any Zone Clearing quest', () => {
+    const s = newGame('T', 'bard');
+    s.quests.push({ id: 'q', kind: 'zoneClearing', title: 'Z', text: '', rewardCoins: 1, rewardXp: 1, done: false });
+    onBattleWon(s, ['pigeon']);
+    expect(s.quests[0].done).toBe(false);
+    onBattleWon(s, [], true);
+    expect(s.quests[0].done).toBe(true);
   });
 });

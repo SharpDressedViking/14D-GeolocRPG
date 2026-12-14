@@ -1,8 +1,9 @@
 import type { App } from '../app';
 import { gainXp } from '../character';
 import { rollEncounter } from '../combat';
+import { respawnAll } from '../spawns';
 import { addLog, party } from '../state';
-import { formatDistance } from '../util';
+import { distance, formatDistance } from '../util';
 import { nextDailyGoal, WALK } from '../walk';
 import { $, h, toast } from './dom';
 
@@ -69,6 +70,17 @@ export function renderDebug(app: App): void {
       'div',
       { class: 'dbg-tools' },
       btn('⚔️ Fight', () => app.startEncounter(rollEncounter(s))),
+      btn('👾 Respawn', () => {
+        if (!app.pos) return;
+        respawnAll(s, app.pos);
+        app.changed();
+        toast('New enemies around you.');
+      }),
+      btn('☠️ Reveal zones', () => {
+        for (const z of s.zones.list) z.found = true;
+        app.changed();
+        toast(`${s.zones.list.length} zones today in the explored area.`);
+      }),
       btn('⏱️ Cooldowns', () => {
         s.cooldowns = {};
         s.tavernOffers = {};
@@ -107,7 +119,8 @@ export function renderDebug(app: App): void {
   const pos = app.pos;
   infoEl.replaceChildren(
     h('div', null, pos ? `${pos.lat.toFixed(5)}, ${pos.lon.toFixed(5)} ±${Math.round(pos.accuracy)}m` : 'no position'),
-    h('div', null, `Walked ${formatDistance(w.total)} · next roll in ${Math.ceil(WALK.rollEvery - w.sinceRoll)} m`),
+    h('div', null, `Walked ${formatDistance(w.total)} · next find roll in ${Math.ceil(WALK.rollEvery - w.sinceRoll)} m`),
+    h('div', null, `Spawns: ${app.s.spawns.length}${pos && app.s.spawns.length ? ` · nearest ${formatDistance(Math.min(...app.s.spawns.map((sp) => distance(pos, sp))))}` : ''} · zones ${app.s.zones.list.filter((z) => z.found).length}/${app.s.zones.list.length} found`),
     h('div', null, `Today ${formatDistance(nextDailyGoal(app.s)?.today ?? w.today)} · next goal ${nextDailyGoal(app.s) ? formatDistance(nextDailyGoal(app.s)!.metres) : 'done'}`),
     h('div', null, `Places: ${app.pois.length} (${app.poiStatus}) · tap map = teleport`),
   );

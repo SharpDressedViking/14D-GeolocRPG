@@ -64,7 +64,7 @@ export interface Quest {
   enemyId?: string;
   count?: number;
   progress?: number;
-  // zoneClearing
+  // zoneClearing (any daily Hostile Zone; zonePoi only on quests from older saves)
   zonePoi?: Poi;
   // errands
   placeType?: PlaceType;
@@ -80,11 +80,39 @@ export interface TavernOffer {
 
 export interface WalkState {
   anchor: { lat: number; lon: number; t: number } | null;
-  sinceRoll: number; // metres accumulated toward the next encounter roll
+  sinceRoll: number; // metres accumulated toward the next find roll
   total: number; // metres walked, lifetime
   day: string; // local date (YYYY-MM-DD) that `today` refers to
   today: number; // metres walked on `day`
   goalsClaimed: number; // how many DAILY_GOALS were awarded on `day`
+}
+
+/** An enemy group wandering on the map (Pokemon-Go style). Tap it when close to fight. */
+export interface Spawn {
+  id: string;
+  lat: number;
+  lon: number;
+  enemies: { id: string; level: number }[];
+  expires: number; // ms timestamp
+}
+
+/** A daily Hostile Zone: a mini-dungeon of waves ending with a boss and a chest. */
+export interface Zone {
+  id: string;
+  name: string;
+  theme: string; // key into ZONE_THEMES
+  place?: string; // real place it sits on, if any
+  lat: number;
+  lon: number;
+  found: boolean; // revealed by walking close enough
+  wave: number; // waves already cleared in the current run
+  cleared: boolean;
+}
+
+export interface ZoneState {
+  day: string; // local date the zones belong to; all reset at local midnight
+  cells: string[]; // grid cells already generated today
+  list: Zone[];
 }
 
 export interface GameState {
@@ -100,6 +128,9 @@ export interface GameState {
   humiliatedUntil: number | null;
   lastRegenAt: number;
   walk: WalkState;
+  spawns: Spawn[];
+  lastSpawnAt: number;
+  zones: ZoneState;
   log: string[];
   settings: { debug: boolean; simSpeed: number };
   lastPos: { lat: number; lon: number } | null;
