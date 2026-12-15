@@ -28,7 +28,10 @@ jobs:
           java-version: 21
       # The runner image ships the Android SDK; just make sure the platform we compile against is there.
       - name: Android SDK platform
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;37.0.0" > /dev/null || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" > /dev/null
+        run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          echo "Using $SDKM"
+          yes | "$SDKM" "platforms;android-37" > /dev/null || echo "platform 37 install failed; Gradle will try on its own"
       - run: npm ci
       - run: npm run build
       - run: npx cap sync android
