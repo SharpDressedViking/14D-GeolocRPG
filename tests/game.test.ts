@@ -250,9 +250,9 @@ describe('persistence and data', () => {
         near(1, { amenity: 'post_office', name: 'Poste Italiane', public_transport: 'station' }),
         near(2, { amenity: 'pharmacy', name: 'Farmacia Centrale', highway: 'bus_stop' }),
         near(3, { highway: 'bus_stop', public_transport: 'platform', name: 'Poste' }),
-        near(4, { highway: 'bus_stop', name: 'Farmacia Comunale' }),
+        { type: 'node', id: 4, lat: 45.4653, lon: 9.1901, tags: { highway: 'bus_stop', name: 'Farmacia Comunale' } },
         near(5, { amenity: 'restaurant', name: 'Trattoria' }),
-        near(6, { shop: 'ice_cream', name: 'Gelateria' }),
+        { type: 'node', id: 6, lat: 45.4663, lon: 9.1901, tags: { shop: 'ice_cream', name: 'Gelateria' } },
       ],
     };
     const pois = parseOverpass(json, HOME);

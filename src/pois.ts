@@ -77,7 +77,28 @@ export function parseOverpass(json: any, center: { lat: number; lon: number }): 
     }
     out.push({ id: `${el.type}/${el.id}`, name, type, kind: kindFromTags(tags), lat, lon });
   }
-  return capPerType(out, center);
+  return capPerType(dedupeNearby(out, center), center);
+}
+
+/** Two places of the same type closer than this are merged into one (e.g. three bars on one corner). */
+export const SAME_TYPE_MIN_GAP = 50;
+
+/**
+ * Keeps at most one place of each type within SAME_TYPE_MIN_GAP metres.
+ * Real names beat generic ones, then the place nearest to `center` wins.
+ */
+export function dedupeNearby(pois: Poi[], center: { lat: number; lon: number }): Poi[] {
+  const generic = new Set<string>([...Object.values(UNNAMED), 'Parking Lot', 'Industrial Wasteland']);
+  const ranked = pois
+    .map((p) => ({ p, named: generic.has(p.name) ? 1 : 0, d: distance(center, p) }))
+    .sort((a, b) => a.named - b.named || a.d - b.d)
+    .map((x) => x.p);
+  const kept: Poi[] = [];
+  for (const p of ranked) {
+    if (kept.some((k) => k.type === p.type && distance(k, p) < SAME_TYPE_MIN_GAP)) continue;
+    kept.push(p);
+  }
+  return kept;
 }
 
 function capPerType(pois: Poi[], center: { lat: number; lon: number }): Poi[] {
@@ -107,7 +128,7 @@ export function cachedPois(pos: { lat: number; lon: number }): Poi[] | null {
   if (!c) return null;
   if (Date.now() - c.time > CACHE_TTL) return null;
   if (distance(c.center, pos) > REFETCH_DISTANCE) return null;
-  return c.pois;
+  return dedupeNearby(c.pois, c.center);
 }
 
 /** Old or slightly distant cache, used only when Overpass can't be reached. */
@@ -116,7 +137,7 @@ export function stalePois(pos: { lat: number; lon: number }): Poi[] | null {
   if (!c || c.pois.length === 0) return null;
   if (Date.now() - c.time > STALE_TTL) return null;
   if (distance(c.center, pos) > STALE_DISTANCE) return null;
-  return c.pois;
+  return dedupeNearby(c.pois, c.center);
 }
 
 export function cacheCenter(): { lat: number; lon: number } | null {

@@ -85,12 +85,19 @@ export function unlockedAbilities(c: Character): string[] {
 
 /** XP needed to go from `level` to `level + 1`. */
 export function xpToNext(level: number): number {
+  return Math.round((baseXpToNext(level) * XP_SLOWDOWN) / 10) * 10;
+}
+
+/** Global pace knob: 1.15 = every level needs 15% more XP (12/15: "rallentare un pelo"). */
+const XP_SLOWDOWN = 1.15;
+
+function baseXpToNext(level: number): number {
   const n = level - 1;
-  // Up to Lv10: quick first levels (~4 fights), ~17 solo fights at Lv9.
-  if (level < 10) return Math.round((50 + 23 * n * n) / 10) * 10;
+  // Up to Lv10: quick first levels (~4 fights), ~17 solo fights at Lv9 (before XP_SLOWDOWN).
+  if (level < 10) return 50 + 23 * n * n;
   // After: about 17 fights at Lv10 growing to ~30 at Lv32 (a won fight gives roughly 8.85 x (level + 1) XP).
   const fights = 17 + 0.6 * (level - 9);
-  return Math.round((fights * 8.85 * (level + 1)) / 10) * 10;
+  return fights * 8.85 * (level + 1);
 }
 
 export function talentPointsAt(level: number): number {
