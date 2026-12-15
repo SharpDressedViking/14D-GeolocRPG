@@ -24,4 +24,11 @@ teleport, hold the arrows to walk (1×/5×/20×), and use the debug buttons (for
 - `src/ui/` – map (Leaflet), HUD, combat screen, panels, debug pad
 - `tests/` – Vitest
 
+## Offline
+
+The production build registers a service worker (`sw/sw.js`, filled in by the plugin in `vite.config.ts`):
+the game shell is precached, map tiles you have seen are cached (up to ~2500, refreshed after 7 days, a grey
+tile when offline and missing), and places fall back to the last Overpass result (`src/pois.ts`). Without a
+connection the game keeps running on cached data and shows a small 📴 banner. Not used inside Capacitor.
+
 Map data © OpenStreetMap contributors. Places via the Overpass API.

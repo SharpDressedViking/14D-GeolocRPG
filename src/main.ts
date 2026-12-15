@@ -1,6 +1,7 @@
 import './style.css';
 import { App } from './app';
 import { CLASS_IDS } from './data/classes';
+import { registerServiceWorker } from './offline';
 import { deserialize, load, newGame, save } from './state';
 import type { ClassId } from './types';
 import { classDetail, classTile } from './ui/classCard';
@@ -82,4 +83,5 @@ function showCreate(): void {
   root.classList.remove('hidden');
 }
 
+registerServiceWorker();
 boot();
