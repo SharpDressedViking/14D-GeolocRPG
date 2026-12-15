@@ -1,0 +1,12 @@
+{
+  "name": "Urban Quest",
+  "short_name": "Urban Quest",
+  "description": "A satirical GPS RPG: your neighbourhood is the dungeon.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1b1d26",
+  "theme_color": "#1b1d26",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

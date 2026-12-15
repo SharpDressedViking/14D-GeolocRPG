@@ -2,7 +2,8 @@ import { maxStats } from './character';
 import { act, startBattle, stepAuto, walkAway, type Action, type Battle, type BattleOpts, type EnemySpec } from './combat';
 import { PLACES } from './data/places';
 import { ZONE_RULES } from './data/zones';
-import { cacheCenter, cachedPois, fakePois, fetchPois, poiRetryIn, REFETCH_DISTANCE, stalePois } from './pois';
+import { isOnline } from './offline';
+import { cacheCenter, cachedPois, fakePois, fetchPois, poiRetryIn, REFETCH_DISTANCE, resetPoiBackoff, stalePois } from './pois';
 import { onBattleWon, onVisit } from './quests';
 import { addLog, isHumiliated, onCooldown, save, tick } from './state';
 import { removeSpawn, SPAWN, updateSpawns } from './spawns';
@@ -32,6 +33,8 @@ export class App {
   pois: Poi[] = [];
   poiStatus: 'idle' | 'loading' | 'ok' | 'stale' | 'error' | 'fake' = 'idle';
   inRange = new Set<string>();
+  /** False when the phone reports no connection: the game keeps going on cached data. */
+  online = isOnline();
   private poiCenter: { lat: number; lon: number } | null = null;
   private poiFailToasted = false;
   battle: Battle | null = null;
@@ -70,6 +73,8 @@ export class App {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') this.flush(true);
     });
+    window.addEventListener('offline', () => this.setOnline(false));
+    window.addEventListener('online', () => this.setOnline(true));
     keepScreenOn();
     this.renderAll();
   }
@@ -151,6 +156,11 @@ export class App {
       this.renderPois();
       return;
     }
+    // No connection: use the last known places, try again when the connection is back.
+    if (!this.online) {
+      if (this.poiStatus !== 'stale' && this.poiStatus !== 'error') this.usePoiFallback(at);
+      return;
+    }
     // After failures, wait (1 → 15 min, kept across reloads) instead of hammering Overpass.
     if (!force && poiRetryIn() > 0) {
       if (this.poiStatus !== 'stale' && this.poiStatus !== 'error') this.usePoiFallback(at);
@@ -191,7 +201,8 @@ export class App {
       this.poiStatus = 'error';
       this.poiCenter = at;
     }
-    if (!this.poiFailToasted) {
+    // Offline: the banner already says so, no toast.
+    if (this.online && !this.poiFailToasted) {
       this.poiFailToasted = true;
       toast(
         stale
@@ -204,6 +215,17 @@ export class App {
     this.updateRange();
     this.updateWorld();
     this.renderPois();
+    this.renderHud();
+  }
+
+  private setOnline(on: boolean): void {
+    if (this.online === on) return;
+    this.online = on;
+    if (on && (this.poiStatus === 'stale' || this.poiStatus === 'error')) {
+      // Being offline is not the servers' fault: don't make the player wait out the backoff.
+      resetPoiBackoff();
+      this.ensurePois();
+    }
     this.renderHud();
   }
 

@@ -59,6 +59,11 @@ export function renderHud(app: App): void {
     banners.push(h('div', { class: 'banner humiliated' }, `😖 Humiliated. Rest at a tavern, or wait ${formatDuration(s.humiliatedUntil! - Date.now())}.`));
   }
   if (!s.settings.debug && GPS_TEXT[app.gpsStatus]) banners.push(h('div', { class: 'banner' }, GPS_TEXT[app.gpsStatus]));
+  if (!app.online) {
+    banners.push(h('div', { class: 'banner subtle' }, app.pois.length ? '📴 Offline: map and places from your last visit. Fights, shops and quests still work.' : '📴 Offline: no saved places here. Wandering enemies still work.'));
+  } else if (app.poiStatus === 'stale') {
+    banners.push(h('div', { class: 'banner subtle' }, '🗺️ Places from your last visit (map server busy, retrying).'));
+  }
   if (app.poiStatus === 'loading') banners.push(h('div', { class: 'banner subtle' }, '🗺️ Looking for places nearby…'));
   const bannerEl = $('#banners');
   const bkey = banners.map((b) => b.textContent).join('|');
