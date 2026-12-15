@@ -4,7 +4,7 @@ import { PLACES } from './data/places';
 import { ZONE_RULES } from './data/zones';
 import { isOnline } from './offline';
 import { cacheCenter, cachedPois, fakePois, fetchPois, poiRetryIn, REFETCH_DISTANCE, resetPoiBackoff, stalePois } from './pois';
-import { onBattleWon, onVisit } from './quests';
+import { onBattleWon, onVisit, onWalked } from './quests';
 import { addLog, isHumiliated, onCooldown, save, tick } from './state';
 import { removeSpawn, SPAWN, updateSpawns } from './spawns';
 import type { GameState, Poi, Spawn, Zone } from './types';
@@ -16,6 +16,7 @@ import { renderHud } from './ui/hud';
 import { renderCombat } from './ui/combatView';
 import { openBag, openMenu, openParty, openPlace, openQuests, openSpawn, openZone } from './ui/panels';
 import { renderDebug } from './ui/debug';
+import { renderTip } from './ui/tips';
 import { distance, offset } from './util';
 import { processPosition, type WalkResult } from './walk';
 
@@ -133,7 +134,8 @@ export class App {
     this.dirty = true;
     this.ensurePois();
     this.updateRange();
-    for (const m of [...(res.daily ?? []), ...(res.find ? [res.find] : [])]) {
+    const walked = res.counted > 0 ? onWalked(this.s, res.counted) : [];
+    for (const m of [...(res.daily ?? []), ...(res.find ? [res.find] : []), ...walked]) {
       addLog(this.s, m);
       toast(m, 4000);
     }
@@ -491,6 +493,7 @@ export class App {
     if (!this.battle) this.updateWorld();
     else this.checkWalkAway();
     this.renderHud();
+    renderTip(this);
   }
 
   flush(force = false): void {

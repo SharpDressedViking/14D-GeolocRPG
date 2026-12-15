@@ -30,13 +30,13 @@ export const GUILD_BONUS: Record<string, { coins: number; xp: number; label: str
 
 /** Which quests a giver prefers: relative weights. Unknown kinds = equal weights. */
 export const QUEST_GIVERS: Record<string, { weights: Partial<Record<QuestKind, number>>; intro: string }> = {
-  'Café': { weights: { delivery: 3, errands: 3, pestControl: 1, zoneClearing: 1 }, intro: 'The barista slides a note under your cup.' },
-  Bar: { weights: { delivery: 3, errands: 3, pestControl: 1, zoneClearing: 1 }, intro: 'The barista slides a note under your cup.' },
-  Pub: { weights: { pestControl: 3, zoneClearing: 3, delivery: 1, errands: 1 }, intro: 'A regular leans over: "You look like you can fight."' },
-  Restaurant: { weights: { delivery: 4, errands: 2, pestControl: 1, zoneClearing: 1 }, intro: 'The chef needs things moved. Quickly. Hot.' },
-  'Ice cream': { weights: { errands: 3, delivery: 2, pestControl: 2, zoneClearing: 1 }, intro: 'The gelato maker has a list. And a grudge.' },
+  'Café': { weights: { delivery: 3, errands: 3, pestControl: 1, zoneClearing: 1, patrol: 2, bounty: 1 }, intro: 'The barista slides a note under your cup.' },
+  Bar: { weights: { delivery: 3, errands: 3, pestControl: 1, zoneClearing: 1, patrol: 1, bounty: 1 }, intro: 'The barista slides a note under your cup.' },
+  Pub: { weights: { pestControl: 3, zoneClearing: 3, bounty: 3, delivery: 1, errands: 1, patrol: 1 }, intro: 'A regular leans over: "You look like you can fight."' },
+  Restaurant: { weights: { delivery: 4, errands: 2, pestControl: 1, zoneClearing: 1, patrol: 1, bounty: 1 }, intro: 'The chef needs things moved. Quickly. Hot.' },
+  'Ice cream': { weights: { errands: 3, delivery: 2, pestControl: 2, zoneClearing: 1, patrol: 2, bounty: 1 }, intro: 'The gelato maker has a list. And a grudge.' },
   'Post office': { weights: { delivery: 1 }, intro: 'Window 3 is open. Window 3 has a job for you.' },
-  Bank: { weights: { zoneClearing: 2, pestControl: 2, errands: 1 }, intro: 'A clerk mentions some "overdue accounts".' },
+  Bank: { weights: { zoneClearing: 2, pestControl: 2, bounty: 2, errands: 1 }, intro: 'A clerk mentions some "overdue accounts".' },
 };
 
 /** Delivery cargo by destination type: what you carry depends on where it goes. */

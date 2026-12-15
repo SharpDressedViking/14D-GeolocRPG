@@ -1,6 +1,6 @@
 import { anyHas, attackPower, autoSpend, costMult, critChance, damageTakenMult, defense, dodgeChance, fleeBonus, gainXp, gearHas, hasTalent, initiative, maxStats, resistChance, scaleMult, socialBonus } from './character';
 import { ABILITIES, MAX_LEVEL } from './data/classes';
-import { ENEMIES, enemyScale, REGULAR_ENEMY_IDS } from './data/enemies';
+import { ENEMIES, enemiesForLevel, enemyScale } from './data/enemies';
 import { CONSUMABLE_IDS, GEAR_IDS, ITEMS } from './data/items';
 import { addLog, applyDefeat, party } from './state';
 import type { AttrId, Character, GameState, StatusId } from './types';
@@ -276,12 +276,22 @@ export interface EnemySpec {
 /** Multipliers for elite (zone boss) enemies. */
 export const ELITE = { hp: 2.5, power: 1.2, rewards: 3 };
 
+/** Chance per enemy slot that it is the target of an open Pest Control quest. */
+export const PEST_BIAS = 0.2;
+
 export function rollEncounter(s: GameState): EnemySpec[] {
   const lvl = s.player.level;
   const levelFor = (bonus: number) => Math.max(1, Math.min(MAX_LEVEL, lvl + bonus + pick([-1, 0, 0, 0, 1])));
   const maxN = Math.min(3, 1 + s.companions.length + (lvl >= 5 ? 1 : 0));
   const n = randInt(1, maxN);
-  return Array.from({ length: n }, () => ({ id: pick(REGULAR_ENEMY_IDS), level: levelFor(0) }));
+  // Who roams depends on the level band. Pest Control targets keep showing up now and then,
+  // even after you outlevel their band, so the quest can always be finished.
+  const pool = enemiesForLevel(lvl);
+  const wanted = s.quests.filter((q) => q.kind === 'pestControl' && !q.done && q.enemyId).map((q) => q.enemyId!);
+  return Array.from({ length: n }, () => ({
+    id: wanted.length && chance(PEST_BIAS) ? pick(wanted) : pick(pool),
+    level: levelFor(0),
+  }));
 }
 
 export interface BattleOpts {

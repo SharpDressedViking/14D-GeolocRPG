@@ -236,3 +236,12 @@ h1, h2, h3 { margin: 0; }
 .cd-root { font-size: 13px; }
 .cd-cone { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 .cd-talent { display: inline-block; background: var(--panel-2); border-radius: 6px; padding: 2px 6px; margin: 2px 4px 2px 0; }
+
+/* ---------- first-play tips ---------- */
+#tip { position: absolute; left: 10px; right: 10px; bottom: calc(126px + var(--safe-bottom)); z-index: 1400; }
+.tip-card { background: var(--panel); border: 1px solid var(--accent); border-radius: var(--radius); padding: 12px 14px 8px;
+  box-shadow: 0 6px 24px rgba(0,0,0,0.5); animation: slideup 0.18s ease-out; }
+.tip-head { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.tip-icon { font-size: 22px; }
+.tip-card p { margin: 8px 0 10px; font-size: 14px; line-height: 1.4; }
+.tip-skip { display: block; margin: 6px auto 0; background: none; border: none; color: var(--muted); font-size: 12px; text-decoration: underline; }

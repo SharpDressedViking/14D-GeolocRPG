@@ -1,11 +1,11 @@
-import { ENEMIES, REGULAR_ENEMY_IDS } from './data/enemies';
+import { ENEMIES, enemiesForLevel } from './data/enemies';
 import { PLACES } from './data/places';
 import { QUEST_TEXTS, QUEST_TITLES } from './data/text';
 import { DELIVERY_CARGO, GUILD_BONUS, QUEST_GIVERS } from './data/subtypes';
 import { autoSpend, gainXp, questCoinMult } from './character';
 import { party } from './state';
 import type { GameState, PlaceType, Poi, Quest, QuestKind } from './types';
-import { distance, pick, randInt, shuffle, uid } from './util';
+import { distance, formatDistance, pick, randInt, shuffle, uid } from './util';
 
 const ERRAND_TYPES: PlaceType[] = ['tavern', 'emporium', 'alchemist', 'armorer', 'travel', 'guild'];
 
@@ -35,7 +35,7 @@ export function makeQuest(kind: QuestKind, from: Poi, pois: Poi[], level: number
       };
     }
     case 'pestControl': {
-      const enemyId = pick(REGULAR_ENEMY_IDS);
+      const enemyId = pick(enemiesForLevel(level));
       const count = randInt(2, 4);
       const r = rewardFor(count * 330, level);
       return {
@@ -66,6 +66,26 @@ export function makeQuest(kind: QuestKind, from: Poi, pois: Poi[], level: number
         rewardCoins: r.coins, rewardXp: r.xp, placeType: t, count, visited: [],
       };
     }
+    case 'bounty': {
+      // Any enemy counts: easier to finish than Pest Control, so a bit less per fight.
+      const count = randInt(4, 6);
+      const r = rewardFor(count * 180, level);
+      return {
+        id: uid('q'), kind, title: QUEST_TITLES[kind], done: false,
+        text: fill(pick(QUEST_TEXTS.bounty), { N: count }),
+        rewardCoins: r.coins, rewardXp: r.xp, count, progress: 0,
+      };
+    }
+    case 'patrol': {
+      // Walk a distance, anywhere. Counted like the daily goals (GPS noise and vehicles filtered out).
+      const metres = randInt(8, 15) * 100;
+      const r = rewardFor(metres * 0.6, level);
+      return {
+        id: uid('q'), kind, title: QUEST_TITLES[kind], done: false,
+        text: fill(pick(QUEST_TEXTS.patrol), { D: formatDistance(metres) }),
+        rewardCoins: r.coins, rewardXp: r.xp, count: metres, progress: 0,
+      };
+    }
   }
 }
 
@@ -75,7 +95,7 @@ function deliveryText(a: Poi, b: Poi): string {
   return `Pick up ${pick(cargo)} at ${a.name} and bring it to ${b.name} (${PLACES[b.type].name}).`;
 }
 
-const ALL_KINDS: QuestKind[] = ['delivery', 'zoneClearing', 'errands', 'pestControl'];
+const ALL_KINDS: QuestKind[] = ['delivery', 'zoneClearing', 'errands', 'pestControl', 'bounty', 'patrol'];
 
 /** Quest kinds in a random order biased by the giver's preferences (weighted sampling without replacement). */
 export function questKindOrder(giverKind?: string): QuestKind[] {
@@ -115,6 +135,10 @@ export function questStatus(q: Quest): string {
       return 'Clear any Hostile Zone (all waves)';
     case 'errands':
       return `${q.visited!.length}/${q.count} ${PLACES[q.placeType!].name}s visited`;
+    case 'bounty':
+      return `${q.progress}/${q.count} enemies defeated`;
+    case 'patrol':
+      return `${formatDistance(q.progress!)} / ${formatDistance(q.count!)} walked`;
   }
 }
 
@@ -152,9 +176,27 @@ export function onBattleWon(s: GameState, defeated: string[], zoneCleared = fals
         msgs.push(`Pest Control: ${q.progress}/${q.count}.`);
         if (q.progress! >= q.count!) q.done = true;
       }
+    } else if (q.kind === 'bounty' && defeated.length > 0) {
+      q.progress = Math.min(q.count!, q.progress! + defeated.length);
+      msgs.push(`Neighbourhood Watch: ${q.progress}/${q.count}.`);
+      if (q.progress! >= q.count!) q.done = true;
     } else if (q.kind === 'zoneClearing' && zoneCleared) {
       q.done = true;
       msgs.push('Zone Clearing quest complete.');
+    }
+  }
+  return msgs;
+}
+
+/** Walked distance (metres) for Step Count quests. Returns messages when one completes. */
+export function onWalked(s: GameState, metres: number): string[] {
+  const msgs: string[] = [];
+  for (const q of s.quests) {
+    if (q.done || q.kind !== 'patrol') continue;
+    q.progress = Math.min(q.count!, q.progress! + metres);
+    if (q.progress >= q.count!) {
+      q.done = true;
+      msgs.push('Step Count quest complete. Hand it in at a Tavern or Guild.');
     }
   }
   return msgs;

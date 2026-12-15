@@ -5,6 +5,7 @@ import { CONSUMABLE_IDS, ITEMS } from './data/items';
 import { ZONE_CHEST, ZONE_RULES, ZONE_THEME_BY_KEY, ZONE_THEMES, type ZoneTheme } from './data/zones';
 import { addLog, party, setCooldown } from './state';
 import type { GameState, Poi, Zone } from './types';
+import { enemiesForLevel } from './data/enemies';
 import { chance, distance, pick, rand, randInt } from './util';
 import { localDay } from './walk';
 
@@ -115,12 +116,13 @@ export function zoneWave(s: GameState, z: Zone, wave: number): EnemySpec[] {
   const lvl = s.player.level;
   const at = (bonus: number) => Math.max(1, Math.min(MAX_LEVEL, lvl + bonus + pick([-1, 0, 0, 0, 1])));
   const size = Math.min(3, 1 + s.companions.length + (lvl >= 5 ? 1 : 0));
+  const pool = enemiesForLevel(lvl, t.enemies);
   if (wave < ZONE_RULES.waves - 1) {
-    return Array.from({ length: size }, () => ({ id: pick(t.enemies), level: at(0) }));
+    return Array.from({ length: size }, () => ({ id: pick(pool), level: at(0) }));
   }
   const boss: EnemySpec = { id: t.boss.id, level: lvl };
   if (t.boss.name) boss.elite = { name: t.boss.name, icon: t.boss.icon };
-  const escorts = Array.from({ length: size - 1 }, () => ({ id: pick(t.enemies), level: at(0) }));
+  const escorts = Array.from({ length: size - 1 }, () => ({ id: pick(pool), level: at(0) }));
   return [boss, ...escorts];
 }
 

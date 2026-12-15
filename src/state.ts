@@ -47,6 +47,7 @@ export function newGame(name: string, classId: ClassId): GameState {
     log: [],
     settings: { debug: false, simSpeed: 1 },
     lastPos: null,
+    tips: [],
   };
 }
 
@@ -130,6 +131,8 @@ function migrate(data: any): GameState {
   const s: GameState = { ...base, ...data, version: SAVE_VERSION };
   s.settings = { ...base.settings, ...(data.settings ?? {}) };
   s.walk = { ...base.walk, ...(data.walk ?? {}) };
+  // Saves from before the tips: skip the welcome, the rest still shows when it first matters.
+  if (!Array.isArray(data.tips)) s.tips = ['welcome'];
   for (const c of party(s)) clampToMax(c);
   return s;
 }

@@ -68,7 +68,7 @@ export interface Poi {
   fake?: boolean;
 }
 
-export type QuestKind = 'delivery' | 'pestControl' | 'zoneClearing' | 'errands';
+export type QuestKind = 'delivery' | 'pestControl' | 'zoneClearing' | 'errands' | 'bounty' | 'patrol';
 
 export interface Quest {
   id: string;
@@ -81,7 +81,7 @@ export interface Quest {
   pickupPoi?: Poi;
   dropPoi?: Poi;
   pickedUp?: boolean;
-  // pestControl
+  // pestControl, bounty (any enemy, no enemyId), patrol (count/progress in metres)
   enemyId?: string;
   count?: number;
   progress?: number;
@@ -156,4 +156,6 @@ export interface GameState {
   log: string[];
   settings: { debug: boolean; simSpeed: number };
   lastPos: { lat: number; lon: number } | null;
+  /** First-play tips already seen (see src/tutorial.ts). */
+  tips: string[];
 }

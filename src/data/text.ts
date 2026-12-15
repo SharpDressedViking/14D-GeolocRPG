@@ -18,6 +18,7 @@ export const QUEST_TEXTS = {
   pestControl: [
     'The neighbourhood is overrun by {T}. Defeat {N} of them. Nobody else is going to do it.',
     'A local committee demands action against {T}. Defeat {N}. Minutes will be taken.',
+    'Three anonymous complaints, all in capital letters, about {T}. Defeat {N} and the complaints will stop. Probably.',
   ],
   zoneClearing: [
     'Hostile Zones pop up somewhere new every day. Find one and clear it, boss included. Bring sensible shoes.',
@@ -26,6 +27,16 @@ export const QUEST_TEXTS = {
   errands: [
     'Your aunt needs things from {N} different {T}s. Don\'t ask why. Just visit them.',
     'A loyalty card needs stamps from {N} different {T}s. The prize is a mug. Probably.',
+    'A survey on "urban liveability" needs someone to visit {N} different {T}s and rate the vibe from 1 to "meh".',
+  ],
+  bounty: [
+    'The Neighbourhood Watch is short-staffed. Defeat {N} troublemakers of any kind. Hi-vis vest not included.',
+    'A sign at the bus stop reads "WANTED: anyone who can deal with all this". Defeat {N} enemies.',
+  ],
+  patrol: [
+    'Your step counter is judging you. Walk {D} today and make it stop.',
+    'The block association wants a "visible presence" on the streets. Walk {D}. Look stern.',
+    'Your doctor said "more walking". Walk {D} and bring proof, in the form of mild leg pain.',
   ],
 };
 
@@ -34,4 +45,6 @@ export const QUEST_TITLES = {
   pestControl: 'Pest Control',
   zoneClearing: 'Zone Clearing',
   errands: 'Errands',
+  bounty: 'Neighbourhood Watch',
+  patrol: 'Step Count',
 };

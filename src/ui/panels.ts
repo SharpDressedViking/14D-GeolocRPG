@@ -13,6 +13,7 @@ import { ZONE_RULES } from '../data/zones';
 import { SPAWN } from '../spawns';
 import { zoneTheme } from '../zones';
 import { canDrinkTapWater, rest, REST_TIERS, restAmounts, restCost, TAP_WATER } from '../rest';
+import { resetTips } from '../tutorial';
 import { generateQuestOffers, questStatus, turnInQuests } from '../quests';
 import {
   addLog, deserialize, isHumiliated, MAX_ACTIVE_QUESTS, maxCompanions, onCooldown, partyDiscount, party, save, serialize, setCooldown, wipeSave,
@@ -619,6 +620,7 @@ export function openMenu(app: App): void {
     'div',
     null,
     section('Settings', debugToggle,
+      h('button', { class: 'btn small', onclick: () => { resetTips(s); app.changed(); closeSheet(); toast('Tips will show again.'); } }, '💡 Show tips again'),
       h('button', { class: 'btn small', onclick: () => { app.useRealPois(); closeSheet(); } }, '🔄 Reload places'),
     ),
     section('Save',

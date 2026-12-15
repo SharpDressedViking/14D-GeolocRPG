@@ -290,9 +290,9 @@ describe('place subtypes', () => {
 
   it('quest givers bias quest kinds; post office only gives deliveries', () => {
     expect(questKindOrder('Post office')).toEqual(['delivery']);
-    expect(questKindOrder(undefined).sort()).toEqual(['delivery', 'errands', 'pestControl', 'zoneClearing']);
+    expect(questKindOrder(undefined).sort()).toEqual(['bounty', 'delivery', 'errands', 'patrol', 'pestControl', 'zoneClearing']);
     let pubFights = 0;
-    for (let i = 0; i < 400; i++) if (['pestControl', 'zoneClearing'].includes(questKindOrder('Pub')[0])) pubFights++;
+    for (let i = 0; i < 400; i++) if (['pestControl', 'zoneClearing', 'bounty'].includes(questKindOrder('Pub')[0])) pubFights++;
     expect(pubFights).toBeGreaterThan(240); // expected 75%
   });
 
