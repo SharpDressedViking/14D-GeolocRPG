@@ -5,6 +5,7 @@
  * Every push to main publishes on GitHub Pages:
  *   version.json     { web, native }  web = hash of the build, native = scripts/native-hash.mjs
  *   web-bundle.zip   the whole web build
+ *   update.json      version.json + sha256 of the zip (the updater refuses a zip without it)
  * The app compares that with its own ./version.json:
  *   - same native, different web → download the zip in the background (Capgo updater,
  *     same localhost origin so the save in localStorage is untouched) and switch to it
@@ -20,7 +21,7 @@ export const APK_URL = 'https://github.com/sharpdressedviking/14d-geolocrpg/rele
 const PENDING_KEY = 'urbanrpg.update.pending'; // { id, version } of a downloaded bundle not yet in use
 const CHECK_EVERY_MS = 60 * 60 * 1000;
 
-interface VersionInfo { web: string; native: string }
+interface VersionInfo { web: string; native: string; sha256?: string }
 export type UpdateStatus = 'off' | 'idle' | 'checking' | 'latest' | 'downloading' | 'ready' | 'apk' | 'error';
 
 export const update = {
@@ -105,7 +106,7 @@ export async function checkForUpdate(manual = false): Promise<void> {
   setStatus('checking');
   try {
     update.local ??= await getJson('./version.json');
-    update.remote = await getJson(`${PAGES}version.json?t=${Date.now()}`);
+    update.remote = await getJson(`${PAGES}update.json?t=${Date.now()}`);
   } catch (e) {
     update.error = navigator.onLine === false ? 'offline' : (e as Error).message;
     setStatus('error');
@@ -126,7 +127,11 @@ export async function checkForUpdate(manual = false): Promise<void> {
     const { bundles } = await CapacitorUpdater.list();
     const bundle =
       bundles.find((b) => b.version === remote.web && b.status === 'success') ??
-      (await CapacitorUpdater.download({ url: `${PAGES}web-bundle.zip?v=${remote.web}`, version: remote.web }));
+      (await CapacitorUpdater.download({
+        url: `${PAGES}web-bundle.zip?v=${remote.web}`,
+        version: remote.web,
+        checksum: remote.sha256 ?? '',
+      }));
     localStorage.setItem(PENDING_KEY, JSON.stringify({ id: bundle.id, version: remote.web }));
     setStatus('ready');
     update.notify('⬇️ Update downloaded. It starts next time you open the app (or Menu → Restart now).');

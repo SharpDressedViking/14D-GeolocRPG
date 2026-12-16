@@ -17,7 +17,7 @@ const store = new Map<string, string>();
   removeItem: (k: string) => store.delete(k),
 };
 let local = { web: 'aaa', native: 'n1' };
-let remote = { web: 'aaa', native: 'n1' };
+let remote: { web: string; native: string; sha256?: string } = { web: 'aaa', native: 'n1' };
 (globalThis as any).fetch = vi.fn(async (url: string) => ({ ok: true, json: async () => (url.startsWith('./') ? local : remote) }));
 
 const mod = await import('../src/update');
@@ -39,10 +39,10 @@ describe('Android self-update', () => {
   });
 
   it('downloads a new web build and applies it at the next start', async () => {
-    remote = { web: 'bbb', native: 'n1' };
+    remote = { web: 'bbb', native: 'n1', sha256: 'abc' };
     await mod.checkForUpdate();
     expect(mod.update.status).toBe('ready');
-    expect(updater.download).toHaveBeenCalledWith(expect.objectContaining({ version: 'bbb' }));
+    expect(updater.download).toHaveBeenCalledWith(expect.objectContaining({ version: 'bbb', checksum: 'abc' }));
     expect(updater.set).not.toHaveBeenCalled(); // never mid-game
     updater.list.mockResolvedValueOnce({ bundles: [{ id: 'b1', version: 'bbb', status: 'success' }] });
     expect(await mod.startUpdater()).toBe(true);

@@ -32,7 +32,7 @@ jobs:
           cd dist
           zip -qr ../web-bundle.zip . -x '.*'
           mv ../web-bundle.zip .
-          cat version.json
+          node -e "const f=require('fs'),c=require('crypto');const v=JSON.parse(f.readFileSync('version.json'));v.sha256=c.createHash('sha256').update(f.readFileSync('web-bundle.zip')).digest('hex');f.writeFileSync('update.json',JSON.stringify(v));console.log(v)"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
