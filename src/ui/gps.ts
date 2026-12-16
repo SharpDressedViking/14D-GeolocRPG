@@ -19,6 +19,8 @@ export class Gps {
   private watchId: number | null = null;
   private nativeId: string | null = null;
   private starting = false;
+  /** False after stop(): a native start still waiting on the permission prompt must not begin watching. */
+  private wanted = false;
   status: GpsStatus = 'off';
   last: Fix | null = null;
 
@@ -28,7 +30,12 @@ export class Gps {
   ) {}
 
   start(): void {
-    if (this.watchId !== null || this.nativeId !== null || this.starting) return;
+    this.wanted = true;
+    if (this.starting) {
+      this.set('waiting');
+      return;
+    }
+    if (this.watchId !== null || this.nativeId !== null) return;
     if (Capacitor.isNativePlatform()) {
       void this.startNative();
       return;
@@ -49,7 +56,7 @@ export class Gps {
     try {
       let perm = await Geolocation.checkPermissions();
       if (perm.location !== 'granted') perm = await Geolocation.requestPermissions({ permissions: ['location'] });
-      if ((this.status as GpsStatus) === 'off') return;
+      if (!this.wanted) return;
       if (perm.location !== 'granted') return this.set('denied');
       this.nativeId = await Geolocation.watchPosition(
         { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000, minimumUpdateInterval: 1000, interval: 2000 },
@@ -59,7 +66,7 @@ export class Gps {
         },
       );
       // stop() may have been called while we were waiting for the permission prompt.
-      if ((this.status as GpsStatus) === 'off') {
+      if (!this.wanted) {
         void Geolocation.clearWatch({ id: this.nativeId });
         this.nativeId = null;
       }
@@ -78,6 +85,7 @@ export class Gps {
   }
 
   stop(): void {
+    this.wanted = false;
     if (this.watchId !== null) navigator.geolocation.clearWatch(this.watchId);
     if (this.nativeId !== null) void Geolocation.clearWatch({ id: this.nativeId });
     this.watchId = null;

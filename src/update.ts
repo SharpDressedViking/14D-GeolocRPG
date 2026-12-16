@@ -22,7 +22,7 @@ const PENDING_KEY = 'urbanrpg.update.pending'; // { id, version } of a downloade
 const CHECK_EVERY_MS = 60 * 60 * 1000;
 const SEEN_KEY = 'urbanrpg.update.seen'; // bundle id of the last version that showed the "updated" toast
 /** One line on what the latest web update brings, shown once after the app switched to it. */
-const WHATS_NEW = 'closer map, no more bouncing enemies';
+const WHATS_NEW = 'turning Debug off now goes back to your real GPS position, with a warning when the signal is weak';
 
 interface VersionInfo { web: string; native: string; sha256?: string }
 export type UpdateStatus = 'off' | 'idle' | 'checking' | 'latest' | 'downloading' | 'ready' | 'apk' | 'error';

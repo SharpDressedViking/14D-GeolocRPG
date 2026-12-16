@@ -38,7 +38,13 @@ describe('walking', () => {
     const s = newGame('T', 'bard');
     const t0 = 1_000_000;
     processPosition(s, { ...HOME, accuracy: 10, time: t0 }, true);
-    expect(processPosition(s, { ...offset(HOME, 30, 0), accuracy: 80, time: t0 + 20000 }, true).reason).toBe('accuracy');
+    const bad = processPosition(s, { ...offset(HOME, 30, 0), accuracy: 80, time: t0 + 20000 }, true);
+    expect(bad.reason).toBe('accuracy');
+    // A poor fix still moves the player (no sticking to an old position) but counts nothing.
+    expect(bad.accepted).toBe(true);
+    expect(bad.counted).toBe(0);
+    expect(s.lastPos!.lat).toBeCloseTo(offset(HOME, 30, 0).lat, 6);
+    processPosition(s, { ...HOME, accuracy: 10, time: t0 + 1000 }, true); // fresh segment
     expect(processPosition(s, { ...offset(HOME, 2, 0), accuracy: 10, time: t0 + 20000 }, true).reason).toBe('noise');
     const walk = processPosition(s, { ...offset(HOME, 20, 0), accuracy: 10, time: t0 + 20000 }, true);
     expect(walk.counted).toBeGreaterThan(19);

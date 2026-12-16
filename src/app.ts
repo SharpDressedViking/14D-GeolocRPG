@@ -34,6 +34,9 @@ export class App {
   map!: GameMap;
   gps: Gps;
   gpsStatus: GpsStatus = 'off';
+  /** Real GPS: when the current real-GPS session began, and the last real fix in it. */
+  gpsSince = 0;
+  realFix: Fix | null = null;
   pos: { lat: number; lon: number; accuracy: number } | null = null;
   pois: Poi[] = [];
   poiStatus: 'idle' | 'loading' | 'ok' | 'stale' | 'error' | 'fake' = 'idle';
@@ -96,6 +99,10 @@ export class App {
       const p = this.s.lastPos ?? this.gps.last ?? DEFAULT_POS;
       this.moveTo(p.lat, p.lon, { teleport: !this.pos });
     } else {
+      if (this.gpsSince === 0 || this.gps.status === 'off') {
+        this.gpsSince = Date.now();
+        this.realFix = null;
+      }
       this.gps.start();
       if (this.s.lastPos && !this.pos) {
         // Show the last known position while waiting for a fix, without counting distance.
@@ -108,6 +115,7 @@ export class App {
 
   private onGpsFix(f: Fix): void {
     if (this.s.settings.debug) return;
+    this.realFix = f;
     this.handlePosition({ ...f });
   }
 

@@ -4,7 +4,7 @@ import { CLASSES, MAX_LEVEL } from '../data/classes';
 import { PLACES } from '../data/places';
 import { isHumiliated, party } from '../state';
 import { distance, formatDistance, formatDuration } from '../util';
-import { nextDailyGoal } from '../walk';
+import { WALK, nextDailyGoal } from '../walk';
 import { $, bar, h } from './dom';
 import { openPlace } from './panels';
 
@@ -15,6 +15,21 @@ const GPS_TEXT: Record<string, string> = {
   unavailable: '⚠️ GPS unavailable. Try outdoors, or use Debug mode.',
   insecure: '⚠️ GPS needs HTTPS. Use Debug mode here.',
 };
+
+/** GPS status line for real-GPS mode, or '' when all is well. */
+function gpsBanner(app: App): string {
+  const st = app.gpsStatus;
+  if (st !== 'ok' && st !== 'waiting') return GPS_TEXT[st] ?? '';
+  const f = app.realFix;
+  if (!f) {
+    const waited = Date.now() - app.gpsSince;
+    return waited > 30000
+      ? '⚠️ No GPS fix yet: still showing your last known position. Check that location is on (high accuracy) and allowed for the app.'
+      : '📡 Waiting for GPS… (showing your last known position)';
+  }
+  if (f.accuracy > WALK.maxAccuracy) return `📡 Weak GPS signal (±${Math.round(f.accuracy)} m): position approximate, walking not counted.`;
+  return '';
+}
 
 export function renderHud(app: App): void {
   const s = app.s;
@@ -58,7 +73,10 @@ export function renderHud(app: App): void {
   if (isHumiliated(s)) {
     banners.push(h('div', { class: 'banner humiliated' }, `😖 Humiliated. Rest at a tavern, or wait ${formatDuration(s.humiliatedUntil! - Date.now())}.`));
   }
-  if (!s.settings.debug && GPS_TEXT[app.gpsStatus]) banners.push(h('div', { class: 'banner' }, GPS_TEXT[app.gpsStatus]));
+  if (!s.settings.debug) {
+    const gpsMsg = gpsBanner(app);
+    if (gpsMsg) banners.push(h('div', { class: 'banner' }, gpsMsg));
+  }
   if (!app.online) {
     banners.push(h('div', { class: 'banner subtle' }, app.pois.length ? '📴 Offline: map and places from your last visit. Fights, shops and quests still work.' : '📴 Offline: no saved places here. Wandering enemies still work.'));
   } else if (app.poiStatus === 'stale') {

@@ -37,11 +37,15 @@ export interface WalkResult {
 
 /** Process a position fix: accumulate walked distance and roll for finds along the way. */
 export function processPosition(s: GameState, p: PositionUpdate, canFind: boolean): WalkResult {
-  if (!p.simulated && !p.teleport && p.accuracy > WALK.maxAccuracy) {
-    return { accepted: false, counted: 0, reason: 'accuracy' };
-  }
   const w = s.walk;
   s.lastPos = { lat: p.lat, lon: p.lon };
+  // A poor fix still moves the player (otherwise the marker sticks to an old or
+  // simulated position indoors), but it never counts as walked distance and the
+  // next good fix starts a fresh segment.
+  if (!p.simulated && !p.teleport && p.accuracy > WALK.maxAccuracy) {
+    w.anchor = null;
+    return { accepted: true, counted: 0, reason: 'accuracy' };
+  }
   if (!w.anchor || p.teleport) {
     w.anchor = { lat: p.lat, lon: p.lon, t: p.time };
     return { accepted: true, counted: 0, reason: p.teleport ? 'teleport' : undefined };
