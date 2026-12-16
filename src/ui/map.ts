@@ -5,8 +5,8 @@ import { PLACES } from '../data/places';
 import { ZONE_RULES } from '../data/zones';
 import type { MapStyle, Poi, Spawn, Zone } from '../types';
 
-/** Fixed zoom outside debug mode: about 240 m across on a phone (half steps need zoomSnap 0.5). */
-export const MAP_ZOOM = 17.5;
+/** Fixed zoom outside debug mode: about 120 m across on a phone (half steps need zoomSnap 0.5). */
+export const MAP_ZOOM = 18.5;
 export const MAP_STYLES: { id: MapStyle; name: string }[] = [
   { id: 'parchment', name: '📜 Parchment' },
   { id: 'night', name: '🌙 Night' },
@@ -24,7 +24,7 @@ export class GameMap {
 
   constructor(el: HTMLElement, onMapClick: (lat: number, lon: number) => void, onPoiClick: (p: Poi) => void) {
     this.onPoiClick = onPoiClick;
-    this.map = L.map(el, { zoomControl: false, attributionControl: true, zoomSnap: 0.5 }).setView([45.4642, 9.19], MAP_ZOOM);
+    this.map = L.map(el, { zoomControl: false, attributionControl: true, zoomSnap: 0.5, bounceAtZoomLimits: false }).setView([45.4642, 9.19], MAP_ZOOM);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; OpenStreetMap contributors',

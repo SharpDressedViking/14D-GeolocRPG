@@ -339,13 +339,17 @@ describe('walking rewards', () => {
 });
 
 describe('map spawns', () => {
-  it('keeps about 3 groups within 120 m on average', () => {
+  it('keeps about 3 groups on a phone screen (~120 x 240 m) on average', () => {
     let inView = 0;
     const N = 200;
     for (let k = 0; k < N; k++) {
       const s = newGame('T', 'bard');
       respawnAll(s, HOME, 1_000_000);
-      inView += s.spawns.filter((sp) => distance(HOME, sp) <= 120).length;
+      inView += s.spawns.filter((sp) => {
+        const east = distance(HOME, { lat: HOME.lat, lon: sp.lon });
+        const north = distance(HOME, { lat: sp.lat, lon: HOME.lon });
+        return east <= 60 && north <= 120;
+      }).length;
     }
     expect(inView / N).toBeGreaterThan(2.5);
     expect(inView / N).toBeLessThan(4);
