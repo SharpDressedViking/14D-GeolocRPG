@@ -376,7 +376,7 @@ describe('map spawns', () => {
     // a group stranded in a block walks back to the street
     const stranded = s.spawns[0];
     Object.assign(stranded, offset(HOME, 125, 125)); // 25 m from the streets
-    for (let i = 0; i < 30; i++) wanderSpawns(s, offset(HOME, -250, -250), (t += SPAWN.wanderStepMs));
+    for (let i = 0; i < 30; i++) wanderSpawns(s, offset(HOME, -200, -200), (t += SPAWN.wanderStepMs));
     expect(idx.walkable(stranded)).toBe(true);
     setRoads(null);
   });
