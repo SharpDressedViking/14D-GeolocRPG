@@ -342,7 +342,7 @@ describe('map spawns', () => {
     const s = newGame('T', 'bard');
     const t0 = 1_000_000;
     expect(updateSpawns(s, HOME, t0)).toBe(true);
-    expect(s.spawns.length).toBe(SPAWN.target / 2);
+    expect(s.spawns.length).toBe(Math.ceil(SPAWN.target / 2));
     for (const sp of s.spawns) {
       const d = distance(HOME, sp);
       expect(d).toBeGreaterThanOrEqual(SPAWN.minDist - 1);
