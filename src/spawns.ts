@@ -5,8 +5,8 @@ import { distance, offset, rand, randInt, uid } from './util';
 
 /** Enemies wandering on the map. The player picks fights by walking close and tapping them. */
 export const SPAWN = {
-  target: 9, // enemy groups kept within `radius` of the player: ~3 on screen at zoom 18.5 (~120 x 240 m)
-  radius: 150, // metres
+  target: 8, // enemy groups kept within `radius` of the player: ~3 on screen at zoom 18.25 (~145 x 290 m)
+  radius: 180, // metres
   minDist: 45, // new spawns never appear right on top of the player
   despawnDist: 500, // groups left this far behind disappear
   lifetimeMin: 10 * 60 * 1000,
@@ -14,7 +14,7 @@ export const SPAWN = {
   refillMs: 10 * 1000, // one new group every 10 s while below target (was 15 s)
   tapRange: 40, // metres: how close you must be to start the fight
   /** Groups wander slowly (well below walking pace) and stop once you are in tap range. */
-  wanderSpeed: 0.4, // m/s
+  wanderSpeed: 0.6, // m/s
   wanderStepMs: 3000, // positions update this often
   wanderTurn: Math.PI / 4, // max heading change per step
 };
