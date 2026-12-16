@@ -107,6 +107,8 @@ function swapText(t: Text): void {
   const frag = document.createDocumentFragment();
   let last = 0;
   for (const m of s.matchAll(RE)) {
+    // Part of a joined emoji (e.g. 🧑‍🤝‍🧑): leave the whole sequence as an emoji.
+    if (s[m.index! - 1] === '\u200D' || s[m.index! + m[0].length] === '\u200D') continue;
     if (m.index! > last) frag.append(s.slice(last, m.index));
     frag.append(makeImg(m[0], m[1], parent));
     last = m.index! + m[0].length;
