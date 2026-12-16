@@ -7,7 +7,7 @@ import { isOnline } from './offline';
 import { cacheCenter, cachedPois, fakePois, fetchPois, poiRetryIn, REFETCH_DISTANCE, resetPoiBackoff, stalePois } from './pois';
 import { onBattleWon, onVisit, onWalked } from './quests';
 import { addLog, isHumiliated, onCooldown, save, tick } from './state';
-import { removeSpawn, SPAWN, updateSpawns } from './spawns';
+import { removeSpawn, SPAWN, updateSpawns, wanderSpawns } from './spawns';
 import type { GameState, Poi, Spawn, Zone } from './types';
 import { abandonZone, findZone, openChest, updateZones, zoneWave } from './zones';
 import { $, closeSheet, toast } from './ui/dom';
@@ -285,7 +285,8 @@ export class App {
   /** Refresh enemy spawns and today's zones around the player. */
   updateWorld(): void {
     if (!this.pos) return;
-    const spawnsChanged = updateSpawns(this.s, this.pos);
+    const moved = !this.battle && wanderSpawns(this.s, this.pos);
+    const spawnsChanged = updateSpawns(this.s, this.pos) || moved;
     const near = new Set(this.s.spawns.filter((sp) => distance(this.pos!, sp) <= SPAWN.tapRange).map((sp) => sp.id));
     const rangeChanged = near.size !== this.spawnsInRange.size || [...near].some((id) => !this.spawnsInRange.has(id));
     this.spawnsInRange = near;

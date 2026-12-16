@@ -122,6 +122,7 @@ export interface Spawn {
   lon: number;
   enemies: { id: string; level: number }[];
   expires: number; // ms timestamp
+  dir?: number; // wander heading in radians (0 = north)
 }
 
 /** A daily Hostile Zone: a mini-dungeon of waves ending with a boss and a chest. */

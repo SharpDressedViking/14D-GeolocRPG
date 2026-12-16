@@ -6,7 +6,7 @@ import { autoplay as bot } from './bot';
 import { CLASS_IDS } from '../src/data/classes';
 import { deserialize, newGame, serialize, tick, applyDefeat, isHumiliated } from '../src/state';
 import { processPosition } from '../src/walk';
-import { removeSpawn, SPAWN, updateSpawns } from '../src/spawns';
+import { removeSpawn, respawnAll, SPAWN, updateSpawns, wanderSpawns } from '../src/spawns';
 import { abandonZone, updateZones, zoneWave } from '../src/zones';
 import { ZONE_RULES } from '../src/data/zones';
 import { distance } from '../src/util';
@@ -338,6 +338,34 @@ describe('walking rewards', () => {
 });
 
 describe('map spawns', () => {
+  it('keeps about 3 groups within 120 m on average', () => {
+    let inView = 0;
+    const N = 200;
+    for (let k = 0; k < N; k++) {
+      const s = newGame('T', 'bard');
+      respawnAll(s, HOME, 1_000_000);
+      inView += s.spawns.filter((sp) => distance(HOME, sp) <= 120).length;
+    }
+    expect(inView / N).toBeGreaterThan(2.5);
+    expect(inView / N).toBeLessThan(4);
+  });
+
+  it('wanders slowly, never into tap range', () => {
+    const s = newGame('T', 'bard');
+    const t0 = 2_000_000;
+    respawnAll(s, HOME, t0);
+    const start = s.spawns.map((sp) => ({ lat: sp.lat, lon: sp.lon }));
+    wanderSpawns(s, HOME, t0); // first call only starts the clock
+    let t = t0;
+    for (let i = 0; i < 20; i++) wanderSpawns(s, HOME, (t += SPAWN.wanderStepMs));
+    s.spawns.forEach((sp, i) => {
+      const d = distance(start[i], sp);
+      expect(d).toBeLessThanOrEqual(SPAWN.wanderSpeed * 60 + 1);
+      expect(distance(HOME, sp)).toBeGreaterThanOrEqual(SPAWN.tapRange - 0.01);
+    });
+    expect(s.spawns.some((sp, i) => distance(start[i], sp) > 1)).toBe(true);
+  });
+
   it('fills an empty area, trickles in up to the target, expires and drops far groups', () => {
     const s = newGame('T', 'bard');
     const t0 = 1_000_000;

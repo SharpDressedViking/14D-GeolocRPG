@@ -4,15 +4,44 @@ import { distance, offset, rand, randInt, uid } from './util';
 
 /** Enemies wandering on the map. The player picks fights by walking close and tapping them. */
 export const SPAWN = {
-  target: 3, // enemy groups kept within `radius` of the player (7 within 250 m before the closer zoom)
-  radius: 120, // metres: about half the screen width at the fixed zoom, so they are on screen
+  target: 10, // enemy groups kept within `radius` of the player: ~3 within 120 m (on screen). Was 7 in 250 m.
+  radius: 200, // metres (was 250)
   minDist: 50, // new spawns never appear right on top of the player
-  despawnDist: 300, // groups left this far behind disappear
+  despawnDist: 500, // groups left this far behind disappear
   lifetimeMin: 10 * 60 * 1000,
   lifetimeMax: 20 * 60 * 1000,
-  refillMs: 15 * 1000, // one new group every 15 s while below target (was 20 s until 2026-12-16)
+  refillMs: 10 * 1000, // one new group every 10 s while below target (was 15 s)
   tapRange: 40, // metres: how close you must be to start the fight
+  /** Groups wander slowly (well below walking pace) and stop once you are in tap range. */
+  wanderSpeed: 0.4, // m/s
+  wanderStepMs: 3000, // positions update this often
+  wanderTurn: Math.PI / 4, // max heading change per step
 };
+
+let lastWander = 0;
+
+/** Moves every group a small step along a slowly turning heading. Returns true when anything moved. */
+export function wanderSpawns(s: GameState, at: { lat: number; lon: number }, now = Date.now()): boolean {
+  if (lastWander === 0 || now - lastWander > 60_000) {
+    lastWander = now;
+    return false;
+  }
+  const dt = now - lastWander;
+  if (dt < SPAWN.wanderStepMs) return false;
+  lastWander = now;
+  const step = (SPAWN.wanderSpeed * dt) / 1000;
+  let moved = false;
+  for (const sp of s.spawns) {
+    if (distance(at, sp) <= SPAWN.tapRange) continue; // waits for you
+    sp.dir = (sp.dir ?? rand() * Math.PI * 2) + (rand() * 2 - 1) * SPAWN.wanderTurn;
+    const p = offset(sp, Math.cos(sp.dir) * step, Math.sin(sp.dir) * step);
+    if (distance(at, p) < SPAWN.tapRange) continue; // never walks into you
+    sp.lat = p.lat;
+    sp.lon = p.lon;
+    moved = true;
+  }
+  return moved;
+}
 
 function makeSpawn(s: GameState, at: { lat: number; lon: number }, now: number): Spawn {
   const angle = rand() * Math.PI * 2;

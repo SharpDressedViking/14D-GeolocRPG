@@ -68,6 +68,7 @@ export class GameMap {
   /** Outside debug mode the view is fixed on the player: no pan/drag, pinch, double tap, wheel or keyboard zoom. */
   setZoomLocked(locked: boolean): void {
     this.locked = locked;
+    this.map.getContainer().classList.toggle('map-locked', locked); // enables marker glide (style.css)
     const handlers = [this.map.dragging, this.map.touchZoom, this.map.doubleClickZoom, this.map.scrollWheelZoom, this.map.boxZoom, this.map.keyboard];
     for (const hd of handlers) {
       if (locked) hd.disable();
@@ -91,27 +92,43 @@ export class GameMap {
     for (const st of MAP_STYLES) el.classList.toggle(`map-style-${st.id}`, st.id === style);
   }
 
+  private spawnMarkers = new Map<string, { m: L.Marker; key: string; sp: Spawn }>();
+
+  /** Updates spawn markers in place so wandering groups glide instead of flickering. */
   setSpawns(spawns: Spawn[], inRange: Set<string>, onClick: (sp: Spawn) => void): void {
-    this.spawnLayer.clearLayers();
+    const alive = new Set(spawns.map((sp) => sp.id));
+    for (const [id, e] of this.spawnMarkers) {
+      if (!alive.has(id)) {
+        this.spawnLayer.removeLayer(e.m);
+        this.spawnMarkers.delete(id);
+      }
+    }
     for (const sp of spawns) {
       const lead = ENEMIES[sp.enemies[0].id];
       const n = sp.enemies.length;
       const lvl = Math.max(...sp.enemies.map((e) => e.level));
       const cls = ['spawn-marker', inRange.has(sp.id) ? 'in-range' : ''].filter(Boolean).join(' ');
-      const m = L.marker([sp.lat, sp.lon], {
-        icon: L.divIcon({
-          className: cls,
-          html: `<div class="spawn-icon">${lead.icon}</div><div class="spawn-badge">${n > 1 ? `×${n} ` : ''}L${lvl}</div>`,
-          iconSize: [30, 30],
-          iconAnchor: [15, 15],
-        }),
-        zIndexOffset: 500,
-      });
+      const html = `<div class="spawn-icon">${lead.icon}</div><div class="spawn-badge">${n > 1 ? `×${n} ` : ''}L${lvl}</div>`;
+      const key = cls + html;
+      const icon = () => L.divIcon({ className: cls, html, iconSize: [30, 30], iconAnchor: [15, 15] });
+      const cur = this.spawnMarkers.get(sp.id);
+      if (cur) {
+        cur.sp = sp;
+        cur.m.setLatLng([sp.lat, sp.lon]);
+        if (cur.key !== key) {
+          cur.m.setIcon(icon());
+          cur.key = key;
+        }
+        continue;
+      }
+      const m = L.marker([sp.lat, sp.lon], { icon: icon(), zIndexOffset: 500 });
+      const entry = { m, key, sp };
       m.on('click', (e) => {
         L.DomEvent.stopPropagation(e);
-        onClick(sp);
+        onClick(entry.sp);
       });
       m.addTo(this.spawnLayer);
+      this.spawnMarkers.set(sp.id, entry);
     }
   }
 
