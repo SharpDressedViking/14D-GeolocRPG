@@ -670,7 +670,7 @@ export function openMenu(app: App): void {
     section('Map style', styleRow),
     section('Icons', h('div', { class: 'icon-preview' }, '🍺 ⚗️ 🛒 🛠️ 🏛️ 🚏 ☠️ 🐦 🛴 🎩 ☕ 🧘 🪙'), iconRow, iconBgToggle),
     section('Settings', debugToggle,
-      h('p', { class: 'muted small' }, 'Zoom is fixed while playing. Debug mode unlocks pinch zoom.'),
+      h('p', { class: 'muted small' }, 'The map stays centred on you while playing. Debug mode unlocks pan and zoom.'),
       h('button', { class: 'btn small', onclick: () => { resetTips(s); app.changed(); closeSheet(); toast('Tips will show again.'); } }, '💡 Show tips again'),
       h('button', { class: 'btn small', onclick: () => { app.useRealPois(); closeSheet(); } }, '🔄 Reload places'),
     ),

@@ -5,8 +5,8 @@ import { PLACES } from '../data/places';
 import { ZONE_RULES } from '../data/zones';
 import type { MapStyle, Poi, Spawn, Zone } from '../types';
 
-/** Fixed zoom outside debug mode: about 400 m across on a phone, enough to see spawns (250 m). */
-export const MAP_ZOOM = 17;
+/** Fixed zoom outside debug mode: about 240 m across on a phone (half steps need zoomSnap 0.5). */
+export const MAP_ZOOM = 17.5;
 export const MAP_STYLES: { id: MapStyle; name: string }[] = [
   { id: 'parchment', name: '📜 Parchment' },
   { id: 'night', name: '🌙 Night' },
@@ -24,7 +24,7 @@ export class GameMap {
 
   constructor(el: HTMLElement, onMapClick: (lat: number, lon: number) => void, onPoiClick: (p: Poi) => void) {
     this.onPoiClick = onPoiClick;
-    this.map = L.map(el, { zoomControl: false, attributionControl: true }).setView([45.4642, 9.19], MAP_ZOOM);
+    this.map = L.map(el, { zoomControl: false, attributionControl: true, zoomSnap: 0.5 }).setView([45.4642, 9.19], MAP_ZOOM);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; OpenStreetMap contributors',
@@ -52,7 +52,7 @@ export class GameMap {
       this.player.addTo(this.map);
       this.range.addTo(this.map);
       this.map.setView([lat, lon], this.locked ? MAP_ZOOM : Math.max(this.map.getZoom(), 16));
-    } else if (this.follow) {
+    } else if (this.follow || this.locked) {
       this.map.panTo([lat, lon], { animate: true });
     }
   }
@@ -65,10 +65,10 @@ export class GameMap {
 
   private locked = false;
 
-  /** Outside debug mode the zoom is fixed: no pinch, double tap, wheel or keyboard zoom. */
+  /** Outside debug mode the view is fixed on the player: no pan/drag, pinch, double tap, wheel or keyboard zoom. */
   setZoomLocked(locked: boolean): void {
     this.locked = locked;
-    const handlers = [this.map.touchZoom, this.map.doubleClickZoom, this.map.scrollWheelZoom, this.map.boxZoom, this.map.keyboard];
+    const handlers = [this.map.dragging, this.map.touchZoom, this.map.doubleClickZoom, this.map.scrollWheelZoom, this.map.boxZoom, this.map.keyboard];
     for (const hd of handlers) {
       if (locked) hd.disable();
       else hd.enable();
@@ -76,7 +76,10 @@ export class GameMap {
     if (locked) {
       this.map.setMinZoom(MAP_ZOOM);
       this.map.setMaxZoom(MAP_ZOOM);
-      this.map.setZoom(MAP_ZOOM, { animate: false });
+      this.follow = true;
+      const ll = this.player.getLatLng();
+      if (this.map.hasLayer(this.player)) this.map.setView(ll, MAP_ZOOM, { animate: false });
+      else this.map.setZoom(MAP_ZOOM, { animate: false });
     } else {
       this.map.setMinZoom(3);
       this.map.setMaxZoom(19);
