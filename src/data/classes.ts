@@ -41,7 +41,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   rogue: {
     id: 'rogue',
     name: 'Self-Checkout Rogue',
-    icon: '🛒',
+    icon: '🥷',
     attrs: a(7, 10, 4, 1, 5, 3),
     role: 'Fast striker and thief',
     style: 'Acts first, steals coins, lands critical hits.',

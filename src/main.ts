@@ -6,8 +6,10 @@ import { deserialize, load, newGame, save } from './state';
 import type { ClassId } from './types';
 import { classDetail, classTile } from './ui/classCard';
 import { $, h, toast } from './ui/dom';
+import { startPixelIcons } from './ui/pixelIcons';
 
 function boot(): void {
+  startPixelIcons();
   const s = load();
   if (s) {
     const app = new App(s);

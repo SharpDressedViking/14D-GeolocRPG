@@ -2,6 +2,8 @@ import type { Journal } from './journal';
 
 /** Map look: a CSS filter over the same OSM tiles (so the offline tile cache keeps working). */
 export type MapStyle = 'parchment' | 'night' | 'plain';
+/** Icon look: pixel art palettes, or the original emoji. */
+export type IconStyle = 'neon' | 'sepia' | 'emoji';
 
 export type ClassId = 'barbarian' | 'rogue' | 'cleric' | 'bard' | 'wizard' | 'warrior';
 /** The 6 character stats (D&D style): STR, DEX, CON, INT, WIS, CHA. */
@@ -159,7 +161,7 @@ export interface GameState {
   lastSpawnAt: number;
   zones: ZoneState;
   log: string[];
-  settings: { debug: boolean; simSpeed: number; mapStyle: MapStyle };
+  settings: { debug: boolean; simSpeed: number; mapStyle: MapStyle; iconStyle: IconStyle; iconBg: boolean };
   lastPos: { lat: number; lon: number } | null;
   /** First-play tips already seen (see src/tutorial.ts). */
   tips: string[];

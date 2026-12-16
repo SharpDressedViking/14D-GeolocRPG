@@ -20,6 +20,7 @@ import { renderDebug } from './ui/debug';
 import { openJournal } from './ui/journal';
 import { renderTip } from './ui/tips';
 import { distance, offset } from './util';
+import { setIconPrefs } from './ui/pixelIcons';
 import { processPosition, type WalkResult } from './walk';
 
 const DEFAULT_POS = { lat: 45.4642, lon: 9.19 };
@@ -88,6 +89,7 @@ export class App {
   applyMode(): void {
     this.map.setZoomLocked(!this.s.settings.debug);
     this.map.setStyle(this.s.settings.mapStyle);
+    setIconPrefs(this.s.settings.iconStyle, this.s.settings.iconBg);
     if (this.s.settings.debug) {
       this.gps.stop();
       const p = this.s.lastPos ?? this.gps.last ?? DEFAULT_POS;

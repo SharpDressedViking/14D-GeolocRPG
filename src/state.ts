@@ -46,7 +46,7 @@ export function newGame(name: string, classId: ClassId): GameState {
     lastSpawnAt: 0,
     zones: { day: '', cells: [], list: [] },
     log: [],
-    settings: { debug: false, simSpeed: 1, mapStyle: 'parchment' },
+    settings: { debug: false, simSpeed: 1, mapStyle: 'parchment', iconStyle: 'neon', iconBg: true },
     lastPos: null,
     tips: [],
     journal: newJournal(now),

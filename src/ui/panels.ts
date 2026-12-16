@@ -25,6 +25,7 @@ import { openTalents } from './talents';
 import { TALENTS } from '../data/talents';
 import { bar, closeSheet, h, openSheet, toast } from './dom';
 import { MAP_STYLES } from './map';
+import { ICON_STYLES, setIconPrefs } from './pixelIcons';
 
 // ---------- shared bits ----------
 
@@ -637,6 +638,28 @@ export function openMenu(app: App): void {
     }, st.name)),
   );
 
+  const iconRow = h('div', { class: 'btn-row map-styles' },
+    ICON_STYLES.map((st) => h('button', {
+      class: `btn small${s.settings.iconStyle === st.id ? ' primary' : ''}`,
+      onclick: () => {
+        s.settings.iconStyle = st.id;
+        setIconPrefs(st.id, s.settings.iconBg);
+        app.changed();
+        openMenu(app);
+      },
+    }, st.name)),
+  );
+  const iconBgToggle = h('label', { class: 'toggle' }, h('input', {
+    type: 'checkbox',
+    checked: s.settings.iconBg,
+    disabled: s.settings.iconStyle === 'emoji',
+    onchange: (e: Event) => {
+      s.settings.iconBg = (e.target as HTMLInputElement).checked;
+      setIconPrefs(s.settings.iconStyle, s.settings.iconBg);
+      app.changed();
+    },
+  }), ' Round background behind icons');
+
   const exportArea = h('textarea', { class: 'save-text', readonly: true, rows: 3 });
   const importArea = h('textarea', { class: 'save-text', rows: 3, placeholder: 'Paste a save here…' });
 
@@ -644,6 +667,7 @@ export function openMenu(app: App): void {
     'div',
     null,
     section('Map style', styleRow),
+    section('Icons', h('div', { class: 'icon-preview' }, '🍺 ⚗️ 🛒 🛠️ 🏛️ 🚏 ☠️ 🐦 🛴 🎩 ☕ 🧘 🪙'), iconRow, iconBgToggle),
     section('Settings', debugToggle,
       h('p', { class: 'muted small' }, 'Zoom is fixed while playing. Debug mode unlocks pinch zoom.'),
       h('button', { class: 'btn small', onclick: () => { resetTips(s); app.changed(); closeSheet(); toast('Tips will show again.'); } }, '💡 Show tips again'),

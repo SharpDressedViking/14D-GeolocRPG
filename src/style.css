@@ -292,3 +292,11 @@ h1, h2, h3 { margin: 0; }
 /* keep the OSM credit above the bottom bar */
 #map .leaflet-bottom { bottom: calc(58px + var(--safe-bottom)); }
 #map.map-style-parchment .leaflet-control-attribution { background: rgba(241,220,178,0.75); color: #5a4630; }
+
+/* ---------- pixel art icons (src/ui/pixelIcons.ts) ---------- */
+img.px { width: 1.3em; height: 1.3em; vertical-align: -0.3em; display: inline-block; pointer-events: none; }
+body.px-bg img.px { width: 1.5em; height: 1.5em; vertical-align: -0.4em; }
+.leaflet-marker-icon img.px { width: 24px; height: 24px; vertical-align: middle; }
+.poi-marker .poi-icon img.px { width: 26px; height: 26px; }
+.player-marker img.px { width: 28px; height: 28px; }
+.icon-preview { font-size: 18px; line-height: 1.6; margin-bottom: 6px; }
