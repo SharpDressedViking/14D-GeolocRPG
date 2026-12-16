@@ -6,7 +6,7 @@ import { CONSUMABLE_IDS, ITEMS } from './data/items';
 import { ZONE_CHEST, ZONE_RULES, ZONE_THEME_BY_KEY, ZONE_THEMES, type ZoneTheme } from './data/zones';
 import { addLog, party, setCooldown } from './state';
 import type { GameState, Poi, Zone } from './types';
-import { enemiesForLevel } from './data/enemies';
+import { ENEMIES, ZONE_BOSS_IDS, enemiesForLevel } from './data/enemies';
 import { chance, distance, pick, rand, randInt } from './util';
 import { localDay } from './walk';
 
@@ -121,10 +121,16 @@ export function zoneWave(s: GameState, z: Zone, wave: number): EnemySpec[] {
   if (wave < ZONE_RULES.waves - 1) {
     return Array.from({ length: size }, () => ({ id: pick(pool), level: at(0) }));
   }
-  const boss: EnemySpec = { id: t.boss.id, level: lvl };
-  if (t.boss.name) boss.elite = { name: t.boss.name, icon: t.boss.icon };
+  const boss: EnemySpec = { id: zoneBossFor(t, lvl), level: lvl };
   const escorts = Array.from({ length: size - 1 }, () => ({ id: pick(pool), level: at(0) }));
   return [boss, ...escorts];
+}
+
+/** The unique boss guarding this theme at this level (one per theme and level band; overlaps pick either). */
+export function zoneBossFor(t: ZoneTheme, level: number): string {
+  const band = enemiesForLevel(level, ZONE_BOSS_IDS);
+  const fitting = band.filter((id) => ENEMIES[id].themes?.includes(t.key));
+  return pick(fitting.length ? fitting : band);
 }
 
 /** Ends the current run without clearing: progress resets and the zone needs a while to fill up again. */

@@ -1,5 +1,20 @@
 import type { StatusId } from '../types';
 
+export interface EnemyMove {
+  name: string;
+  chance: number;
+  damageMult: number; // 0 = no damage
+  status?: StatusId;
+  drainPatience?: number;
+  stealCoinsPct?: number;
+  /** Hits the whole party (damage, drain and status for each). */
+  aoe?: boolean;
+  /** Restores this share of its own max Dignity. */
+  healSelfPct?: number;
+  /** Status on itself: pumped (+20% damage) or dugIn (-30% damage taken). */
+  selfStatus?: 'pumped' | 'dugIn';
+}
+
 export interface EnemyDef {
   id: string;
   name: string;
@@ -10,15 +25,17 @@ export interface EnemyDef {
   defense: number;
   speed: number; // initiative base, comparable to Caffeine
   xp: number; // at level 1
-  special: {
-    name: string;
-    chance: number;
-    damageMult: number; // 0 = no damage
-    status?: StatusId;
-    drainPatience?: number;
-    stealCoinsPct?: number;
-  };
+  /** Signature move. `chance` = how often the enemy uses a move instead of a plain attack. */
+  special: EnemyMove;
+  /** Zone bosses: extra moves, picked at random together with `special`. */
+  moves?: EnemyMove[];
+  /** Zone bosses: once, when they drop to half Dignity, they get angrier (+20% damage). */
+  enrage?: { name: string; line: string };
   boss?: boolean;
+  /** Unique boss that only appears in the last wave of a Hostile Zone. */
+  zoneBoss?: boolean;
+  /** Zone themes (data/zones.ts keys) this boss guards. */
+  themes?: string[];
   /** Level band where it roams (see ENEMY_TIERS). Bosses ignore it. */
   tier: number;
   line: string; // flavour text when it appears
@@ -139,13 +156,20 @@ export const ENEMIES: Record<string, EnemyDef> = {
     name: 'Unlicensed Parking Attendant',
     plural: 'Unlicensed Parking Attendants',
     icon: '🅿️',
-    hp: 55,
-    power: 3,
+    hp: 45,
+    power: 2,
     defense: 2,
     speed: 55,
     xp: 45,
-    special: { name: 'Coin for the Spot', chance: 0.35, damageMult: 0.6, stealCoinsPct: 5, status: 'heatwave' },
+    special: { name: 'Coin for the Spot', chance: 0.4, damageMult: 0.6, stealCoinsPct: 5, status: 'heatwave' },
+    moves: [
+      { name: 'Reverse, Reverse, Keep Going...', chance: 1, damageMult: 1.4, status: 'backPain' },
+      { name: 'Whistle for the Cousins', chance: 1, damageMult: 0.5, aoe: true, status: 'embarrassed' },
+    ],
+    enrage: { name: 'This Is MY Street', line: 'He takes off the hi-vis vest. This is personal now.' },
     boss: true,
+    zoneBoss: true,
+    themes: ['carpark', 'roadworks'],
     tier: 1,
     line: '"Hey boss, I\'ll keep an eye on it for you..."',
   },
@@ -344,10 +368,144 @@ export const ENEMIES: Record<string, EnemyDef> = {
     special: { name: 'Mandatory Hug', chance: 0.3, damageMult: 0.9, status: 'embarrassed' },
     line: 'A two-metre foam bear wants you to try a new energy drink. Now. Hug included.',
   },
+  // ---------- Hostile Zone bosses: only in the last wave of a zone (one per theme and tier) ----------
+  // Base stats ~3.5x a regular enemy; per-level scaling and party size do the rest.
+  pigeonDon: {
+    id: 'pigeonDon', name: 'The Pigeon Godfather', plural: 'Pigeon Godfathers', icon: '🦅',
+    hp: 40, power: 2, defense: 1, speed: 65, xp: 45, tier: 1, boss: true, zoneBoss: true, themes: ['park', 'promo'],
+    special: { name: 'Squadron Bombardment', chance: 0.4, damageMult: 0.5, aoe: true, status: 'embarrassed' },
+    moves: [
+      { name: 'An Offer You Can\'t Refuse', chance: 1, damageMult: 0.4, stealCoinsPct: 5, drainPatience: 10 },
+      { name: 'Breadcrumb Tribute', chance: 1, damageMult: 0, healSelfPct: 0.15 },
+    ],
+    enrage: { name: 'Family Business', line: 'Forty pigeons land on the railing. Nobody coos.' },
+    line: 'It has a scar, a limp and a reputation. The other pigeons kiss its claw.',
+  },
+  ticketOracle: {
+    id: 'ticketOracle', name: 'Ticket Dispenser Oracle', plural: 'Ticket Dispenser Oracles', icon: '🧾',
+    hp: 50, power: 2, defense: 2, speed: 35, xp: 45, tier: 1, boss: true, zoneBoss: true, themes: ['queue', 'industrial'],
+    special: { name: 'Now Serving Number 0', chance: 0.4, damageMult: 0.3, aoe: true, status: 'exhaustion' },
+    moves: [
+      { name: 'Paper Jam', chance: 1, damageMult: 1.3, status: 'backPain' },
+      { name: 'Out of Order (Rebooting)', chance: 1, damageMult: 0, healSelfPct: 0.1, selfStatus: 'dugIn' },
+    ],
+    enrage: { name: 'Number Overflow', line: 'The display shows 999. Then -1. Then a skull.' },
+    line: 'It prints tickets nobody asked for. It has never once called a number.',
+  },
+
+  // tier 2: Neighbourhood
+  condoPresident: {
+    id: 'condoPresident', name: 'Condo Board President', plural: 'Condo Board Presidents', icon: '🏛️',
+    hp: 65, power: 3, defense: 2, speed: 45, xp: 45, tier: 2, boss: true, zoneBoss: true, themes: ['queue', 'roadworks'],
+    special: { name: 'Extraordinary General Assembly', chance: 0.45, damageMult: 0.3, aoe: true, drainPatience: 8, status: 'exhaustion' },
+    moves: [
+      { name: 'Fine for Your Balcony Plants', chance: 1, damageMult: 0.7, stealCoinsPct: 5 },
+      { name: 'Point of Order', chance: 1, damageMult: 1.3, status: 'embarrassed' },
+    ],
+    enrage: { name: 'Motion Carried', line: '"All in favour? Me. Motion carried."' },
+    line: 'Re-elected unopposed for 22 years. Nobody else goes to the meetings.',
+  },
+  salesBoss: {
+    id: 'salesBoss', name: 'Regional Sales Manager', plural: 'Regional Sales Managers', icon: '💼',
+    hp: 60, power: 3, defense: 2, speed: 60, xp: 45, tier: 2, boss: true, zoneBoss: true, themes: ['industrial', 'promo'],
+    special: { name: 'Quarterly Targets', chance: 0.45, damageMult: 0.6, aoe: true, status: 'exhaustion' },
+    moves: [
+      { name: 'Aggressive Upsell', chance: 1, damageMult: 0.5, drainPatience: 15, status: 'embarrassed' },
+      { name: 'Motivational Speech', chance: 1, damageMult: 0, selfStatus: 'pumped', healSelfPct: 0.1 },
+    ],
+    enrage: { name: 'End of Quarter', line: '"Nobody goes home until we hit the number."' },
+    line: 'Lanyard, quarter-zip, a headset he never takes off. He has a funnel and you are in it.',
+  },
+  dogPack: {
+    id: 'dogPack', name: 'Owner of Seven Unleashed Dogs', plural: 'Owners of Seven Unleashed Dogs', icon: '🐺',
+    hp: 60, power: 4, defense: 1, speed: 65, xp: 45, tier: 2, boss: true, zoneBoss: true, themes: ['park', 'carpark'],
+    special: { name: 'Release the Hounds', chance: 0.45, damageMult: 0.6, aoe: true },
+    moves: [
+      { name: '"They\'re Friendly!"', chance: 1, damageMult: 1.4, status: 'embarrassed' },
+      { name: 'Tangled Leads', chance: 1, damageMult: 0.6, aoe: true, status: 'backPain' },
+    ],
+    enrage: { name: 'He Never Does This', line: 'The smallest dog snaps its lead. The owner shrugs.' },
+    line: 'Seven dogs, zero leads, one man shouting names that none of them answer to.',
+  },
+
+  // tier 3: Downtown
+  permitMonolith: {
+    id: 'permitMonolith', name: 'Permit Office Monolith', plural: 'Permit Office Monoliths', icon: '🚧',
+    hp: 80, power: 2, defense: 3, speed: 30, xp: 45, tier: 3, boss: true, zoneBoss: true, themes: ['roadworks', 'queue'],
+    special: { name: 'Form in Triplicate', chance: 0.45, damageMult: 0.3, aoe: true, drainPatience: 12 },
+    moves: [
+      { name: 'Missing Stamp', chance: 1, damageMult: 1.4, status: 'exhaustion' },
+      { name: 'Closed for Lunch', chance: 1, damageMult: 0, healSelfPct: 0.2, selfStatus: 'dugIn' },
+    ],
+    enrage: { name: 'Come Back on Tuesday', line: 'A shutter slams down. Somewhere, a stamp is inked.' },
+    line: 'A concrete block with a counter window. Open Tuesdays 10:00 to 10:15.',
+  },
+  megaInfluencer: {
+    id: 'megaInfluencer', name: 'Influencer With a Ring Light Army', plural: 'Influencers With Ring Light Armies', icon: '🌟',
+    hp: 55, power: 3, defense: 1, speed: 75, xp: 45, tier: 3, boss: true, zoneBoss: true, themes: ['park', 'promo'],
+    special: { name: 'Going Live', chance: 0.45, damageMult: 0.5, aoe: true, status: 'embarrassed' },
+    moves: [
+      { name: 'Cancel Campaign', chance: 1, damageMult: 1.5, drainPatience: 8 },
+      { name: 'Brand Deal', chance: 1, damageMult: 0, healSelfPct: 0.15, selfStatus: 'pumped' },
+    ],
+    enrage: { name: 'Ratio\'d', line: 'The comments turn. The ring lights turn red.' },
+    line: '2.3 million followers, three assistants, one ring light per assistant.',
+  },
+  towBoss: {
+    id: 'towBoss', name: 'Tow Truck Kingpin', plural: 'Tow Truck Kingpins', icon: '🚛',
+    hp: 70, power: 4, defense: 2, speed: 45, xp: 45, tier: 3, boss: true, zoneBoss: true, themes: ['carpark', 'industrial'],
+    special: { name: 'Tow Away', chance: 0.45, damageMult: 1.5, status: 'backPain' },
+    moves: [
+      { name: 'Release Fee', chance: 1, damageMult: 0.5, stealCoinsPct: 6 },
+      { name: 'Hazard Lights Sweep', chance: 1, damageMult: 0.6, aoe: true, status: 'heatwave' },
+    ],
+    enrage: { name: 'Cash Only', line: '"Card machine\'s broken. Card machine is ALWAYS broken."' },
+    line: 'He owns the car park, the tow truck and the only cash machine for two kilometres.',
+  },
+
+  // tier 4: Metropolis
+  unicornCeo: {
+    id: 'unicornCeo', name: 'Unicorn Startup CEO', plural: 'Unicorn Startup CEOs', icon: '🦄',
+    hp: 60, power: 3, defense: 2, speed: 65, xp: 45, tier: 4, boss: true, zoneBoss: true, themes: ['industrial', 'promo'],
+    special: { name: 'Mandatory Offsite', chance: 0.45, damageMult: 0.6, aoe: true, status: 'exhaustion' },
+    moves: [
+      { name: 'Layoff Email', chance: 1, damageMult: 1.6, status: 'embarrassed' },
+      { name: 'Pivot', chance: 1, damageMult: 0, healSelfPct: 0.2, selfStatus: 'pumped' },
+    ],
+    enrage: { name: 'Series F', line: '"We just raised again. Valuation: vibes."' },
+    line: 'Valued at four billion. Revenue: a sticker sheet. Hoodie: cashmere.',
+  },
+  trafficAi: {
+    id: 'trafficAi', name: 'Smart City Traffic AI', plural: 'Smart City Traffic AIs', icon: '🚦',
+    hp: 70, power: 3, defense: 3, speed: 55, xp: 45, tier: 4, boss: true, zoneBoss: true, themes: ['roadworks', 'carpark'],
+    special: { name: 'All Lights Red', chance: 0.45, damageMult: 0.5, aoe: true, status: 'heatwave' },
+    moves: [
+      { name: 'Congestion Charge', chance: 1, damageMult: 0.5, stealCoinsPct: 6 },
+      { name: 'Reroute Everything', chance: 1, damageMult: 1.4, status: 'backPain' },
+    ],
+    enrage: { name: 'Gridlock Protocol', line: 'Every light in the district blinks amber. Then red. Forever.' },
+    line: 'It optimises traffic. Traffic has never been worse. The dashboard says 98% efficient.',
+  },
+  ribbonMayor: {
+    id: 'ribbonMayor', name: 'Mayor at a Ribbon Cutting', plural: 'Mayors at Ribbon Cuttings', icon: '✂️',
+    hp: 65, power: 3, defense: 2, speed: 50, xp: 45, tier: 4, boss: true, zoneBoss: true, themes: ['park', 'queue'],
+    special: { name: 'Photo Op', chance: 0.45, damageMult: 0.5, aoe: true, status: 'embarrassed' },
+    moves: [
+      { name: 'Endless Inauguration Speech', chance: 1, damageMult: 0.2, aoe: true, drainPatience: 12, status: 'exhaustion' },
+      { name: 'Giant Ceremonial Scissors', chance: 1, damageMult: 1.5 },
+    ],
+    enrage: { name: 'Election Year', line: 'A brass band starts playing. The speech has a second part.' },
+    line: 'The bench being inaugurated was installed in 2019. The ceremony is today.',
+  },
 };
 
 export const REGULAR_ENEMY_IDS = Object.values(ENEMIES)
   .filter((e) => !e.boss)
+  .map((e) => e.id);
+
+/** Unique bosses of the last zone wave: never met anywhere else. */
+export const ZONE_BOSS_IDS = Object.values(ENEMIES)
+  .filter((e) => e.zoneBoss)
   .map((e) => e.id);
 
 function tierOf(id: string) {

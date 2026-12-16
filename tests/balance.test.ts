@@ -26,7 +26,7 @@ function gearUp(c: Character) {
 function run(level: number, hostile: boolean, comps: number) {
   const out: string[] = [];
   for (const cls of CLASS_IDS) {
-    let wins = 0, lost = 0, xp = 0; const N = 200;
+    let wins = 0, lost = 0, xp = 0, plost = 0, kos = 0; const N = 200;
     for (let i = 0; i < N; i++) {
       const s = newGame('T', cls);
       let need = 0; for (let l = 1; l < level; l++) need += xpToNext(l);
@@ -57,8 +57,11 @@ function run(level: number, hostile: boolean, comps: number) {
         if (ok) wins++;
       }
       lost += 1 - s.player.cur.dignity / maxStats(s.player).dignity;
+      const all = [s.player, ...s.companions];
+      plost += all.reduce((a, c) => a + 1 - c.cur.dignity / maxStats(c).dignity, 0) / all.length;
+      kos += all.filter((c) => c.cur.dignity <= 1).length;
     }
-    out.push(`${cls} win ${(wins / N * 100).toFixed(0)}% lost ${(lost / N * 100).toFixed(0)}% xp ${(xp / Math.max(1, wins)).toFixed(0)}`);
+    out.push(`${cls} win ${(wins / N * 100).toFixed(0)}% lost ${(lost / N * 100).toFixed(0)}% party ${(plost / N * 100).toFixed(0)}% KO/fight ${(kos / N).toFixed(2)} xp ${(xp / Math.max(1, wins)).toFixed(0)}`);
   }
   console.log(`L${level} ${hostile ? 'ZONE RUN (3 waves)' : 'normal'} comps=${comps}\n  ` + out.join('\n  '));
 }
