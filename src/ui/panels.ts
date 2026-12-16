@@ -667,6 +667,9 @@ export function openMenu(app: App): void {
   const body = h(
     'div',
     null,
+    h('div', { class: 'brand' },
+      h('img', { class: 'logo', src: './logo.png', alt: '' }),
+      h('div', null, h('div', { class: 'brand-name' }, 'Urban Quest'), h('div', { class: 'muted small' }, 'Your neighbourhood is a dungeon.'))),
     section('Map style', styleRow),
     section('Icons', h('div', { class: 'icon-preview' }, '🍺 ⚗️ 🛒 🛠️ 🏛️ 🚏 ☠️ 🐦 🛴 🎩 ☕ 🧘 🪙'), iconRow, iconBgToggle),
     section('Settings', debugToggle,

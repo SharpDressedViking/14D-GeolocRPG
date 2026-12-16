@@ -7,7 +7,7 @@ import type { ClassId } from './types';
 import { classDetail, classTile } from './ui/classCard';
 import { $, h, toast } from './ui/dom';
 import { startPixelIcons } from './ui/pixelIcons';
-import { scheduleChecks, startUpdater, update } from './update';
+import { announceUpdate, scheduleChecks, startUpdater, update } from './update';
 
 function boot(): void {
   startPixelIcons();
@@ -37,7 +37,7 @@ function showCreate(): void {
     h(
       'div',
       { class: 'create-inner' },
-      h('h1', null, '☕ Urban Quest'),
+      h('h1', { class: 'title' }, h('img', { class: 'logo', src: './logo.png', alt: '' }), 'Urban Quest'),
       h('p', { class: 'tagline' }, 'Your neighbourhood is a dungeon. Your Dignity is your health bar.'),
       nameInput,
       h('h3', { class: 'pick-head' }, 'Choose your class'),
@@ -92,5 +92,6 @@ update.notify = (m) => toast(m, 5000);
 startUpdater().then((reloading) => {
   if (reloading) return;
   boot();
+  window.setTimeout(() => void announceUpdate(), 1500);
   scheduleChecks();
 });

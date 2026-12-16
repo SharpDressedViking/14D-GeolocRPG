@@ -20,6 +20,9 @@ const PAGES = 'https://sharpdressedviking.github.io/14D-GeolocRPG/';
 export const APK_URL = 'https://github.com/sharpdressedviking/14d-geolocrpg/releases/download/android-latest/urban-quest.apk';
 const PENDING_KEY = 'urbanrpg.update.pending'; // { id, version } of a downloaded bundle not yet in use
 const CHECK_EVERY_MS = 60 * 60 * 1000;
+const SEEN_KEY = 'urbanrpg.update.seen'; // bundle id of the last version that showed the "updated" toast
+/** One line on what the latest web update brings, shown once after the app switched to it. */
+const WHATS_NEW = 'new pixel art logo (see Menu)';
 
 interface VersionInfo { web: string; native: string; sha256?: string }
 export type UpdateStatus = 'off' | 'idle' | 'checking' | 'latest' | 'downloading' | 'ready' | 'apk' | 'error';
@@ -88,6 +91,20 @@ export async function startUpdater(): Promise<boolean> {
     }
   }
   return false;
+}
+
+/** After a self-update the first start shows one toast, so the player can tell it worked. */
+export async function announceUpdate(): Promise<void> {
+  if (!isNative()) return;
+  try {
+    const { bundle } = await CapacitorUpdater.current();
+    if (bundle.id === 'builtin' || localStorage.getItem(SEEN_KEY) === bundle.id) return;
+    localStorage.setItem(SEEN_KEY, bundle.id);
+    const v = (await getJson('./version.json')).web.slice(0, 7);
+    update.notify(`✨ App updated (version ${v}): ${WHATS_NEW}.`);
+  } catch (e) {
+    console.warn('announceUpdate failed', e);
+  }
 }
 
 /** Background checks: a few seconds after start and when the app comes back after an hour. */
