@@ -60,7 +60,7 @@ export const STATS: Record<AttrId, StatDef> = {
     icon: '🏃',
     dnd: 'DEX',
     blurb: 'Grabbing the last seat before the doors close.',
-    effects: ['Acts earlier in the turn order', '+1% chance to dodge attacks per point', 'Better odds when fleeing'],
+    effects: ['Acts sooner and more often in combat', '+1% chance to dodge attacks per point', 'Better odds when fleeing'],
   },
   thickSkin: {
     id: 'thickSkin',

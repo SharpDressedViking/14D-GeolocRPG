@@ -1,4 +1,4 @@
-import { anyHas, attackPower, autoSpend, costMult, critChance, damageTakenMult, defense, dodgeChance, fleeBonus, gainXp, gearHas, hasTalent, initiative, maxStats, resistChance, scaleMult, socialBonus } from './character';
+import { anyHas, attackPower, costMult, critChance, damageTakenMult, defense, dodgeChance, fleeBonus, gainXp, gearHas, hasTalent, initiative, maxStats, resistChance, scaleMult, socialBonus } from './character';
 import { ABILITIES, MAX_LEVEL } from './data/classes';
 import { ENEMIES, enemiesForLevel, enemyScale } from './data/enemies';
 import { CONSUMABLE_IDS, GEAR_IDS, ITEMS } from './data/items';
@@ -48,6 +48,10 @@ export interface Combatant {
   poison?: number;
   /** One-off effects already used this fight / pending. */
   flags?: { honked?: boolean; placebo?: boolean; ooo?: boolean; nextCrit?: boolean };
+  /** Timeline: the battle time of this combatant's next action (lowest acts next). */
+  next: number;
+  /** Actions taken this fight. */
+  acted?: number;
 }
 
 export type Action =
@@ -67,8 +71,12 @@ export interface Rewards {
 export interface Battle {
   party: Combatant[];
   enemies: Combatant[];
-  order: string[];
-  turn: number; // index into order
+  /** Key of the combatant whose turn it is. */
+  actor: string;
+  /** Battle clock: time of the current action. One round = ROUND_TIME. */
+  time: number;
+  /** Actions taken so far in the fight (also identifies the current turn). */
+  turnNo: number;
   round: number;
   log: string[];
   outcome: null | 'win' | 'lose' | 'fled';
@@ -86,6 +94,7 @@ export interface Battle {
   phase: 'input' | 'auto' | 'over';
   skip?: string; // reason the current actor loses its turn
   extraTurn?: string; // key of a combatant that acts again right after this turn (Skip the Queue)
+  enemyActed?: boolean; // any enemy has acted yet (for "act first" effects)
   bonusGiven?: string; // "round:key" of the last extra turn granted: at most one per round each
   rewards?: Rewards;
 }
@@ -108,7 +117,7 @@ export function alive(c: Combatant): boolean {
   return hp(c) > 0;
 }
 export function current(b: Battle): Combatant | undefined {
-  return find(b, b.order[b.turn]);
+  return find(b, b.actor);
 }
 function setHp(c: Combatant, v: number): void {
   const val = Math.max(0, Math.min(maxHp(c), Math.round(v)));
@@ -137,7 +146,57 @@ function defOf(c: Combatant): number {
   return c.char ? defense(c.char) : ENEMIES[c.enemyId!].defense + Math.floor(c.level / 3) + (c.elite ? 1 : 0);
 }
 function speed(c: Combatant): number {
-  return c.char ? initiative(c.char) : ENEMIES[c.enemyId!].speed;
+  // Enemies get faster with level like characters do (+2 per level), so the gap stays fair.
+  return c.char ? initiative(c.char) : ENEMIES[c.enemyId!].speed + 2 * (c.level - 1) + (c.elite ? 10 : 0);
+}
+
+// ---------- timeline (speed-based turns) ----------
+
+/** One round of battle time: what a combatant with tempo TEMPO_REF needs between two actions. */
+export const ROUND_TIME = 100;
+const TEMPO_REF = 100;
+/** Added to speed before turning it into a pace, so differences matter but never run wild. */
+const TEMPO_BASE = 50;
+
+/** Pace of a combatant: higher = acts more often. */
+export function tempo(c: Combatant): number {
+  return TEMPO_BASE + Math.max(0, speed(c));
+}
+/** Battle time between two actions of this combatant. */
+export function actionDelay(c: Combatant): number {
+  return (ROUND_TIME * TEMPO_REF) / tempo(c);
+}
+/** Who acts next: earliest time, then faster, then the party. */
+function byNext(a: Combatant, x: Combatant): number {
+  return a.next - x.next || tempo(x) - tempo(a) || (a.side === x.side ? 0 : a.side === 'party' ? -1 : 1);
+}
+function pickActor(b: Battle): void {
+  const next = all(b).filter(alive).sort(byNext)[0];
+  if (!next) return;
+  b.actor = next.key;
+  b.time = Math.max(b.time, next.next);
+  b.round = Math.floor(b.time / ROUND_TIME) + 1;
+  b.turnNo += 1;
+}
+
+/** The next `n` turns as currently planned (the current actor first). Speed changes can reshuffle it. */
+export function upcomingTurns(b: Battle, n = 8): Combatant[] {
+  if (b.outcome) return [];
+  const live = all(b).filter(alive);
+  const cur = current(b);
+  const sim = live.map((c) => ({ c, t: c === cur ? b.time : c.next }));
+  const out: Combatant[] = [];
+  while (out.length < n && sim.length) {
+    sim.sort((a, x) => byNext({ ...a.c, next: a.t }, { ...x.c, next: x.t }));
+    out.push(sim[0].c);
+    sim[0].t += actionDelay(sim[0].c);
+  }
+  return out;
+}
+
+/** How many actions this combatant gets per round, roughly (for the UI). */
+export function actionsPerRound(c: Combatant): number {
+  return ROUND_TIME / actionDelay(c);
 }
 
 export type DamageType = 'physical' | 'mental';
@@ -190,8 +249,9 @@ interface HitOpts {
   basic?: boolean; // a plain attack (weapon effects apply)
 }
 
+/** Opening move: this combatant's first action, before any enemy has moved. */
 function actsFirst(b: Battle, c: Combatant): boolean {
-  return b.order[0] === c.key && b.turn === 0;
+  return !b.enemyActed && !c.acted;
 }
 
 function hit(b: Battle, attacker: Combatant, target: Combatant, mult = 1, opts: HitOpts = {}): number {
@@ -311,6 +371,7 @@ export function startBattle(s: GameState, specs: EnemySpec[], opts: BattleOpts =
     hp: 0,
     maxHp: 0,
     statuses: {},
+    next: 0,
   }));
   const counts: Record<string, number> = {};
   const e: Combatant[] = specs.map((spec, i) => {
@@ -333,14 +394,16 @@ export function startBattle(s: GameState, specs: EnemySpec[], opts: BattleOpts =
       hp: mhp,
       maxHp: mhp,
       statuses: {},
+      next: 0,
     };
   });
   const b: Battle = {
     party: p,
     enemies: e,
-    order: [],
-    turn: 0,
-    round: 0,
+    actor: '',
+    time: 0,
+    turnNo: 0,
+    round: 1,
     log: [],
     outcome: null,
     boss: specs.some((x) => ENEMIES[x.id].boss || x.elite),
@@ -354,19 +417,11 @@ export function startBattle(s: GameState, specs: EnemySpec[], opts: BattleOpts =
   if (specs[0].elite) say(b, `${specs[0].elite.name} steps forward. ${specs.length > 1 ? 'With friends.' : ''}`);
   else say(b, specs.length === 1 ? `A wild ${firstDef.name} appears!` : `${specs.length} enemies block your way!`);
   say(b, firstDef.line);
-  newRound(b);
+  // Everyone starts somewhere in their first interval: the quick ones tend to open the fight.
+  for (const c of all(b)) c.next = actionDelay(c) * (0.5 + 0.5 * rand());
+  pickActor(b);
   beginTurn(b, s);
   return b;
-}
-
-function newRound(b: Battle): void {
-  b.round += 1;
-  const inits = all(b)
-    .filter(alive)
-    .map((c) => ({ key: c.key, init: speed(c) + randInt(0, 10) }));
-  inits.sort((a, x) => x.init - a.init);
-  b.order = inits.map((i) => i.key);
-  b.turn = 0;
 }
 
 /** Prepare the turn of the current actor: start-of-turn effects and whether it needs input. */
@@ -408,14 +463,17 @@ function beginTurn(b: Battle, s: GameState): void {
 
 function endTurn(b: Battle, s: GameState): void {
   const c = current(b);
-  if (c && b.extraTurn === c.key) {
-    b.extraTurn = undefined;
-    if (alive(c)) {
-      b.order.splice(b.turn + 1, 0, c.key);
-      b.bonusGiven = `${b.round}:${c.key}`;
-    }
-  }
   if (c) {
+    c.acted = (c.acted ?? 0) + 1;
+    if (c.side === 'enemy') b.enemyActed = true;
+    c.next = b.time + actionDelay(c);
+    if (b.extraTurn === c.key) {
+      b.extraTurn = undefined;
+      if (alive(c)) {
+        c.next = b.time - 0.001; // straight back in, ahead of anyone else
+        b.bonusGiven = `${b.round}:${c.key}`;
+      }
+    }
     for (const k of Object.keys(c.statuses) as StatusId[]) {
       if (k === 'stunned') continue;
       const left = (c.statuses[k] ?? 0) - 1;
@@ -432,8 +490,7 @@ function advance(b: Battle, s: GameState): void {
     b.phase = 'over';
     return;
   }
-  b.turn += 1;
-  if (b.turn >= b.order.length) newRound(b);
+  pickActor(b);
   beginTurn(b, s);
 }
 
@@ -491,7 +548,6 @@ function grantRewards(b: Battle, s: GameState): Rewards {
     }
     messages.push(...gainXp(c.char, xp));
   }
-  for (const c of s.companions) autoSpend(c);
   for (const m of messages) addLog(s, m);
   addLog(s, `Victory! +${xp} XP, +${coins} coins.`);
   return { xp, coins, items, messages, defeated: b.enemies.map((e) => e.enemyId!) };

@@ -168,6 +168,13 @@ h1, h2, h3 { margin: 0; }
 #combat { position: absolute; inset: 0; z-index: 1200; background: radial-gradient(circle at 50% 20%, #3a2f4a, #15161d 70%);
   display: flex; flex-direction: column; padding: calc(8px + var(--safe-top)) 10px calc(10px + var(--safe-bottom)); gap: 8px; }
 .combat-head { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; }
+.turn-strip { display: flex; gap: 4px; overflow-x: auto; white-space: nowrap; font-size: 12px; align-items: center; padding: 2px 0; scrollbar-width: none; }
+.turn-strip .ts-label { color: var(--muted); }
+.ts-chip { padding: 2px 6px; border-radius: 10px; border: 1px solid transparent; background: rgba(255,255,255,0.06); }
+.ts-chip.party { border-color: rgba(90,200,120,0.6); }
+.ts-chip.enemy { border-color: rgba(230,90,90,0.6); }
+.ts-chip.now { font-weight: bold; background: rgba(255,210,80,0.25); }
+.f-speed { font-size: 11px; color: var(--muted); }
 .side { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
 .fighter { flex: 1 1 0; min-width: 100px; max-width: 170px; background: rgba(38,41,56,0.9); border: 2px solid transparent; border-radius: var(--radius);
   padding: 6px; display: flex; flex-direction: column; gap: 3px; transition: transform 0.15s; }

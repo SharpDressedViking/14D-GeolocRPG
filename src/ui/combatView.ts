@@ -1,7 +1,7 @@
 import type { App } from '../app';
 import { maxStats, unlockedAbilities } from '../character';
 import {
-  abilityCost, alive, canAfford, canFlee, current, fleeChance, hp, maxHp, STATUS_INFO,
+  abilityCost, actionsPerRound, alive, canAfford, canFlee, current, fleeChance, hp, maxHp, STATUS_INFO, upcomingTurns,
   type Action, type Battle, type Combatant,
 } from '../combat';
 import { ABILITIES } from '../data/classes';
@@ -40,9 +40,28 @@ function card(app: App, b: Battle, c: Combatant, selectable: boolean): HTMLEleme
     { class: cls, onclick },
     h('div', { class: 'f-icon' }, alive(c) ? c.icon : '💤'),
     h('div', { class: 'f-name' }, c.name, h('span', { class: 'lvl' }, ` Lv${c.level}`)),
+    h('div', { class: 'f-speed', title: 'Actions per round (Commuter Reflexes)' }, `⚡ ×${actionsPerRound(c).toFixed(1)}`),
     bar(hp(c), maxHp(c), 'dignity', `🎩 ${Math.floor(hp(c))}/${maxHp(c)}`),
     ...extra,
     statusIcons(c),
+  );
+}
+
+/** Who acts next: the current actor, then the planned turns. Fast fighters show up more than once. */
+function turnStrip(b: Battle): HTMLElement | null {
+  if (b.phase === 'over') return null;
+  const shortName = (c: Combatant) => {
+    // "Veteran Pigeon B" -> "Pigeon B", "Gianna the Late" -> "Gianna".
+    const words = c.name.split(' ');
+    const tag = words.length > 1 && words[words.length - 1].length === 1 ? words.pop()! : '';
+    const word = c.side === 'enemy' ? words[words.length - 1] : words[0];
+    return `${word.slice(0, 9)}${tag ? ` ${tag}` : ''}`;
+  };
+  return h(
+    'div',
+    { class: 'turn-strip' },
+    h('span', { class: 'ts-label' }, 'Next:'),
+    upcomingTurns(b, 7).map((c, i) => h('span', { class: `ts-chip ${c.side}${i === 0 ? ' now' : ''}` }, `${c.icon} ${shortName(c)}`)),
   );
 }
 
@@ -60,7 +79,7 @@ function setMenu(app: App, m: Menu): void {
 
 export function renderCombat(app: App, el: HTMLElement, b: Battle): void {
   const actor = current(b);
-  const turnKey = `${b.round}:${b.turn}`;
+  const turnKey = String(b.turnNo);
   if (menuFor !== turnKey) {
     menu = { kind: 'root' };
     menuFor = turnKey;
@@ -83,6 +102,7 @@ export function renderCombat(app: App, el: HTMLElement, b: Battle): void {
   el.replaceChildren(
     h('div', { class: 'combat-head' }, h('span', null, b.zone ? `☠️ Hostile Zone · Wave ${b.zone.wave + 1}/${b.zone.waves}` : '⚔️ Encounter'), h('span', null, `Round ${b.round}`),
       app.s.settings.debug && b.phase !== 'over' ? h('button', { class: 'btn small', onclick: () => app.simStep(b.zone ? 55 : 35, 0) }, `🐞 Walk ${b.zone ? 55 : 35} m`) : null),
+    ...(b.phase === 'over' ? [] : [turnStrip(b)!]),
     enemies,
     log,
     partyEl,

@@ -2,7 +2,7 @@ import { ENEMIES, enemiesForLevel } from './data/enemies';
 import { PLACES } from './data/places';
 import { QUEST_TEXTS, QUEST_TITLES } from './data/text';
 import { DELIVERY_CARGO, GUILD_BONUS, QUEST_GIVERS } from './data/subtypes';
-import { autoSpend, gainXp, questCoinMult } from './character';
+import { gainXp, questCoinMult } from './character';
 import { party } from './state';
 import type { GameState, PlaceType, Poi, Quest, QuestKind } from './types';
 import { distance, formatDistance, pick, randInt, shuffle, uid } from './util';
@@ -208,7 +208,6 @@ function complete(s: GameState, q: Quest, headline: string, mult = { coins: 1, x
   const msgs = [headline, `Quest reward: +${coins} coins, +${xp} XP.`];
   s.coins += coins;
   for (const c of party(s)) if (c.cur.dignity > 0) msgs.push(...gainXp(c, xp));
-  for (const c of s.companions) autoSpend(c);
   q.done = true;
   return msgs;
 }

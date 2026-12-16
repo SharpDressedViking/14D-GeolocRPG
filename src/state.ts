@@ -1,7 +1,7 @@
 import { anyHas, autoSpend, clampToMax, hasTalent, createCharacter, defeatLossMult, ensureProgress, maxStats, RESOURCES } from './character';
 import type { Character, ClassId, GameState } from './types';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 /** Saves older than this are wiped on load (2026-12-14: progress reset after the XP curve change). */
 export const MIN_SAVE_VERSION = 2;
 const SAVE_KEY = 'urbanrpg.save';
@@ -123,9 +123,13 @@ function migrate(data: any): GameState {
   if (v > SAVE_VERSION) throw new Error(`Save is from a newer version (${v}).`);
   if (v < MIN_SAVE_VERSION) throw new OutdatedSaveError();
   // v3: 6 stats; v4: talents. Older characters get their class start, own root talent and unspent points;
-  // companions spend theirs.
-  for (const c of [data.player, ...(data.companions ?? [])]) ensureProgress(c);
-  for (const c of data.companions ?? []) autoSpend(c);
+  // companions from those saves spend theirs. Since v5 the player spends companions' points too.
+  ensureProgress(data.player);
+  for (const c of data.companions ?? []) {
+    const old = !c.attrs || !c.talents;
+    ensureProgress(c);
+    if (old) autoSpend(c);
+  }
   for (const o of Object.values(data.tavernOffers ?? {}) as any[]) for (const c of o.companions ?? []) { ensureProgress(c); autoSpend(c); }
   const base = newGame(data.player.name ?? 'Hero', data.player.classId ?? 'bard');
   const s: GameState = { ...base, ...data, version: SAVE_VERSION };

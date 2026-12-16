@@ -1,6 +1,6 @@
 import type { App } from '../app';
 import { applyItem } from '../combat';
-import { attackPower, clampToMax, maxStats, priceMult, randomCompanion, recruitCost, spendPoint, unlockedAbilities, xpToNext, RESOURCES } from '../character';
+import { attackPower, autoSpend, clampToMax, maxStats, priceMult, randomCompanion, recruitCost, spendPoint, unlockedAbilities, xpToNext, RESOURCES } from '../character';
 import { ABILITIES, CLASSES, MAX_LEVEL } from '../data/classes';
 import { localDay } from '../walk';
 import { TRAVEL_EVENTS, type TravelEvent } from '../data/events';
@@ -451,17 +451,28 @@ export function openParty(app: App): void {
         memberLine(c),
         h('div', { class: 'muted' }, `${c.level >= MAX_LEVEL ? 'Max level' : `XP ${c.xp}/${xpToNext(c.level)}`} · ⚔️ Attack ${attackPower(c)}`),
         h('ul', { class: 'abilities' }, abil),
-        h('button', { class: `btn small${i === 0 && c.talentPoints > 0 ? ' primary' : ''}`, onclick: () => openTalents(app, c, i === 0) },
-          i === 0 && c.talentPoints > 0 ? `🌳 Talents · ${c.talentPoints} point${c.talentPoints > 1 ? 's' : ''} to spend` : '🌳 Talents'),
-        i === 0 && c.statPoints > 0 ? h('div', { class: 'stat-points' }, `${c.statPoints} stat point${c.statPoints > 1 ? 's' : ''} to spend`) : null,
+        h('button', { class: `btn small${c.talentPoints > 0 ? ' primary' : ''}`, onclick: () => openTalents(app, c, true) },
+          c.talentPoints > 0 ? `🌳 Talents · ${c.talentPoints} point${c.talentPoints > 1 ? 's' : ''} to spend` : '🌳 Talents'),
+        c.statPoints > 0 ? h('div', { class: 'stat-points' }, `${c.statPoints} stat point${c.statPoints > 1 ? 's' : ''} to spend`) : null,
+        i > 0 && (c.statPoints > 0 || c.talentPoints > 0)
+          ? h('button', {
+              class: 'btn ghost small',
+              onclick: () => {
+                autoSpend(c);
+                addLog(s, `${c.name} spent the points with the class default.`);
+                app.changed();
+                openParty(app);
+              },
+            }, '🤖 Auto-spend (class default)')
+          : null,
         h(
           'details',
-          { class: 'stats-box', open: i === 0 && c.statPoints > 0 },
+          { class: 'stats-box', open: c.statPoints > 0 },
           h('summary', { class: 'muted' }, 'Stats'),
           statRows(c.attrs, {
             start: CLASSES[c.classId].attrs,
             explain: i === 0,
-            onPlus: i === 0 && c.statPoints > 0 ? (id) => { spendPoint(c, id); app.changed(); openParty(app); } : undefined,
+            onPlus: c.statPoints > 0 ? (id) => { spendPoint(c, id); app.changed(); openParty(app); } : undefined,
           }),
         ),
         h('div', { class: 'equip' }, slotButton(app, c, 'weapon'), slotButton(app, c, 'accessory')),
