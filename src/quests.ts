@@ -1,3 +1,4 @@
+import { noteCoins } from './journal';
 import { ENEMIES, enemiesForLevel } from './data/enemies';
 import { PLACES } from './data/places';
 import { QUEST_TEXTS, QUEST_TITLES } from './data/text';
@@ -207,6 +208,8 @@ function complete(s: GameState, q: Quest, headline: string, mult = { coins: 1, x
   const xp = Math.round(q.rewardXp * mult.xp);
   const msgs = [headline, `Quest reward: +${coins} coins, +${xp} XP.`];
   s.coins += coins;
+  noteCoins(s, coins);
+  s.journal.questsDone++;
   for (const c of party(s)) if (c.cur.dignity > 0) msgs.push(...gainXp(c, xp));
   q.done = true;
   return msgs;

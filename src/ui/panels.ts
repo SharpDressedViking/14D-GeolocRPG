@@ -24,6 +24,7 @@ import { statRows } from './classCard';
 import { openTalents } from './talents';
 import { TALENTS } from '../data/talents';
 import { bar, closeSheet, h, openSheet, toast } from './dom';
+import { MAP_STYLES } from './map';
 
 // ---------- shared bits ----------
 
@@ -624,13 +625,27 @@ export function openMenu(app: App): void {
     },
   }), ' Debug mode (simulated position)');
 
+  const styleRow = h('div', { class: 'btn-row map-styles' },
+    MAP_STYLES.map((st) => h('button', {
+      class: `btn small${s.settings.mapStyle === st.id ? ' primary' : ''}`,
+      onclick: () => {
+        s.settings.mapStyle = st.id;
+        app.map.setStyle(st.id);
+        app.changed();
+        openMenu(app);
+      },
+    }, st.name)),
+  );
+
   const exportArea = h('textarea', { class: 'save-text', readonly: true, rows: 3 });
   const importArea = h('textarea', { class: 'save-text', rows: 3, placeholder: 'Paste a save here…' });
 
   const body = h(
     'div',
     null,
+    section('Map style', styleRow),
     section('Settings', debugToggle,
+      h('p', { class: 'muted small' }, 'Zoom is fixed while playing. Debug mode unlocks pinch zoom.'),
       h('button', { class: 'btn small', onclick: () => { resetTips(s); app.changed(); closeSheet(); toast('Tips will show again.'); } }, '💡 Show tips again'),
       h('button', { class: 'btn small', onclick: () => { app.useRealPois(); closeSheet(); } }, '🔄 Reload places'),
     ),

@@ -1,3 +1,4 @@
+import { noteCoins } from './journal';
 import { gainXp } from './character';
 import type { EnemySpec } from './combat';
 import { MAX_LEVEL } from './data/classes';
@@ -141,6 +142,7 @@ export function openChest(s: GameState): string[] {
   for (let i = 0; i < ZONE_CHEST.consumables; i++) items.push(pick(CONSUMABLE_IDS));
   if (chance(ZONE_CHEST.equipmentChance)) items.push(pick(ZONE_CHEST.equipment));
   s.coins += coins;
+  noteCoins(s, coins);
   for (const it of items) s.inventory[it] = (s.inventory[it] ?? 0) + 1;
   const lines = [`🎁 Chest: +${coins} coins, +${xp} XP`, `${items.map((i) => `${ITEMS[i].icon} ${ITEMS[i].name}`).join(', ')}`];
   for (const c of party(s)) if (c.cur.dignity > 0) lines.push(...gainXp(c, xp).map((m) => `⭐ ${m}`));

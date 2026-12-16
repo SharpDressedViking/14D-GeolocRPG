@@ -1,7 +1,8 @@
 import { anyHas, autoSpend, clampToMax, hasTalent, createCharacter, defeatLossMult, ensureProgress, maxStats, RESOURCES } from './character';
+import { migrateJournal, newJournal } from './journal';
 import type { Character, ClassId, GameState } from './types';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 /** Saves older than this are wiped on load (2026-12-14: progress reset after the XP curve change). */
 export const MIN_SAVE_VERSION = 2;
 const SAVE_KEY = 'urbanrpg.save';
@@ -45,9 +46,10 @@ export function newGame(name: string, classId: ClassId): GameState {
     lastSpawnAt: 0,
     zones: { day: '', cells: [], list: [] },
     log: [],
-    settings: { debug: false, simSpeed: 1 },
+    settings: { debug: false, simSpeed: 1, mapStyle: 'parchment' },
     lastPos: null,
     tips: [],
+    journal: newJournal(now),
   };
 }
 
@@ -135,6 +137,8 @@ function migrate(data: any): GameState {
   const s: GameState = { ...base, ...data, version: SAVE_VERSION };
   s.settings = { ...base.settings, ...(data.settings ?? {}) };
   s.walk = { ...base.walk, ...(data.walk ?? {}) };
+  // v6: journal. Older saves keep their lifetime distance, the other counts start now.
+  s.journal = migrateJournal(data.journal, s.walk.total);
   // Saves from before the tips: skip the welcome, the rest still shows when it first matters.
   if (!Array.isArray(data.tips)) s.tips = ['welcome'];
   for (const c of party(s)) clampToMax(c);

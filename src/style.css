@@ -252,3 +252,43 @@ h1, h2, h3 { margin: 0; }
 .tip-icon { font-size: 22px; }
 .tip-card p { margin: 8px 0 10px; font-size: 14px; line-height: 1.4; }
 .tip-skip { display: block; margin: 6px auto 0; background: none; border: none; color: var(--muted); font-size: 12px; text-decoration: underline; }
+
+/* ---------- journal ---------- */
+.jr-head { text-align: center; padding: 4px 0 8px; display: flex; flex-direction: column; gap: 3px; }
+.jr-title { font-size: 17px; font-weight: 700; color: var(--accent); }
+.jr-rank { font-weight: 600; font-size: 14px; }
+.jr-rank small { color: var(--muted); font-weight: 400; }
+.jr-sec { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 14px 0 6px; }
+.jr-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.jr-tile { background: var(--panel-2); border-radius: 10px; padding: 8px 4px; text-align: center; }
+.jr-icon { font-size: 18px; }
+.jr-val { font-weight: 700; font-size: 16px; margin-top: 2px; }
+.jr-label { font-size: 10.5px; color: var(--muted); }
+.jr-note { margin: 6px 0 0; }
+.jr-bestiary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 10px; }
+.jr-beast { display: flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 3px 0; border-bottom: 1px solid #33374a; }
+.jr-beast-icon { width: 22px; text-align: center; font-size: 16px; }
+.jr-beast-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jr-beast-name small { color: var(--dignity); }
+.jr-beast b { color: var(--accent); font-size: 12px; }
+
+/* ---------- map styles (CSS filters over the same OSM tiles: the offline tile cache still applies) ---------- */
+#map.map-style-parchment { background: #d9c9a3; }
+#map.map-style-parchment .leaflet-tile-pane { filter: sepia(0.2) contrast(1.1); isolation: isolate; }
+/* parchment ink: multiplies the tiles only (the pane is its own blend group), markers keep their colours */
+#map.map-style-parchment .leaflet-tile-pane::after { content: ''; position: absolute; left: -100000px; top: -100000px; width: 200000px; height: 200000px;
+  background: #f1dcb2; mix-blend-mode: multiply; pointer-events: none; z-index: 10; }
+/* paper grain + burnt edges, above the tiles and under the HUD */
+#map.map-style-parchment::after { content: ''; position: absolute; inset: 0; z-index: 450; pointer-events: none;
+  background: radial-gradient(ellipse 75% 65% at center, rgba(0,0,0,0) 40%, rgba(110,60,20,0.3) 75%, rgba(70,35,8,0.6) 100%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.22 0 0 0 0 0.08 0 0 0 0.22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: multiply; }
+#map.map-style-night { background: #1b1d26; }
+#map.map-style-night .leaflet-tile-pane { filter: invert(1) hue-rotate(195deg) saturate(0.7) brightness(0.95) contrast(0.85); }
+#map.map-style-night::after { content: ''; position: absolute; inset: 0; z-index: 450; pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(0,0,0,0) 60%, rgba(0,0,10,0.45) 100%); }
+#map.map-style-night .leaflet-control-attribution { background: rgba(27,29,38,0.7); color: var(--muted); }
+#map.map-style-night .leaflet-control-attribution a { color: var(--muted); }
+.map-styles .btn { white-space: nowrap; }
+/* keep the OSM credit above the bottom bar */
+#map .leaflet-bottom { bottom: calc(58px + var(--safe-bottom)); }
+#map.map-style-parchment .leaflet-control-attribution { background: rgba(241,220,178,0.75); color: #5a4630; }

@@ -2,6 +2,7 @@ import { maxStats } from './character';
 import { act, startBattle, stepAuto, walkAway, type Action, type Battle, type BattleOpts, type EnemySpec } from './combat';
 import { PLACES } from './data/places';
 import { ZONE_RULES } from './data/zones';
+import { noteBattle, notePlace } from './journal';
 import { isOnline } from './offline';
 import { cacheCenter, cachedPois, fakePois, fetchPois, poiRetryIn, REFETCH_DISTANCE, resetPoiBackoff, stalePois } from './pois';
 import { onBattleWon, onVisit, onWalked } from './quests';
@@ -16,6 +17,7 @@ import { renderHud } from './ui/hud';
 import { renderCombat } from './ui/combatView';
 import { openBag, openMenu, openParty, openPlace, openQuests, openSpawn, openZone } from './ui/panels';
 import { renderDebug } from './ui/debug';
+import { openJournal } from './ui/journal';
 import { renderTip } from './ui/tips';
 import { distance, offset } from './util';
 import { processPosition, type WalkResult } from './walk';
@@ -64,6 +66,7 @@ export class App {
     $('#btn-party').onclick = () => openParty(this);
     $('#btn-bag').onclick = () => openBag(this);
     $('#btn-quests').onclick = () => openQuests(this);
+    $('#btn-journal').onclick = () => openJournal(this);
     $('#btn-center').onclick = () => this.map.recenter();
     tick(this.s);
     // A run can't survive a reload (no resting between waves by closing the app).
@@ -83,6 +86,8 @@ export class App {
   // ---------- mode: real GPS vs debug simulation ----------
 
   applyMode(): void {
+    this.map.setZoomLocked(!this.s.settings.debug);
+    this.map.setStyle(this.s.settings.mapStyle);
     if (this.s.settings.debug) {
       this.gps.stop();
       const p = this.s.lastPos ?? this.gps.last ?? DEFAULT_POS;
@@ -261,6 +266,7 @@ export class App {
       return;
     }
     for (const p of entered) {
+      if (!p.fake) notePlace(this.s, p.id);
       const msgs = onVisit(this.s, p);
       for (const m of msgs) {
         addLog(this.s, m);
@@ -325,6 +331,7 @@ export class App {
     z.wave = b.zone!.wave + 1;
     if (z.wave >= b.zone!.waves) {
       z.cleared = true;
+      this.s.journal.zonesCleared++;
       b.extra = [`☠️ ${z.name} cleared!`, ...openChest(this.s)];
       for (const m of onBattleWon(this.s, [], true)) b.extra.push(m);
       addLog(this.s, `Cleared Hostile Zone: ${z.name}.`);
@@ -403,6 +410,7 @@ export class App {
   endBattle(next = false): void {
     const b = this.battle;
     if (!b) return;
+    if (b.outcome) noteBattle(this.s, b.outcome, b.rewards?.defeated, b.boss);
     if (b.outcome === 'win') {
       const msgs = onBattleWon(this.s, b.rewards!.defeated);
       for (const m of msgs) addLog(this.s, m);

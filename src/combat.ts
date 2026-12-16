@@ -1,3 +1,4 @@
+import { noteCoins } from './journal';
 import { anyHas, attackPower, costMult, critChance, damageTakenMult, defense, dodgeChance, fleeBonus, gainXp, gearHas, hasTalent, initiative, maxStats, resistChance, scaleMult, socialBonus } from './character';
 import { ABILITIES, MAX_LEVEL } from './data/classes';
 import { ENEMIES, enemiesForLevel, enemyScale } from './data/enemies';
@@ -537,6 +538,7 @@ function grantRewards(b: Battle, s: GameState): Rewards {
   }
   if (b.boss && chance(0.25)) items.push(pick(['umbrella', 'highlighter', 'keyring', ...GEAR_IDS]));
   s.coins += coins;
+  noteCoins(s, coins);
   for (const it of items) s.inventory[it] = (s.inventory[it] ?? 0) + 1;
   const messages: string[] = [];
   for (const c of b.party) {

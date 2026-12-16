@@ -1,3 +1,8 @@
+import type { Journal } from './journal';
+
+/** Map look: a CSS filter over the same OSM tiles (so the offline tile cache keeps working). */
+export type MapStyle = 'parchment' | 'night' | 'plain';
+
 export type ClassId = 'barbarian' | 'rogue' | 'cleric' | 'bard' | 'wizard' | 'warrior';
 /** The 6 character stats (D&D style): STR, DEX, CON, INT, WIS, CHA. */
 export type AttrId = 'audacity' | 'reflexes' | 'thickSkin' | 'bureaucratese' | 'streetSmarts' | 'smallTalk';
@@ -154,8 +159,10 @@ export interface GameState {
   lastSpawnAt: number;
   zones: ZoneState;
   log: string[];
-  settings: { debug: boolean; simSpeed: number };
+  settings: { debug: boolean; simSpeed: number; mapStyle: MapStyle };
   lastPos: { lat: number; lon: number } | null;
   /** First-play tips already seen (see src/tutorial.ts). */
   tips: string[];
+  /** Lifetime numbers for the Journal screen. */
+  journal: Journal;
 }

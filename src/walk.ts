@@ -1,3 +1,4 @@
+import { noteCoins, noteWalk } from './journal';
 import { gainXp, maxStats } from './character';
 import { DAILY_GOALS, FINDS, type FindDef } from './data/finds';
 import { ITEMS } from './data/items';
@@ -57,6 +58,7 @@ export function processPosition(s: GameState, p: PositionUpdate, canFind: boolea
 
   w.total += d;
   const daily = addDailyDistance(s, d, p.time);
+  if (!p.simulated) noteWalk(s, d, w.day, w.today);
   let find: string | undefined;
   if (canFind) {
     w.sinceRoll += d;
@@ -88,6 +90,7 @@ export function addDailyDistance(s: GameState, metres: number, time: number): st
     const g = DAILY_GOALS[w.goalsClaimed];
     w.goalsClaimed++;
     s.coins += g.coins;
+    noteCoins(s, g.coins);
     let reward = `🪙 +${g.coins}, ⭐ +${g.xp} XP`;
     if (g.item) {
       s.inventory[g.item] = (s.inventory[g.item] ?? 0) + 1;
@@ -116,10 +119,12 @@ function pickFind(): FindDef {
 
 /** Applies a find to the state and returns the message to show. */
 export function applyFind(s: GameState, f: FindDef): string {
+  s.journal.finds++;
   let reward = '';
   if (f.coins) {
     const n = randInt(f.coins[0], f.coins[1]);
     s.coins += n;
+    noteCoins(s, n);
     reward = `🪙 +${n}`;
   }
   if (f.item) {
