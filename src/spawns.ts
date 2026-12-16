@@ -4,13 +4,13 @@ import { distance, offset, rand, randInt, uid } from './util';
 
 /** Enemies wandering on the map. The player picks fights by walking close and tapping them. */
 export const SPAWN = {
-  target: 6, // enemy groups kept within `radius` of the player
+  target: 7, // enemy groups (was 6 until 2026-12-16) kept within `radius` of the player
   radius: 250, // metres
   minDist: 60, // new spawns never appear right on top of the player
   despawnDist: 500, // groups left this far behind disappear
   lifetimeMin: 10 * 60 * 1000,
   lifetimeMax: 20 * 60 * 1000,
-  refillMs: 20 * 1000, // one new group every 20 s while below target
+  refillMs: 15 * 1000, // one new group every 15 s while below target (was 20 s until 2026-12-16)
   tapRange: 40, // metres: how close you must be to start the fight
 };
 
