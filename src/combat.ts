@@ -1,7 +1,7 @@
 import { noteCoins } from './journal';
 import { anyHas, attackPower, costMult, critChance, damageTakenMult, defense, dodgeChance, fleeBonus, gainXp, gearHas, hasTalent, initiative, maxStats, resistChance, scaleMult, socialBonus } from './character';
 import { ABILITIES, MAX_LEVEL } from './data/classes';
-import { ENEMIES, enemiesForLevel, enemyScale } from './data/enemies';
+import { ENEMIES, enemiesForLevel, enemyScale, type EnemyMove } from './data/enemies';
 import { CONSUMABLE_IDS, GEAR_IDS, ITEMS } from './data/items';
 import { addLog, applyDefeat, party } from './state';
 import type { AttrId, Character, GameState, StatusId } from './types';
@@ -37,7 +37,8 @@ export interface Combatant {
   level: number;
   char?: Character; // party members: resources live on the character
   enemyId?: string;
-  elite?: boolean; // zone boss version of a regular enemy
+  /** Enemies: damage multiplier from party size (PARTY_SCALE). */
+  powerMult?: number;
   hp: number; // enemies only
   maxHp: number; // enemies only
   statuses: Partial<Record<StatusId, number>>;
@@ -48,7 +49,7 @@ export interface Combatant {
   /** Side Effects: Dignity lost per turn while poisoned. */
   poison?: number;
   /** One-off effects already used this fight / pending. */
-  flags?: { honked?: boolean; placebo?: boolean; ooo?: boolean; nextCrit?: boolean };
+  flags?: { honked?: boolean; placebo?: boolean; ooo?: boolean; nextCrit?: boolean; enraged?: boolean };
   /** Timeline: the battle time of this combatant's next action (lowest acts next). */
   next: number;
   /** Actions taken this fight. */
@@ -138,17 +139,17 @@ function say(b: Battle, msg: string): void {
 function enemyPower(c: Combatant): number {
   const def = ENEMIES[c.enemyId!];
   const base = Math.round(def.power * enemyScale(c.level, 'power')) + 2 * c.level;
-  return c.elite ? Math.round(base * ELITE.power) : base;
+  return Math.round(base * (c.powerMult ?? 1));
 }
 function power(c: Combatant): number {
   return c.char ? attackPower(c.char) : enemyPower(c);
 }
 function defOf(c: Combatant): number {
-  return c.char ? defense(c.char) : ENEMIES[c.enemyId!].defense + Math.floor(c.level / 3) + (c.elite ? 1 : 0);
+  return c.char ? defense(c.char) : ENEMIES[c.enemyId!].defense + Math.floor(c.level / 3);
 }
 function speed(c: Combatant): number {
   // Enemies get faster with level like characters do (+2 per level), so the gap stays fair.
-  return c.char ? initiative(c.char) : ENEMIES[c.enemyId!].speed + 2 * (c.level - 1) + (c.elite ? 10 : 0);
+  return c.char ? initiative(c.char) : ENEMIES[c.enemyId!].speed + 2 * (c.level - 1);
 }
 
 // ---------- timeline (speed-based turns) ----------
@@ -292,6 +293,7 @@ function hit(b: Battle, attacker: Combatant, target: Combatant, mult = 1, opts: 
   }
   setHp(target, after);
   say(b, `${crit ? 'Critical! ' : ''}${target.name} loses ${dmg} Dignity.`);
+  if (target.side === 'enemy') checkEnrage(b, target);
   if (!alive(target)) say(b, target.side === 'enemy' ? `${target.name} gives up and leaves.` : `${target.name} is KO!`);
   // Reactions of a party member who was hit.
   if (attacker.side === 'enemy' && tc && alive(attacker)) {
@@ -330,12 +332,13 @@ function hit(b: Battle, attacker: Combatant, target: Combatant, mult = 1, opts: 
 export interface EnemySpec {
   id: string;
   level: number;
-  /** Boss version of a regular enemy, with its own name. */
-  elite?: { name: string; icon?: string };
 }
 
-/** Multipliers for elite (zone boss) enemies. */
-export const ELITE = { hp: 2.5, power: 1.2, rewards: 3 };
+/**
+ * Enemies get tougher for each companion in the party, so a full party still has to work for it.
+ * Per companion: +hp and +power share.
+ */
+export const PARTY_SCALE = { hp: 0.3, power: 0.2 };
 
 /** Chance per enemy slot that it is the target of an open Pest Control quest. */
 export const PEST_BIAS = 0.2;
@@ -344,7 +347,8 @@ export function rollEncounter(s: GameState): EnemySpec[] {
   const lvl = s.player.level;
   const levelFor = (bonus: number) => Math.max(1, Math.min(MAX_LEVEL, lvl + bonus + pick([-1, 0, 0, 0, 1])));
   const maxN = Math.min(3, 1 + s.companions.length + (lvl >= 5 ? 1 : 0));
-  const n = randInt(1, maxN);
+  // With companions, lone enemies get rarer: at least one enemy per two party members.
+  const n = randInt(Math.min(maxN, Math.ceil((1 + s.companions.length) / 2)), maxN);
   // Who roams depends on the level band. Pest Control targets keep showing up now and then,
   // even after you outlevel their band, so the quest can always be finished.
   const pool = enemiesForLevel(lvl);
@@ -375,23 +379,21 @@ export function startBattle(s: GameState, specs: EnemySpec[], opts: BattleOpts =
     next: 0,
   }));
   const counts: Record<string, number> = {};
+  const comps = p.length - 1;
   const e: Combatant[] = specs.map((spec, i) => {
     const def = ENEMIES[spec.id];
-    const total = specs.filter((x) => x.id === spec.id && !x.elite).length;
-    let suffix = '';
-    if (!spec.elite) {
-      counts[spec.id] = (counts[spec.id] ?? 0) + 1;
-      suffix = total > 1 ? ` ${String.fromCharCode(64 + counts[spec.id])}` : '';
-    }
-    const mhp = Math.round(def.hp * enemyScale(spec.level, 'hp') * (spec.elite ? ELITE.hp : 1));
+    const total = specs.filter((x) => x.id === spec.id).length;
+    counts[spec.id] = (counts[spec.id] ?? 0) + 1;
+    const suffix = total > 1 ? ` ${String.fromCharCode(64 + counts[spec.id])}` : '';
+    const mhp = Math.round(def.hp * enemyScale(spec.level, 'hp') * (1 + PARTY_SCALE.hp * comps));
     return {
       key: `e${i}`,
       side: 'enemy',
-      name: spec.elite ? spec.elite.name : def.name + suffix,
-      icon: spec.elite?.icon ?? def.icon,
+      name: def.name + suffix,
+      icon: def.icon,
       level: spec.level,
       enemyId: spec.id,
-      elite: !!spec.elite,
+      powerMult: 1 + PARTY_SCALE.power * comps,
       hp: mhp,
       maxHp: mhp,
       statuses: {},
@@ -407,7 +409,7 @@ export function startBattle(s: GameState, specs: EnemySpec[], opts: BattleOpts =
     round: 1,
     log: [],
     outcome: null,
-    boss: specs.some((x) => ENEMIES[x.id].boss || x.elite),
+    boss: specs.some((x) => ENEMIES[x.id].boss),
     hostile: !!opts.hostile,
     zone: opts.zone,
     spawnId: opts.spawnId,
@@ -415,7 +417,7 @@ export function startBattle(s: GameState, specs: EnemySpec[], opts: BattleOpts =
   };
   const firstDef = ENEMIES[specs[0].id];
   if (opts.zone) say(b, `Wave ${opts.zone.wave + 1}/${opts.zone.waves}${b.boss ? ': the boss!' : ''}`);
-  if (specs[0].elite) say(b, `${specs[0].elite.name} steps forward. ${specs.length > 1 ? 'With friends.' : ''}`);
+  if (firstDef.zoneBoss) say(b, `${firstDef.name} steps forward. ${specs.length > 1 ? 'With friends.' : ''}`);
   else say(b, specs.length === 1 ? `A wild ${firstDef.name} appears!` : `${specs.length} enemies block your way!`);
   say(b, firstDef.line);
   // Everyone starts somewhere in their first interval: the quick ones tend to open the fight.
@@ -523,9 +525,8 @@ function grantRewards(b: Battle, s: GameState): Rewards {
   const items: string[] = [];
   for (const e of b.enemies) {
     const def = ENEMIES[e.enemyId!];
-    const big = e.elite ? ELITE.rewards : 1;
-    xp += Math.round(def.xp * (1 + 0.5 * (e.level - 1)) * big);
-    coins += randInt(5, 15) * e.level * (def.boss ? 3 : 1) * big;
+    xp += Math.round(def.xp * (1 + 0.5 * (e.level - 1)));
+    coins += randInt(5, 15) * e.level * (def.boss ? 3 : 1);
   }
   // Bigger parties meet bigger groups: share the XP a bit so companions don't double the pace.
   xp = Math.round(xp / Math.sqrt(b.party.length));
@@ -668,7 +669,7 @@ function heal(b: Battle, ch: Character, target: Combatant, amount: number): void
   say(b, `${target.name} recovers ${amt} Dignity.`);
 }
 function stun(b: Battle, ch: Character, target: Combatant, base: number, line: string, fail: string): void {
-  const p = base + socialBonus(ch) - (target.elite || (target.enemyId && ENEMIES[target.enemyId].boss) ? 0.2 : 0);
+  const p = base + socialBonus(ch) - (target.enemyId && ENEMIES[target.enemyId].boss ? 0.2 : 0);
   if (chance(p)) {
     addStatus(target, 'stunned', 1);
     say(b, line);
@@ -823,7 +824,7 @@ function useAbility(b: Battle, s: GameState, actor: Combatant, ch: Character, id
       } else say(b, `${t.name} closes the spreadsheet without saving.`);
       break;
     case 'mandatoryMeeting':
-      for (const e of enemies) stun(b, ch, e, e.elite || ENEMIES[e.enemyId!].boss ? 0.7 : 1, `${e.name} has to attend.`, `${e.name} declines the invite.`);
+      for (const e of enemies) stun(b, ch, e, ENEMIES[e.enemyId!].boss ? 0.7 : 1, `${e.name} has to attend.`, `${e.name} declines the invite.`);
       break;
     case 'replyAll':
       for (const e of enemies) hit(b, actor, e, 0.9, sc);
@@ -878,6 +879,7 @@ function enemyTurn(b: Battle, s: GameState, e: Combatant): void {
   const def = ENEMIES[e.enemyId!];
   const targets = b.party.filter(alive);
   if (targets.length === 0) return;
+  checkEnrage(b, e); // poison or thorns may have pushed it below half
   if (has(e, 'confused') && chance(0.4)) {
     say(b, `${e.name} is confused and hits itself.`);
     hit(b, e, e, 0.8);
@@ -886,24 +888,58 @@ function enemyTurn(b: Battle, s: GameState, e: Combatant): void {
   const taunting = targets.find((t) => has(t, 'taunt')) ?? targets.find((t) => has(t, 'spotlight'));
   const target = taunting ?? weightedTarget(targets);
   if (chance(def.special.chance)) {
-    const sp = def.special;
-    say(b, `${e.name} uses "${sp.name}" on ${target.name}!`);
-    if (sp.damageMult > 0) hit(b, e, target, sp.damageMult);
-    if (sp.drainPatience && target.char) {
-      const drain = Math.round(sp.drainPatience * (gearHas(target.char, 'calm') ? 0.85 : 1));
-      target.char.cur.patience = Math.max(0, target.char.cur.patience - drain);
-      say(b, `${target.name} loses ${drain} Patience.`);
-    }
-    if (sp.stealCoinsPct && s.coins > 0) {
-      const stolen = Math.max(1, Math.floor((s.coins * sp.stealCoinsPct) / 100));
-      s.coins -= stolen;
-      say(b, `${e.name} pockets ${stolen} coins "for the spot".`);
-    }
-    if (sp.status && alive(target)) inflict(b, target, sp.status);
+    const moves = [def.special, ...(def.moves ?? [])];
+    // A boss at full health doesn't waste a turn healing itself.
+    const usable = moves.filter((m) => !(m.healSelfPct && !m.damageMult && hp(e) >= maxHp(e) * 0.9));
+    enemyMove(b, s, e, pick(usable.length ? usable : moves), target, targets);
   } else {
     say(b, `${e.name} attacks ${target.name}.`);
     hit(b, e, target, 1, { basic: true });
   }
+}
+
+function enemyMove(b: Battle, s: GameState, e: Combatant, sp: EnemyMove, target: Combatant, targets: Combatant[]): void {
+  const selfOnly = !sp.damageMult && !sp.drainPatience && !sp.stealCoinsPct && !sp.status;
+  if (selfOnly) say(b, `${e.name} uses "${sp.name}"!`);
+  else say(b, `${e.name} uses "${sp.name}" on ${sp.aoe ? 'the whole party' : target.name}!`);
+  for (const t of sp.aoe ? targets : selfOnly ? [] : [target]) {
+    if (!alive(t)) continue;
+    if (sp.damageMult > 0) hit(b, e, t, sp.damageMult);
+    if (sp.drainPatience && t.char) {
+      const drain = Math.round(sp.drainPatience * (gearHas(t.char, 'calm') ? 0.85 : 1));
+      t.char.cur.patience = Math.max(0, t.char.cur.patience - drain);
+      say(b, `${t.name} loses ${drain} Patience.`);
+    }
+    if (sp.status && alive(t)) inflict(b, t, sp.status);
+  }
+  if (sp.stealCoinsPct && s.coins > 0) {
+    const stolen = Math.max(1, Math.floor((s.coins * sp.stealCoinsPct) / 100));
+    s.coins -= stolen;
+    say(b, `${e.name} pockets ${stolen} coins.`);
+  }
+  if (!alive(e)) return;
+  if (sp.healSelfPct) {
+    const gain = Math.round(maxHp(e) * sp.healSelfPct);
+    setHp(e, Math.min(maxHp(e), hp(e) + gain));
+    say(b, `${e.name} recovers ${gain} Dignity.`);
+  }
+  if (sp.selfStatus === 'dugIn') {
+    e.dugIn = 0.3;
+    addStatus(e, 'dugIn', 2);
+    say(b, `${e.name}: ${STATUS_INFO.dugIn.name}!`);
+  } else if (sp.selfStatus) {
+    addStatus(e, sp.selfStatus);
+    say(b, `${e.name}: ${STATUS_INFO[sp.selfStatus].name}!`);
+  }
+}
+
+/** Zone bosses get angrier once, the first time they drop to half Dignity. */
+function checkEnrage(b: Battle, e: Combatant): void {
+  const rage = e.enemyId ? ENEMIES[e.enemyId].enrage : undefined;
+  if (!rage || e.flags?.enraged || !alive(e) || hp(e) > maxHp(e) / 2) return;
+  e.flags = { ...e.flags, enraged: true };
+  e.powerMult = (e.powerMult ?? 1) * 1.2;
+  say(b, `${e.name}: "${rage.name}"! ${rage.line}`);
 }
 
 /** Enemies pick at random, but Airpod wearers are picked half as often. */

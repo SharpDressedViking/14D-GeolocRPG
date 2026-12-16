@@ -16,8 +16,8 @@ describe('pixel sprites', () => {
       }
     }
   });
-  it('cover every place, class and enemy', () => {
-    const icons = [...Object.values(PLACES), ...Object.values(CLASSES), ...Object.values(ENEMIES)].map((d) => strip(d.icon));
+  it('cover every place, class and regular enemy (zone bosses: emoji for now)', () => {
+    const icons = [...Object.values(PLACES), ...Object.values(CLASSES), ...Object.values(ENEMIES).filter((e) => !e.zoneBoss)].map((d) => strip(d.icon));
     expect(icons.filter((i) => !SPRITES[i])).toEqual([]);
   });
 });

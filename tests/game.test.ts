@@ -495,3 +495,47 @@ describe('save reset', () => {
     expect(() => deserialize(JSON.stringify({ ...s, version: 1 }))).toThrow(/progress reset/);
   });
 });
+
+describe('zone bosses', () => {
+  it('every theme has a unique boss in every level band', async () => {
+    const { ZONE_THEMES } = await import('../src/data/zones');
+    const { ENEMIES, ENEMY_TIERS, ZONE_BOSS_IDS } = await import('../src/data/enemies');
+    for (const t of ZONE_THEMES) {
+      for (const tier of ENEMY_TIERS) {
+        const fit = ZONE_BOSS_IDS.filter((id) => ENEMIES[id].tier === tier.tier && ENEMIES[id].themes?.includes(t.key));
+        expect(fit.length, `${t.key} tier ${tier.tier}`).toBe(1);
+      }
+    }
+    for (const id of ZONE_BOSS_IDS) expect(ENEMIES[id].moves?.length, id).toBeGreaterThanOrEqual(2);
+  });
+
+  it('only show up in the last wave, never on the map', async () => {
+    const { ZONE_BOSS_IDS, ENEMIES } = await import('../src/data/enemies');
+    const s = newGame('T', 'barbarian');
+    s.companions.push(createCharacter('C', 'cleric', 1));
+    const z = { id: 'z', name: 'Z', theme: 'park', lat: 0, lon: 0, found: true, wave: 0, cleared: false };
+    for (let lvl = 1; lvl <= 33; lvl += 4) {
+      s.player.level = lvl;
+      for (let i = 0; i < 30; i++) {
+        for (const e of rollEncounter(s)) expect(ZONE_BOSS_IDS).not.toContain(e.id);
+        for (const e of zoneWave(s, z, 0)) expect(ZONE_BOSS_IDS).not.toContain(e.id);
+        const last = zoneWave(s, z, ZONE_RULES.waves - 1);
+        expect(ZONE_BOSS_IDS).toContain(last[0].id);
+        expect(ENEMIES[last[0].id].themes).toContain('park');
+        expect(last.slice(1).every((e) => !ZONE_BOSS_IDS.includes(e.id))).toBe(true);
+      }
+    }
+  });
+
+  it('use their moves and get angry at half Dignity', () => {
+    setRng(() => 0.1); // always a move
+    const s = newGame('T', 'warrior');
+    const b = startBattle(s, [{ id: 'pigeonDon', level: 1 }], { hostile: true });
+    const boss = b.enemies[0];
+    boss.hp = Math.floor(boss.maxHp / 2);
+    bot(b, s);
+    setRng(Math.random);
+    expect(b.log.some((l) => l.includes('Pigeon Godfather uses'))).toBe(true);
+    expect(b.log.some((l) => l.includes('Family Business'))).toBe(true);
+  });
+});

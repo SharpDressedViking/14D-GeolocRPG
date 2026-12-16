@@ -6,7 +6,7 @@ export const ZONE_RULES = {
   revealDist: 200, // zones are hidden until you walk this close
   enterRange: 60, // metres from the centre to start a run
   radius: 60, // drawn circle on the map
-  waves: 3, // the last wave is the boss
+  waves: 3, // the last wave is a unique zone boss (data/enemies.ts zoneBoss, by theme and level band)
   retryMs: 30 * 60 * 1000, // after leaving, fleeing or losing, the zone resets and needs this long
 };
 
@@ -16,7 +16,6 @@ export interface ZoneTheme {
   kinds: string[];
   names: string[];
   enemies: string[]; // regular enemy ids used in waves 1-2, filtered by level band (enemiesForLevel)
-  boss: { id: string; name?: string; icon?: string }; // name = elite version of a regular enemy
   intro: string;
 }
 
@@ -26,7 +25,6 @@ export const ZONE_THEMES: ZoneTheme[] = [
     kinds: ['Parking'],
     names: ['Car Park of the Eternal Search', 'Double-Parked Purgatory', 'The SUV Nesting Grounds'],
     enemies: ['scooter', 'dogOwner', 'salesman', 'leafBlower', 'clipboard', 'warden', 'rider', 'convoy', 'scooterPile', 'splashDriver', 'pram', 'redLight', 'surge'],
-    boss: { id: 'attendant' },
     intro: 'Engines idle. Hazard lights blink in unison. Someone is "just stopping for a second".',
   },
   {
@@ -34,7 +32,6 @@ export const ZONE_THEMES: ZoneTheme[] = [
     kinds: ['Park'],
     names: ['Park of Unleashed Dogs', 'The Bench Wars', 'Pigeon Parliament'],
     enemies: ['dogOwner', 'pigeon', 'scooter', 'leafBlower', 'gymBro', 'influencer', 'rider', 'cryptoBro', 'tourGuide', 'scooterPile', 'seagull', 'pram', 'diyNeighbour', 'redLight', 'podcaster', 'mascot'],
-    boss: { id: 'pigeon', name: 'Pigeon Godfather', icon: '🦅' },
     intro: 'The grass is technically green. The benches are technically taken.',
   },
   {
@@ -42,7 +39,6 @@ export const ZONE_THEMES: ZoneTheme[] = [
     kinds: ['Industrial area'],
     names: ['Call Centre Outlet Village', 'The Loading Bay of Despair', 'Warehouse of Lost Parcels'],
     enemies: ['salesman', 'totem', 'scooter', 'clipboard', 'gymBro', 'groupAdmin', 'rider', 'founder', 'scooterPile', 'speakerphone', 'diyNeighbour', 'realtor', 'robot'],
-    boss: { id: 'salesman', name: 'Regional Sales Manager', icon: '💼' },
     intro: 'A sign says "Visitors welcome". A second sign says "No visitors".',
   },
   {
@@ -50,7 +46,6 @@ export const ZONE_THEMES: ZoneTheme[] = [
     kinds: [],
     names: ['Roadworks Labyrinth', 'The Eternal Detour', 'Temporary Traffic Light Since 2017'],
     enemies: ['scooter', 'totem', 'pigeon', 'leafBlower', 'gymBro', 'warden', 'rider', 'convoy', 'scooterPile', 'splashDriver', 'seagull', 'diyNeighbour', 'redLight', 'robot'],
-    boss: { id: 'totem', name: 'Permit Office Monolith', icon: '🚧' },
     intro: 'Orange fences everywhere. Nobody is working. The noise is constant anyway.',
   },
   {
@@ -58,7 +53,6 @@ export const ZONE_THEMES: ZoneTheme[] = [
     kinds: [],
     names: ['Promo Stand Gauntlet', 'Flyer Alley', 'Survey Corner'],
     enemies: ['salesman', 'dogOwner', 'pigeon', 'clipboard', 'influencer', 'cryptoBro', 'warden', 'founder', 'tourGuide', 'speakerphone', 'manager', 'realtor', 'podcaster', 'mascot', 'surge'],
-    boss: { id: 'salesman', name: 'Fibre Optic Evangelist', icon: '📡' },
     intro: '"Do you have a minute for the planet / your bills / a free gift?"',
   },
   {
@@ -66,7 +60,6 @@ export const ZONE_THEMES: ZoneTheme[] = [
     kinds: [],
     names: ['The Queue That Never Ends', 'Ticket Dispenser Shrine', 'Waiting Room Wastes'],
     enemies: ['totem', 'salesman', 'dogOwner', 'clipboard', 'influencer', 'groupAdmin', 'warden', 'founder', 'tourGuide', 'speakerphone', 'manager', 'podcaster', 'robot'],
-    boss: { id: 'totem', name: 'Number 0 (Out of Order)', icon: '🧾' },
     intro: 'Everyone holds a number. Nobody knows who is next. Least of all the display.',
   },
 ];
