@@ -7,6 +7,7 @@ import type { ClassId } from './types';
 import { classDetail, classTile } from './ui/classCard';
 import { $, h, toast } from './ui/dom';
 import { startPixelIcons } from './ui/pixelIcons';
+import { scheduleChecks, startUpdater, update } from './update';
 
 function boot(): void {
   startPixelIcons();
@@ -86,4 +87,10 @@ function showCreate(): void {
 }
 
 registerServiceWorker();
-boot();
+update.notify = (m) => toast(m, 5000);
+// Android app: switch to an update downloaded last time before showing the game.
+startUpdater().then((reloading) => {
+  if (reloading) return;
+  boot();
+  scheduleChecks();
+});

@@ -26,6 +26,13 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # Zip of the whole build: the Android app downloads it to update itself (src/update.ts).
+      - name: Web bundle for the Android app
+        run: |
+          cd dist
+          zip -qr ../web-bundle.zip . -x '.*'
+          mv ../web-bundle.zip .
+          cat version.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

@@ -1,5 +1,13 @@
 {
   "appId": "io.github.sharpdressedviking.urbanquest",
   "appName": "Urban Quest",
-  "webDir": "dist"
+  "webDir": "dist",
+  "plugins": {
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "statsUrl": "",
+      "resetWhenUpdate": true,
+      "appReadyTimeout": 15000
+    }
+  }
 }

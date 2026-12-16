@@ -26,6 +26,7 @@ import { TALENTS } from '../data/talents';
 import { bar, closeSheet, h, openSheet, toast } from './dom';
 import { MAP_STYLES } from './map';
 import { ICON_STYLES, setIconPrefs } from './pixelIcons';
+import { APK_URL, applyUpdateNow, checkForUpdate, update, updateLabel } from '../update';
 
 // ---------- shared bits ----------
 
@@ -704,6 +705,7 @@ export function openMenu(app: App): void {
         },
       }, '📥 Import (replaces current game)'),
     ),
+    update.status !== 'off' && section('App updates', appUpdateBox(app)),
     section('Log', h('div', { class: 'log' }, s.log.slice(0, 20).map((l) => h('div', null, l)))),
     section('Danger zone',
       h('button', {
@@ -718,6 +720,33 @@ export function openMenu(app: App): void {
     h('p', { class: 'muted small' }, 'Map data © OpenStreetMap contributors.'),
   );
   openSheet('☰ Menu', body);
+}
+
+/** Menu box for the Android app's self-update (see src/update.ts). Re-renders on status changes. */
+function appUpdateBox(app: App): HTMLElement {
+  const box = h('div', null);
+  const render = () => {
+    if (!box.isConnected && box.childNodes.length) return;
+    const busy = update.status === 'checking' || update.status === 'downloading';
+    box.replaceChildren(
+      h('p', { class: 'muted small' }, updateLabel()),
+      update.status === 'ready'
+        ? h('button', {
+            class: 'btn small primary',
+            disabled: !!app.battle,
+            onclick: () => {
+              app.flush(true);
+              void applyUpdateNow();
+            },
+          }, '🔄 Restart now')
+        : '',
+      update.status === 'apk' ? h('a', { class: 'btn small primary', href: APK_URL }, '📲 Download new app') : '',
+      h('button', { class: 'btn small', disabled: busy, onclick: () => void checkForUpdate(true) }, '🔍 Check now'),
+    );
+  };
+  update.onChange = render;
+  render();
+  return box;
 }
 
 let confirmKey = '';
