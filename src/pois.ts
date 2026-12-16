@@ -177,12 +177,12 @@ export function resetPoiBackoff(): void {
   localStorage.removeItem(BACKOFF_KEY);
 }
 
-function endpointOrder(): string[] {
+export function endpointOrder(): string[] {
   const last = localStorage.getItem(ENDPOINT_KEY);
   return last && ENDPOINTS.includes(last) ? [last, ...ENDPOINTS.filter((u) => u !== last)] : [...ENDPOINTS];
 }
 
-async function query(url: string, data: string): Promise<any> {
+export async function query(url: string, data: string): Promise<any> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT);
   try {

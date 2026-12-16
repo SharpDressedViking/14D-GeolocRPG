@@ -6,6 +6,7 @@ import { autoplay as bot } from './bot';
 import { CLASS_IDS } from '../src/data/classes';
 import { deserialize, newGame, serialize, tick, applyDefeat, isHumiliated } from '../src/state';
 import { processPosition } from '../src/walk';
+import { roadsNear, setRoads } from '../src/roads';
 import { removeSpawn, respawnAll, SPAWN, updateSpawns, wanderSpawns } from '../src/spawns';
 import { abandonZone, updateZones, zoneWave } from '../src/zones';
 import { ZONE_RULES } from '../src/data/zones';
@@ -348,6 +349,36 @@ describe('map spawns', () => {
     }
     expect(inView / N).toBeGreaterThan(2.5);
     expect(inView / N).toBeLessThan(4);
+  });
+
+  it('with road data, spawns on ways and wanders without leaving them', () => {
+    // a grid of streets every 100 m around HOME (lines as flat lat,lon pairs)
+    const lines: number[][] = [];
+    for (let k = -4; k <= 4; k++) {
+      const a = offset(HOME, k * 100, -500), b = offset(HOME, k * 100, 500);
+      const c = offset(HOME, -500, k * 100), d = offset(HOME, 500, k * 100);
+      lines.push([a.lat, a.lon, b.lat, b.lon], [c.lat, c.lon, d.lat, d.lon]);
+    }
+    setRoads(HOME, lines);
+    const idx = roadsNear(HOME)!;
+    const s = newGame('T', 'bard');
+    const t0 = 3_000_000;
+    respawnAll(s, HOME, t0);
+    for (const sp of s.spawns) expect(idx.walkable(sp)).toBe(true);
+    wanderSpawns(s, HOME, t0);
+    let t = t0;
+    const start = s.spawns.map((sp) => ({ lat: sp.lat, lon: sp.lon }));
+    for (let i = 0; i < 300; i++) {
+      wanderSpawns(s, HOME, (t += SPAWN.wanderStepMs));
+      for (const sp of s.spawns) expect(idx.walkable(sp)).toBe(true);
+    }
+    expect(s.spawns.some((sp, i) => distance(start[i], sp) > 20)).toBe(true);
+    // a group stranded in a block walks back to the street
+    const stranded = s.spawns[0];
+    Object.assign(stranded, offset(HOME, 125, 125)); // 25 m from the streets
+    for (let i = 0; i < 30; i++) wanderSpawns(s, offset(HOME, -250, -250), (t += SPAWN.wanderStepMs));
+    expect(idx.walkable(stranded)).toBe(true);
+    setRoads(null);
   });
 
   it('wanders slowly, never into tap range', () => {

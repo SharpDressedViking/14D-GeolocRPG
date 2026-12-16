@@ -1,4 +1,5 @@
 import { rollEncounter } from './combat';
+import { roadsNear, ROADS, type RoadIndex } from './roads';
 import type { GameState, Spawn } from './types';
 import { distance, offset, rand, randInt, uid } from './util';
 
@@ -22,7 +23,7 @@ let lastWander = 0;
 
 /** Moves every group a small step along a slowly turning heading. Returns true when anything moved. */
 export function wanderSpawns(s: GameState, at: { lat: number; lon: number }, now = Date.now()): boolean {
-  if (lastWander === 0 || now - lastWander > 60_000) {
+  if (lastWander === 0 || now < lastWander || now - lastWander > 60_000) {
     lastWander = now;
     return false;
   }
@@ -30,24 +31,48 @@ export function wanderSpawns(s: GameState, at: { lat: number; lon: number }, now
   if (dt < SPAWN.wanderStepMs) return false;
   lastWander = now;
   const step = (SPAWN.wanderSpeed * dt) / 1000;
+  const roads = usableRoads(at);
   let moved = false;
   for (const sp of s.spawns) {
     if (distance(at, sp) <= SPAWN.tapRange) continue; // waits for you
-    sp.dir = (sp.dir ?? rand() * Math.PI * 2) + (rand() * 2 - 1) * SPAWN.wanderTurn;
-    const p = offset(sp, Math.cos(sp.dir) * step, Math.sin(sp.dir) * step);
-    if (distance(at, p) < SPAWN.tapRange) continue; // never walks into you
-    sp.lat = p.lat;
-    sp.lon = p.lon;
+    const next = roads ? roadStep(roads, sp, step) : freeStep(sp, step);
+    if (!next || distance(at, next) < SPAWN.tapRange) continue; // never walks into you
+    sp.lat = next.lat;
+    sp.lon = next.lon;
     moved = true;
   }
   return moved;
 }
 
-function makeSpawn(s: GameState, at: { lat: number; lon: number }, now: number): Spawn {
+function randomPoint(at: { lat: number; lon: number }): { lat: number; lon: number } {
   const angle = rand() * Math.PI * 2;
   // sqrt for an even spread over the ring's area
   const r = Math.sqrt(SPAWN.minDist ** 2 + rand() * (SPAWN.radius ** 2 - SPAWN.minDist ** 2));
-  const p = offset(at, Math.cos(angle) * r, Math.sin(angle) * r);
+  return offset(at, Math.cos(angle) * r, Math.sin(angle) * r);
+}
+
+/** A random spot in the ring; with road data, on a walkable way (a few tries, then anywhere). */
+function spawnPoint(at: { lat: number; lon: number }): { lat: number; lon: number } {
+  const roads = usableRoads(at);
+  if (!roads) return randomPoint(at);
+  for (let i = 0; i < 12; i++) {
+    const p = randomPoint(at);
+    const n = roads.nearest(p);
+    if (!n || n.dist > ROADS.cell) continue;
+    const q = { lat: n.lat, lon: n.lon };
+    const d = distance(at, q);
+    if (d >= SPAWN.minDist && d <= SPAWN.radius) return q;
+  }
+  return randomPoint(at);
+}
+
+function usableRoads(at: { lat: number; lon: number }): RoadIndex | null {
+  const r = roadsNear(at);
+  return r && r.segments > 0 ? r : null;
+}
+
+function makeSpawn(s: GameState, at: { lat: number; lon: number }, now: number): Spawn {
+  const p = spawnPoint(at);
   return {
     id: uid('sp'),
     lat: p.lat,
@@ -78,6 +103,52 @@ export function updateSpawns(s: GameState, at: { lat: number; lon: number }, now
     changed = true;
   }
   return changed;
+}
+
+function freeStep(sp: Spawn, step: number): { lat: number; lon: number } {
+  sp.dir = (sp.dir ?? rand() * Math.PI * 2) + (rand() * 2 - 1) * SPAWN.wanderTurn;
+  return offset(sp, Math.cos(sp.dir) * step, Math.sin(sp.dir) * step);
+}
+
+/**
+ * One step that stays within ROADS.offroad of a walkable way: random turns, but headings
+ * along the street are preferred and a dead end makes the group turn back.
+ * A group that is off the network (spawned before roads loaded) walks back to the nearest way.
+ */
+function roadStep(roads: RoadIndex, sp: Spawn, step: number): { lat: number; lon: number } | null {
+  const here = roads.nearest(sp);
+  if (!here) return freeStep(sp, step); // far from any known way: nothing to follow
+  if (here.dist > ROADS.offroad) {
+    // offset() takes metres north/east; bearing is clockwise from north
+    sp.dir = Math.atan2(
+      (here.lon - sp.lon) * Math.cos((sp.lat * Math.PI) / 180),
+      here.lat - sp.lat,
+    );
+    return offset(sp, Math.cos(sp.dir) * Math.min(step, here.dist), Math.sin(sp.dir) * Math.min(step, here.dist));
+  }
+  const dir = sp.dir ?? (rand() < 0.5 ? here.bearing : here.bearing + Math.PI);
+  // along-street heading closest to the current one
+  const along = Math.cos(here.bearing - dir) >= 0 ? here.bearing : here.bearing + Math.PI;
+  const options: { dir: number; w: number }[] = [];
+  for (let i = 0; i < 6; i++) {
+    const base = i < 3 ? along : dir; // half follow the street, half keep the own heading
+    options.push({ dir: base + (rand() * 2 - 1) * SPAWN.wanderTurn, w: i < 3 ? 3 : 1 });
+  }
+  options.push({ dir: dir + Math.PI + (rand() * 2 - 1) * SPAWN.wanderTurn, w: 0.2 }); // turn back (dead ends)
+  const valid = options
+    .map((o) => ({ ...o, p: offset(sp, Math.cos(o.dir) * step, Math.sin(o.dir) * step) }))
+    .filter((o) => roads.walkable(o.p));
+  if (valid.length === 0) return null;
+  let r = rand() * valid.reduce((a, o) => a + o.w, 0);
+  for (const o of valid) {
+    r -= o.w;
+    if (r <= 0) {
+      sp.dir = o.dir;
+      return o.p;
+    }
+  }
+  sp.dir = valid[valid.length - 1].dir;
+  return valid[valid.length - 1].p;
 }
 
 /** Debug: replace all spawns with a full set around the player. */

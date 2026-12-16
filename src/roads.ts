@@ -1,0 +1,195 @@
+import { endpointOrder, query } from './pois';
+import { distance } from './util';
+
+/**
+ * Walkable ways around the player (OpenStreetMap, via Overpass), used only so that
+ * wandering enemies follow streets and paths instead of crossing buildings, water or rails.
+ * Without data (offline, first load, servers down) enemies simply wander freely.
+ */
+export const ROADS = {
+  radius: 600, // metres fetched around the player
+  refetchDist: 300, // fetch again once this far from the last centre
+  offroad: 8, // metres a group may drift from a way's centre line (sidewalks, small squares)
+  ttl: 7 * 24 * 60 * 60 * 1000,
+  retryMs: 5 * 60 * 1000, // after a failed fetch
+  cell: 40, // metres, spatial index grid
+};
+
+const CACHE_KEY = 'urbanrpg.roads.v1';
+const WALKABLE =
+  'footway|pedestrian|path|living_street|residential|service|unclassified|tertiary|tertiary_link|secondary|secondary_link|primary|primary_link|cycleway|steps|road';
+
+/** A polyline as flat [lat, lon, lat, lon, ...]. */
+type Line = number[];
+interface RoadData {
+  center: { lat: number; lon: number };
+  time: number;
+  lines: Line[];
+}
+
+export function buildRoadQuery(lat: number, lon: number, r = ROADS.radius): string {
+  return `[out:json][timeout:20];
+way["highway"~"^(${WALKABLE})$"]["access"!~"^(private|no)$"](around:${r},${lat.toFixed(6)},${lon.toFixed(6)});
+out geom qt;`;
+}
+
+export function parseRoads(json: any): Line[] {
+  const lines: Line[] = [];
+  for (const el of json?.elements ?? []) {
+    if (el.type !== 'way' || !Array.isArray(el.geometry) || el.geometry.length < 2) continue;
+    const l: Line = [];
+    for (const g of el.geometry) l.push(Math.round(g.lat * 1e6) / 1e6, Math.round(g.lon * 1e6) / 1e6);
+    lines.push(l);
+  }
+  return lines;
+}
+
+// ---------- spatial index in local metres ----------
+
+interface Seg { ax: number; ay: number; bx: number; by: number }
+
+export class RoadIndex {
+  private cells = new Map<string, Seg[]>();
+  private lat0: number;
+  private lon0: number;
+  private kx: number;
+  private ky = 111_320;
+  readonly segments: number;
+
+  constructor(readonly center: { lat: number; lon: number }, lines: Line[]) {
+    this.lat0 = center.lat;
+    this.lon0 = center.lon;
+    this.kx = 111_320 * Math.cos((center.lat * Math.PI) / 180);
+    let n = 0;
+    for (const l of lines) {
+      for (let i = 0; i + 3 < l.length; i += 2) {
+        const [ax, ay] = this.xy(l[i], l[i + 1]);
+        const [bx, by] = this.xy(l[i + 2], l[i + 3]);
+        const s = { ax, ay, bx, by };
+        const c = ROADS.cell;
+        const pad = ROADS.offroad + 2;
+        for (let cx = Math.floor((Math.min(ax, bx) - pad) / c); cx <= Math.floor((Math.max(ax, bx) + pad) / c); cx++) {
+          for (let cy = Math.floor((Math.min(ay, by) - pad) / c); cy <= Math.floor((Math.max(ay, by) + pad) / c); cy++) {
+            const k = `${cx},${cy}`;
+            const arr = this.cells.get(k);
+            if (arr) arr.push(s);
+            else this.cells.set(k, [s]);
+          }
+        }
+        n++;
+      }
+    }
+    this.segments = n;
+  }
+
+  private xy(lat: number, lon: number): [number, number] {
+    return [(lon - this.lon0) * this.kx, (lat - this.lat0) * this.ky];
+  }
+
+  /** Nearest point on a way within about one grid cell (40 m), or null if none is that close. */
+  nearest(p: { lat: number; lon: number }): { dist: number; lat: number; lon: number; bearing: number } | null {
+    const [x, y] = this.xy(p.lat, p.lon);
+    const cx = Math.floor(x / ROADS.cell);
+    const cy = Math.floor(y / ROADS.cell);
+    let best: { dist: number; x: number; y: number; s: Seg } | null = null;
+    const scan = (segs: Seg[] | undefined) => {
+      for (const s of segs ?? []) {
+        const dx = s.bx - s.ax;
+        const dy = s.by - s.ay;
+        const len2 = dx * dx + dy * dy;
+        const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - s.ax) * dx + (y - s.ay) * dy) / len2)) : 0;
+        const qx = s.ax + t * dx;
+        const qy = s.ay + t * dy;
+        const d = Math.hypot(x - qx, y - qy);
+        if (!best || d < best.dist) best = { dist: d, x: qx, y: qy, s };
+      }
+    };
+    // own cell holds every way within `offroad`; neighbours only matter for groups off the network
+    scan(this.cells.get(`${cx},${cy}`));
+    if (!best || (best as { dist: number }).dist > ROADS.offroad) {
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (i || j) scan(this.cells.get(`${cx + i},${cy + j}`));
+    }
+    const b = best as { dist: number; x: number; y: number; s: Seg } | null;
+    if (!b) return null;
+    return {
+      dist: b.dist,
+      lat: this.lat0 + b.y / this.ky,
+      lon: this.lon0 + b.x / this.kx,
+      // compass bearing of the segment (0 = north), radians
+      bearing: Math.atan2(b.s.bx - b.s.ax, b.s.by - b.s.ay),
+    };
+  }
+
+  /** True when p is on (or close enough to) a walkable way. */
+  walkable(p: { lat: number; lon: number }): boolean {
+    const n = this.nearest(p);
+    return !!n && n.dist <= ROADS.offroad;
+  }
+}
+
+// ---------- loading / caching ----------
+
+let index: RoadIndex | null = null;
+let loading = false;
+let failedAt = 0;
+
+function readCache(): RoadData | null {
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null');
+    return c && Array.isArray(c.lines) && c.center ? c : null;
+  } catch {
+    return null;
+  }
+}
+
+function usable(d: { center: { lat: number; lon: number } }, at: { lat: number; lon: number }): boolean {
+  return distance(d.center, at) < ROADS.refetchDist;
+}
+
+/** The road index around `at`, if any is loaded (null = enemies wander freely). */
+export function roadsNear(at: { lat: number; lon: number }): RoadIndex | null {
+  if (index && distance(index.center, at) < ROADS.radius - 250) return index;
+  return null;
+}
+
+/** Test hook. */
+export function setRoads(center: { lat: number; lon: number } | null, lines: Line[] = []): void {
+  index = center ? new RoadIndex(center, lines) : null;
+}
+
+/** Makes sure ways around `at` are loaded: from cache, else from Overpass (quietly, in background). */
+export function ensureRoads(at: { lat: number; lon: number }, online: boolean, now = Date.now()): void {
+  if (index && usable(index, at)) return;
+  const c = readCache();
+  if (c && usable(c, at) && (now - c.time < ROADS.ttl || !online)) {
+    index = new RoadIndex(c.center, c.lines);
+    return;
+  }
+  if (!online || loading || now - failedAt < ROADS.retryMs) {
+    // keep whatever we have if it still covers us, stale cache included
+    if (!index && c && usable(c, at)) index = new RoadIndex(c.center, c.lines);
+    return;
+  }
+  loading = true;
+  const center = { lat: at.lat, lon: at.lon };
+  void (async () => {
+    const q = buildRoadQuery(center.lat, center.lon);
+    for (const url of endpointOrder()) {
+      try {
+        const lines = parseRoads(await query(url, q));
+        index = new RoadIndex(center, lines);
+        try {
+          localStorage.setItem(CACHE_KEY, JSON.stringify({ center, time: Date.now(), lines } satisfies RoadData));
+        } catch {
+          // storage full: keep them in memory only
+        }
+        loading = false;
+        return;
+      } catch (e) {
+        console.warn(e);
+      }
+    }
+    failedAt = Date.now();
+    loading = false;
+  })();
+}
