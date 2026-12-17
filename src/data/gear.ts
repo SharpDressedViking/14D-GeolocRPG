@@ -54,7 +54,7 @@ export const DROP_ODDS: Record<'overworld' | 'boss', { rarity: Rarity; p: number
   ],
 };
 /** Chance that a won fight drops a piece of gear: normal fights / fights with a boss. */
-export const GEAR_DROP_CHANCE = { overworld: 0.03, boss: 0.25 };
+export const GEAR_DROP_CHANCE = { overworld: 0.05, boss: 0.25 };
 
 /** Max pieces of equipment in the bag (equipped items don't count). Drops beyond it are sold on the spot. */
 export const GEAR_BAG_MAX = 30;
