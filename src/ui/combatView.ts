@@ -5,6 +5,7 @@ import {
   type Action, type Battle, type Combatant,
 } from '../combat';
 import { ABILITIES } from '../data/classes';
+import { ENEMIES } from '../data/enemies';
 import { ITEMS } from '../data/items';
 import type { StatusId } from '../types';
 import { bar, h } from './dom';
@@ -25,7 +26,7 @@ function statusIcons(c: Combatant): HTMLElement {
 
 function card(app: App, b: Battle, c: Combatant, selectable: boolean): HTMLElement {
   const cur = current(b);
-  const cls = ['fighter', c.side, alive(c) ? '' : 'ko', cur?.key === c.key && b.phase !== 'over' ? 'active' : '', selectable ? 'selectable' : '']
+  const cls = ['fighter', c.side, isBoss(c) ? 'boss' : '', alive(c) ? '' : 'ko', cur?.key === c.key && b.phase !== 'over' ? 'active' : '', selectable ? 'selectable' : '']
     .filter(Boolean)
     .join(' ');
   const onclick = selectable && menu.kind === 'target' ? () => pickTarget(app, c.key) : undefined;
@@ -38,6 +39,7 @@ function card(app: App, b: Battle, c: Combatant, selectable: boolean): HTMLEleme
   return h(
     'div',
     { class: cls, onclick },
+    isBoss(c) ? h('div', { class: 'f-boss' }, 'BOSS') : null,
     h('div', { class: 'f-icon' }, alive(c) ? c.icon : '💤'),
     h('div', { class: 'f-name' }, c.name, h('span', { class: 'lvl' }, ` Lv${c.level}`)),
     h('div', { class: 'f-speed', title: 'Actions per round (Commuter Reflexes)' }, `⚡ ×${actionsPerRound(c).toFixed(1)}`),
@@ -45,6 +47,20 @@ function card(app: App, b: Battle, c: Combatant, selectable: boolean): HTMLEleme
     ...extra,
     statusIcons(c),
   );
+}
+
+function isBoss(c: Combatant): boolean {
+  const def = c.enemyId ? ENEMIES[c.enemyId] : undefined;
+  return !!(def?.zoneBoss || def?.boss);
+}
+
+/** Enemy cards in display order: a boss stands in the middle of its team. */
+function enemyOrder(list: Combatant[]): Combatant[] {
+  const boss = list.find(isBoss);
+  if (!boss || list.length < 3) return list;
+  const rest = list.filter((e) => e !== boss);
+  const mid = Math.floor(list.length / 2);
+  return [...rest.slice(0, mid), boss, ...rest.slice(mid)];
 }
 
 /** Who acts next: the current actor, then the planned turns. Fast fighters show up more than once. */
@@ -86,7 +102,7 @@ export function renderCombat(app: App, el: HTMLElement, b: Battle): void {
   }
   const targeting = menu.kind === 'target' ? menu.side : null;
 
-  const enemies = h('div', { class: 'side enemies' }, b.enemies.map((e) => card(app, b, e, targeting === 'enemy' && alive(e))));
+  const enemies = h('div', { class: 'side enemies' }, enemyOrder(b.enemies).map((e) => card(app, b, e, targeting === 'enemy' && alive(e))));
   const partyEl = h('div', { class: 'side party' }, b.party.map((c) => card(app, b, c, targeting === 'party' && alive(c))));
   const log = h('div', { class: 'combat-log' }, b.log.slice(-12).map((l, i, arr) => h('div', { class: i === arr.length - 1 ? 'last' : '' }, l)));
 

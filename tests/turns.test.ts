@@ -48,3 +48,40 @@ describe('companion growth', () => {
     expect(loaded.companions[0].attrs).toEqual(before);
   });
 });
+
+describe('Skip the Queue', () => {
+  it('gives an extra turn on every use, but not from the extra turn itself', () => {
+    const s = newGame('T', 'rogue');
+    s.player.attrs.reflexes = 60; // acts ~2x per round: two uses can fall in the same round
+    s.player.talents.push('skipQueue');
+    s.player.cur.dignity = 9999;
+    s.player.cur.caffeine = 9999;
+    const b = startBattle(s, [{ id: 'pigeon', level: 1 }]);
+    b.enemies[0].hp = b.enemies[0].maxHp = 1e6;
+    let uses = 0;
+    for (let i = 0; i < 40 && !b.outcome; i++) {
+      if (b.phase !== 'input') { stepAuto(b, s); continue; }
+      // Skip the Queue on every normal turn, plain attack on the extra turn it gives.
+      if (b.bonusTurn === 'p0') act(b, s, { type: 'attack', target: 'e0' });
+      else { act(b, s, { type: 'ability', id: 'skipQueue', target: 'e0' }); uses++; }
+    }
+    const granted = b.log.filter((l) => l.includes('slips to the front')).length;
+    expect(uses).toBeGreaterThanOrEqual(3);
+    expect(granted).toBe(uses);
+    expect(b.log.some((l) => l.includes('no extra turn'))).toBe(false);
+  });
+
+  it('cannot chain from the extra turn', () => {
+    const s = newGame('T', 'rogue');
+    s.player.talents.push('skipQueue');
+    s.player.cur.dignity = 9999;
+    s.player.cur.caffeine = 9999;
+    const b = startBattle(s, [{ id: 'pigeon', level: 1 }]);
+    b.enemies[0].hp = b.enemies[0].maxHp = 1e6;
+    while (b.phase !== 'input') stepAuto(b, s);
+    act(b, s, { type: 'ability', id: 'skipQueue', target: 'e0' });
+    expect(current(b)!.key).toBe('p0');
+    act(b, s, { type: 'ability', id: 'skipQueue', target: 'e0' });
+    expect(b.log.some((l) => l.includes('no extra turn'))).toBe(true);
+  });
+});

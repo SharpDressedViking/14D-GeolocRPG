@@ -72,7 +72,7 @@ const LIST: TalentDef[] = [
 
   // ---------- Self-Checkout Rogue (left: Audacity, toward Barbarian; right: Commuter Reflexes, toward Cleric)
   T('rogue', 1, undefined, 'unexpectedItem', 'Unexpected Item in Bagging Area', 'Light damage and steals a few coins (sometimes an item).', { cost: { caffeine: 6 }, target: 'enemy', type: 'physical', scale: 'audacity' }),
-  T('rogue', 2, 'unexpectedItem', 'skipQueue', 'Skip the Queue', 'Quick hit, then act again right away (once per round).', { cost: { caffeine: 10 }, target: 'enemy', type: 'physical', scale: 'audacity' }),
+  T('rogue', 2, 'unexpectedItem', 'skipQueue', 'Skip the Queue', 'Quick hit, then act again right away (not from the extra turn itself).', { cost: { caffeine: 10 }, target: 'enemy', type: 'physical', scale: 'audacity' }),
   T('rogue', 3, 'skipQueue', 'cartRam', 'Shopping Cart Ram', 'Heavy hit based on Commuter Reflexes, high critical chance.', { cost: { caffeine: 14 }, target: 'enemy', type: 'physical', scale: 'reflexes' }),
   T('rogue', 4, 'cartRam', 'clearanceSale', 'Clearance Sale', 'Hits every enemy, harder the more they are already hurt.', { cost: { caffeine: 16 }, target: 'allEnemies', type: 'physical', scale: 'reflexes' }),
   T('rogue', 4, 'cartRam', 'fakeReceipt', 'Fake Receipt', 'After you dodge, your next hit is critical.'),

@@ -184,6 +184,12 @@ h1, h2, h3 { margin: 0; }
   padding: 6px; display: flex; flex-direction: column; gap: 3px; transition: transform 0.15s; }
 .fighter.enemy .f-icon { font-size: 34px; }
 .fighter.party .f-icon { font-size: 20px; }
+.fighter.enemy.boss { flex: 1.5 1 0; min-width: 110px; max-width: 220px; border-color: #c9a227; background: rgba(70,30,34,0.95); box-shadow: 0 0 10px rgba(201,162,39,0.45); }
+.fighter.enemy.boss .f-icon { font-size: 56px; line-height: 1.1; }
+.fighter.enemy.boss .f-name { font-weight: 700; }
+.f-boss { text-align: center; font-size: 10px; font-weight: 800; letter-spacing: 2px; color: #c9a227; }
+.fighter.enemy.boss.active { border-color: var(--accent); }
+.fighter.enemy.boss.selectable { border-color: #fff; }
 .f-icon { text-align: center; }
 .f-name { font-size: 12px; font-weight: 700; line-height: 1.2; min-height: 2.4em; }
 .fighter.active { border-color: var(--accent); transform: translateY(-2px); }

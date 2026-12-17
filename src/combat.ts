@@ -97,7 +97,7 @@ export interface Battle {
   skip?: string; // reason the current actor loses its turn
   extraTurn?: string; // key of a combatant that acts again right after this turn (Skip the Queue)
   enemyActed?: boolean; // any enemy has acted yet (for "act first" effects)
-  bonusGiven?: string; // "round:key" of the last extra turn granted: at most one per round each
+  bonusTurn?: string; // key of the combatant whose current turn is an extra one: it can't chain another
   rewards?: Rewards;
 }
 
@@ -470,11 +470,12 @@ function endTurn(b: Battle, s: GameState): void {
     c.acted = (c.acted ?? 0) + 1;
     if (c.side === 'enemy') b.enemyActed = true;
     c.next = b.time + actionDelay(c);
+    b.bonusTurn = undefined;
     if (b.extraTurn === c.key) {
       b.extraTurn = undefined;
       if (alive(c)) {
         c.next = b.time - 0.001; // straight back in, ahead of anyone else
-        b.bonusGiven = `${b.round}:${c.key}`;
+        b.bonusTurn = c.key;
       }
     }
     for (const k of Object.keys(c.statuses) as StatusId[]) {
@@ -740,9 +741,12 @@ function useAbility(b: Battle, s: GameState, actor: Combatant, ch: Character, id
     }
     case 'skipQueue':
       hit(b, actor, t, 0.9, sc);
-      if (b.bonusGiven !== `${b.round}:${actor.key}`) {
+      // Works on every use, except during the extra turn it just gave (no endless chains).
+      if (b.bonusTurn !== actor.key) {
         b.extraTurn = actor.key;
         say(b, `${actor.name} slips to the front of the queue.`);
+      } else {
+        say(b, `${actor.name} is already at the front: no extra turn this time.`);
       }
       break;
     case 'cartRam':
