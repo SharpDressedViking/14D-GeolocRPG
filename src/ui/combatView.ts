@@ -65,8 +65,9 @@ function openStatusLegend(c: Combatant, picked: StatusId, battle: Battle | null 
   const ids = Object.keys(c.statuses) as StatusId[];
   const turnsText = (id: StatusId) => {
     if (id === 'stunned') return 'next turn';
+    // Statuses tick down at the end of the holder's own turns.
     const n = c.statuses[id] ?? 0;
-    return `${n} turn${n === 1 ? '' : 's'} left`;
+    return n === 1 ? 'ends after their next turn' : `ends after ${n} more of their turns`;
   };
   const wrap = h(
     'div',

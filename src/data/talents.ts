@@ -60,7 +60,7 @@ const T = (
 const LIST: TalentDef[] = [
   // ---------- Traffic Barbarian (left: Thick Skin, toward Warrior; right: Audacity, toward Rogue)
   T('barbarian', 1, undefined, 'roadRage', 'Road Rage', 'Huge damage. Costs some Dignity.', { cost: { caffeine: 15, dignityPct: 10 }, target: 'enemy', type: 'physical', scale: 'audacity' }),
-  T('barbarian', 2, 'roadRage', 'doubleParking', 'Double Parking', 'Draws enemy attacks, takes 40% less damage for 3 turns.', { cost: { caffeine: 10 }, target: 'self' }),
+  T('barbarian', 2, 'roadRage', 'doubleParking', 'Double Parking', 'Draws enemy attacks and takes 40% less damage until the end of your 2nd turn after this one.', { cost: { caffeine: 10 }, target: 'self' }),
   T('barbarian', 3, 'doubleParking', 'bullBar', 'Bull Bar', 'Enemies that hit you take a little damage back.'),
   T('barbarian', 4, 'bullBar', 'towTruck', 'Tow Truck', 'Some damage; the enemy is towed away and loses its next turn (80%).', { cost: { caffeine: 14 }, target: 'enemy', type: 'physical', scale: 'audacity' }),
   T('barbarian', 3, 'doubleParking', 'insuranceFraud', 'Insurance Fraud', 'Below 25% Dignity you take 20% less damage.'),
@@ -119,10 +119,10 @@ const LIST: TalentDef[] = [
   T('wizard', 4, 'pivotTable', 'macroEnabled', 'Macro Enabled', '20% of the time an ability costs nothing.'),
 
   // ---------- Keyboard Warrior (left: Bureaucratese, toward Wizard; right: Thick Skin, toward Barbarian)
-  T('warrior', 1, undefined, 'wellActually', 'Well, Actually', 'Mental damage based on Thick Skin; enemies must attack you next round.', { cost: { caffeine: 6 }, target: 'enemy', type: 'mental', scale: 'thickSkin' }),
+  T('warrior', 1, undefined, 'wellActually', 'Well, Actually', 'Mental damage based on Thick Skin; enemies must attack you until the end of your next turn.', { cost: { caffeine: 6 }, target: 'enemy', type: 'mental', scale: 'thickSkin' }),
   T('warrior', 2, 'wellActually', 'source', 'Source?', 'Small mental damage + Embarrassed (takes +25% damage).', { cost: { patience: 8 }, target: 'enemy', type: 'mental', scale: 'bureaucratese' }),
   T('warrior', 3, 'source', 'wallOfText', 'Wall of Text', 'Mental damage that grows every time you repeat it in a fight.', { cost: { caffeine: 12 }, target: 'enemy', type: 'mental', scale: 'bureaucratese' }),
-  T('warrior', 4, 'wallOfText', 'commentWar', 'Comment Section War', 'All enemies must attack you for 2 rounds; -10% damage taken per enemy.', { cost: { caffeine: 16 }, target: 'self' }),
+  T('warrior', 4, 'wallOfText', 'commentWar', 'Comment Section War', 'All enemies must attack you until the end of your 2nd turn after this one; -10% damage taken per enemy (max -40%).', { cost: { caffeine: 16 }, target: 'self' }),
   T('warrior', 4, 'wallOfText', 'doxxing', 'Doxxing Threat', 'The enemy deals 30% less damage for 3 turns.', { cost: { patience: 12 }, target: 'enemy' }),
   T('warrior', 2, 'wellActually', 'blockedReported', 'Blocked & Reported', '-15% damage taken.'),
   T('warrior', 3, 'blockedReported', 'neverWrong', 'Never Wrong', 'Immune to Exhaustion and Embarrassed.'),
