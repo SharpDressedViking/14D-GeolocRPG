@@ -108,6 +108,20 @@ const DEFAULT_REST: RestProfile = { label: 'Rest', tiers: [
   { id: 'full', name: 'Full Rest', costPerLevel: 25, restore: r(1, 1, 1) },
 ] };
 
+/** How many rest options a tavern serves (fixed per place): rarest first, the last gets the rest. */
+export const REST_MENU_ODDS: { size: number; p: number }[] = [
+  { size: 3, p: 0.35 },
+  { size: 1, p: 0.25 },
+  { size: 2, p: 0.4 },
+];
+
+/** Companions for hire at a tavern each time its offers refresh (every 2 h): often nobody. */
+export const HIRE_ODDS: { n: number; p: number }[] = [
+  { n: 2, p: 0.1 },
+  { n: 1, p: 0.4 },
+  { n: 0, p: 0.5 },
+];
+
 export function restProfile(kind?: string): RestProfile {
   return (kind && REST_PROFILES[kind]) || DEFAULT_REST;
 }

@@ -6,9 +6,9 @@ import { localDay } from '../walk';
 import { TRAVEL_EVENTS, type TravelEvent } from '../data/events';
 import { ITEMS, shopStock, type ItemKind } from '../data/items';
 import { GEAR_BAG_MAX, RARITIES } from '../data/gear';
-import { affixRows, affixText, armorerGear, bagFull, gearDef, gearLabel, gearSellPrice, isGearItem } from '../gear';
+import { affixRows, affixText, armorerGear, bagFull, rollCascade, gearDef, gearLabel, gearSellPrice, isGearItem } from '../gear';
 import { STATS } from '../data/stats';
-import { COOLDOWNS_MS, PLACES } from '../data/places';
+import { COOLDOWNS_MS, HIRE_ODDS, PLACES } from '../data/places';
 import { GUILD_BONUS, QUEST_GIVERS, SHOP_PROFILES } from '../data/subtypes';
 import { ENEMIES } from '../data/enemies';
 import { ZONE_RULES } from '../data/zones';
@@ -16,12 +16,12 @@ import { SPAWN } from '../spawns';
 import { zoneTheme } from '../zones';
 import { canDrinkTapWater, rest, restAmounts, restCost, restTiers, TAP_WATER } from '../rest';
 import { resetTips } from '../tutorial';
-import { generateQuestOffers, questStatus, turnInQuests } from '../quests';
+import { generateQuestOffers, questBonusText, questStatus, turnInQuests } from '../quests';
 import {
   addLog, deserialize, isHumiliated, MAX_ACTIVE_QUESTS, maxCompanions, onCooldown, partyDiscount, party, save, serialize, setCooldown, wipeSave,
 } from '../state';
-import type { AttrId, Attributes, Character, GameState, Gear, Poi, Spawn, TavernOffer, Zone } from '../types';
-import { chance, distance, formatDistance, formatDuration, pick, randInt, uid } from '../util';
+import type { AttrId, Attributes, Character, GameState, Gear, Poi, Quest, Spawn, TavernOffer, Zone } from '../types';
+import { chance, distance, formatDistance, formatDuration, pick, uid } from '../util';
 import { statRows } from './classCard';
 import { openTalents } from './talents';
 import { TALENTS } from '../data/talents';
@@ -177,20 +177,20 @@ function restSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
     toast(`${name}. Party rested.`);
     reopen();
   };
-  const buttons: HTMLElement[] = restTiers(poi.kind).map((t) => {
+  const buttons: HTMLElement[] = restTiers(poi.kind, poi.id).map((t) => {
     const cost = restCost(s, t);
     const amt = restAmounts(t);
     const summary = RESOURCES.map((r) => `${icons[r]}+${Math.round(amt[r] * 100)}%`).join(' ');
     return h(
       'button',
-      { class: 'btn list', disabled: s.coins < cost, onclick: () => rest(s, poi.kind, t.id) && done(t.name) },
+      { class: 'btn list', disabled: s.coins < cost, onclick: () => rest(s, poi.kind, t.id, poi.id) && done(t.name) },
       h('b', null, `${t.name} · 🪙 ${cost}`),
       h('small', null, summary),
     );
   });
-  if (canDrinkTapWater(s, poi.kind)) {
+  if (canDrinkTapWater(s, poi.kind, poi.id)) {
     buttons.push(
-      h('button', { class: 'btn list', onclick: () => rest(s, poi.kind, TAP_WATER.id) && done(TAP_WATER.name) },
+      h('button', { class: 'btn list', onclick: () => rest(s, poi.kind, TAP_WATER.id, poi.id) && done(TAP_WATER.name) },
         h('b', null, `${TAP_WATER.name} · free`), h('small', null, `🎩+${TAP_WATER.dignity * 100}% (for when you're broke)`)),
     );
   }
@@ -204,7 +204,7 @@ function tavernOffer(app: App, poi: Poi): TavernOffer {
   let offer = s.tavernOffers[poi.id];
   if (!offer || offer.expires < now) {
     const isTavern = poi.type === 'tavern';
-    const n = isTavern ? randInt(1, 2) : 0;
+    const n = isTavern ? rollCascade(HIRE_ODDS.map((o) => ({ value: o.n, p: o.p }))) : 0;
     offer = {
       expires: now + COOLDOWNS_MS.tavernOffers,
       companions: Array.from({ length: n }, () => randomCompanion(s.player.level)),
@@ -230,7 +230,7 @@ function handInSection(app: App, reopen: () => void, at?: Poi): HTMLElement {
         onclick: () => {
           const msgs = turnInQuests(s, at);
           for (const m of msgs) addLog(s, m);
-          toast(msgs.filter((m) => m.startsWith('Quest reward') || m.includes('level')).join(' ') || 'Done.');
+          toast(msgs.filter((m) => m.startsWith('Quest reward') || m.startsWith('Bonus') || m.includes('level')).join(' ') || 'Done.');
           reopen();
         },
       },
@@ -251,6 +251,7 @@ function questBoard(app: App, poi: Poi, reopen: () => void): HTMLElement {
           h('b', null, q.title),
           h('p', null, q.text),
           h('div', { class: 'muted' }, `Reward: 🪙 ${q.rewardCoins} · ⭐ ${q.rewardXp} XP`),
+          questBonusLine(q),
           h(
             'button',
             {
@@ -560,6 +561,15 @@ function slotButton(app: App, c: Character, slot: 'weapon' | 'accessory'): HTMLE
   );
 }
 
+/** Rare extra reward on a quest card: gear shown in full (rarity, suffixes), companions by name and class. */
+function questBonusLine(q: Quest): HTMLElement | null {
+  const b = q.bonus;
+  if (!b) return null;
+  if (b.kind === 'gear') return h('div', { class: 'quest-bonus' }, h('small', null, '🎁 Bonus reward'), gearBlock(b.gear));
+  return h('div', { class: 'quest-bonus' }, h('small', null, '🎁 Bonus reward'), h('div', null, questBonusText(b)),
+    h('div', { class: 'muted' }, 'If your party is full, they leave a finder\'s fee instead.'));
+}
+
 /** Coloured rarity tag (rarity is never part of the item name). */
 export function rarityTag(g: Gear): HTMLElement {
   const r = RARITIES[g.rarity];
@@ -718,6 +728,7 @@ export function openQuests(app: App): void {
             h('p', null, q.text),
             h('div', { class: 'quest-status' }, questStatus(q)),
             h('div', { class: 'muted' }, `Reward: 🪙 ${q.rewardCoins} · ⭐ ${q.rewardXp} XP`),
+          questBonusLine(q),
             h('button', {
               class: 'btn ghost small',
               onclick: () => {

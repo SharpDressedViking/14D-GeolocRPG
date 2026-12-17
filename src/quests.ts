@@ -3,9 +3,13 @@ import { ENEMIES, enemiesForLevel } from './data/enemies';
 import { PLACES } from './data/places';
 import { QUEST_TEXTS, QUEST_TITLES } from './data/text';
 import { DELIVERY_CARGO, GUILD_BONUS, QUEST_GIVERS } from './data/subtypes';
-import { gainXp, questCoinMult } from './character';
-import { party } from './state';
-import type { GameState, PlaceType, Poi, Quest, QuestKind } from './types';
+import { autoSpend, createCharacter, gainXp, questCoinMult, recruitCost } from './character';
+import { CLASSES } from './data/classes';
+import { DROP_ODDS } from './data/gear';
+import { EPITHETS, FIRST_NAMES } from './data/text';
+import { DROP_POOL, gearLabel, grantGear, makeGear, rollCascade } from './gear';
+import { maxCompanions, party } from './state';
+import type { ClassId, GameState, PlaceType, Poi, Quest, QuestBonus, QuestKind } from './types';
 import { distance, formatDistance, pick, randInt, shuffle, uid } from './util';
 
 const ERRAND_TYPES: PlaceType[] = ['tavern', 'emporium', 'alchemist', 'armorer', 'travel', 'guild'];
@@ -113,6 +117,43 @@ export function questKindOrder(giverKind?: string): QuestKind[] {
   return out;
 }
 
+/** Chance that an offered quest also promises a piece of gear / a companion (checked in this order). */
+export const QUEST_BONUS_ODDS = { gear: 0.06, companion: 0.02 };
+
+/** Rare extra reward for a quest on the board. Gear uses the boss drop table (Standard or better). */
+export function rollQuestBonus(level: number, rng: () => number = Math.random): QuestBonus | undefined {
+  const r = rng();
+  if (r < QUEST_BONUS_ODDS.gear) {
+    const rarity = rollCascade(DROP_ODDS.boss.map((o) => ({ value: o.rarity, p: o.p })), rng);
+    return { kind: 'gear', gear: makeGear(pick(DROP_POOL), rarity, level, undefined, rng) };
+  }
+  if (r < QUEST_BONUS_ODDS.gear + QUEST_BONUS_ODDS.companion) {
+    return { kind: 'companion', name: `${pick(FIRST_NAMES)} ${pick(EPITHETS)}`, classId: pick(Object.keys(CLASSES) as ClassId[]) };
+  }
+  return undefined;
+}
+
+/** One line for the quest card. */
+export function questBonusText(b: QuestBonus): string {
+  if (b.kind === 'gear') return gearLabel(b.gear);
+  return `${CLASSES[b.classId].icon} ${b.name} (${CLASSES[b.classId].name}) joins the party`;
+}
+
+/** Hands over a quest's bonus. A companion who can't fit in the party leaves a finder's fee instead. */
+function grantBonus(s: GameState, b: QuestBonus): string {
+  if (b.kind === 'gear') return `Bonus: ${grantGear(s, b.gear)}.`;
+  const c = createCharacter(b.name, b.classId, s.player.level);
+  autoSpend(c);
+  if (s.companions.length < maxCompanions(s)) {
+    s.companions.push(c);
+    return `Bonus: ${b.name} (${CLASSES[b.classId].name}) joined the party!`;
+  }
+  const fee = Math.round(recruitCost(c) / 2);
+  s.coins += fee;
+  noteCoins(s, fee);
+  return `Bonus: ${b.name} wanted to join, but your party is full. They left a finder's fee: +${fee} coins.`;
+}
+
 export function generateQuestOffers(from: Poi, pois: Poi[], level: number, n = 2): Quest[] {
   const kinds = questKindOrder(from.kind);
   const out: Quest[] = [];
@@ -122,6 +163,10 @@ export function generateQuestOffers(from: Poi, pois: Poi[], level: number, n = 2
     if (q) out.push(q);
   }
   if (out.length === 0) out.push(makeQuest('pestControl', from, pois, level)!);
+  for (const q of out) {
+    const b = rollQuestBonus(level);
+    if (b) q.bonus = b;
+  }
   return out;
 }
 
@@ -211,6 +256,7 @@ function complete(s: GameState, q: Quest, headline: string, mult = { coins: 1, x
   noteCoins(s, coins);
   s.journal.questsDone++;
   for (const c of party(s)) if (c.cur.dignity > 0) msgs.push(...gainXp(c, xp));
+  if (q.bonus) msgs.push(grantBonus(s, q.bonus));
   q.done = true;
   return msgs;
 }

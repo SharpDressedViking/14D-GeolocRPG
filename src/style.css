@@ -157,6 +157,7 @@ h1, h2, h3 { margin: 0; }
 .quest-card, .recruit, .party-card { background: var(--panel); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 8px; }
 .quest-card p { margin: 4px 0; }
 .quest-card.done { border: 1px solid var(--good); }
+.quest-bonus { margin-top: 6px; padding: 6px 8px; border: 1px dashed var(--good); border-radius: var(--radius); }
 .quest-status { color: var(--accent); font-weight: 600; margin: 4px 0; }
 .member-name { font-weight: 700; margin-bottom: 4px; }
 .member-bars { display: flex; gap: 4px; }

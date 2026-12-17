@@ -108,8 +108,13 @@ export interface Quest {
   // errands
   placeType?: PlaceType;
   visited?: string[];
+  /** Rare extra reward, rolled when the quest is offered (shown on the board). */
+  bonus?: QuestBonus;
   done: boolean;
 }
+
+/** Gear is rolled up front; a companion is only a name and class, built at the party's level on hand-in. */
+export type QuestBonus = { kind: 'gear'; gear: Gear } | { kind: 'companion'; name: string; classId: ClassId };
 
 export interface TavernOffer {
   expires: number;

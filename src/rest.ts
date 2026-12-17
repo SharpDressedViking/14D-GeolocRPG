@@ -1,12 +1,23 @@
 import { maxStats, RESOURCES } from './character';
-import { restProfile, type RestTier } from './data/places';
+import { restProfile, REST_MENU_ODDS, type RestTier } from './data/places';
+import { rollCascade, seededRng } from './gear';
 export type { RestTier };
 import { addLog, party, partyDiscount } from './state';
 import type { GameState, ResourceId } from './types';
 
-/** Paid rest at taverns: the menu depends on the kind of place (data/places.ts REST_PROFILES). */
-export function restTiers(kind: string | undefined): RestTier[] {
-  return restProfile(kind).tiers;
+/**
+ * Paid rest at taverns: the menu depends on the kind of place (data/places.ts REST_PROFILES).
+ * With a place id, not every place serves every option: the menu size (1-3 options) and which ones
+ * are fixed per place (seeded by its id), so a given café always has the same menu.
+ */
+export function restTiers(kind: string | undefined, poiId?: string): RestTier[] {
+  const all = restProfile(kind).tiers;
+  if (!poiId) return [...all];
+  const rng = seededRng(`menu|${poiId}`);
+  const n = rollCascade(REST_MENU_ODDS.map((o) => ({ value: o.size, p: o.p })), rng);
+  const keep = [...all];
+  while (keep.length > n) keep.splice(Math.floor(rng() * keep.length), 1);
+  return keep;
 }
 /** Free fallback when you can't afford anything, so you are never stuck. */
 export const TAP_WATER = { id: 'water', name: 'Tap Water', dignity: 0.1 };
@@ -23,20 +34,20 @@ export function restAmounts(t: RestTier): Record<ResourceId, number> {
 }
 
 /** Tap Water is offered when you can't afford the cheapest thing on this place's menu. */
-export function canDrinkTapWater(s: GameState, kind?: string): boolean {
-  return s.coins < Math.min(...restTiers(kind).map((t) => restCost(s, t)));
+export function canDrinkTapWater(s: GameState, kind?: string, poiId?: string): boolean {
+  return s.coins < Math.min(...restTiers(kind, poiId).map((t) => restCost(s, t)));
 }
 
 /** Rest the whole party. Ends Humiliation on the spot. Returns false if it can't be afforded. */
-export function rest(s: GameState, kind: string | undefined, tierId: string): boolean {
+export function rest(s: GameState, kind: string | undefined, tierId: string, poiId?: string): boolean {
   let amounts: Record<ResourceId, number>;
   let name: string;
   if (tierId === TAP_WATER.id) {
-    if (!canDrinkTapWater(s, kind)) return false;
+    if (!canDrinkTapWater(s, kind, poiId)) return false;
     amounts = { dignity: TAP_WATER.dignity, caffeine: 0, patience: 0 };
     name = TAP_WATER.name;
   } else {
-    const t = restTiers(kind).find((x) => x.id === tierId);
+    const t = restTiers(kind, poiId).find((x) => x.id === tierId);
     if (!t) return false;
     const cost = restCost(s, t);
     if (s.coins < cost) return false;
