@@ -18,10 +18,81 @@ type Menu =
 
 let menu: Menu = { kind: 'root' };
 let menuFor = '';
+let lastBattle: Battle | null = null;
 
 function statusIcons(c: Combatant): HTMLElement {
   const ids = Object.keys(c.statuses) as StatusId[];
-  return h('div', { class: 'statuses' }, ids.map((id) => h('span', { title: STATUS_INFO[id].name }, STATUS_INFO[id].icon)));
+  return h(
+    'div',
+    { class: 'statuses' },
+    ids.map((id) =>
+      h(
+        'span',
+        {
+          class: 'status-chip',
+          title: STATUS_INFO[id].name,
+          onclick: (ev: Event) => {
+            ev.stopPropagation(); // don't pick the card as a target
+            openStatusLegend(c, id);
+          },
+        },
+        STATUS_INFO[id].icon,
+      ),
+    ),
+  );
+}
+
+function statusDesc(c: Combatant, id: StatusId): string {
+  if (id === 'dugIn' && c.dugIn) return `Damage taken -${Math.round(c.dugIn * 100)}%`;
+  return STATUS_INFO[id].desc;
+}
+
+/** Overlay legend for a fighter's statuses; the tapped one is highlighted. */
+let legendFor: { battle: Battle; key: string; picked: StatusId } | null = null;
+
+export function closeStatusLegend(): void {
+  legendFor = null;
+  document.getElementById('status-legend')?.remove();
+}
+
+function openStatusLegend(c: Combatant, picked: StatusId, battle: Battle | null = lastBattle): void {
+  document.getElementById('status-legend')?.remove();
+  legendFor = battle ? { battle, key: c.key, picked } : null;
+  const close = () => {
+    legendFor = null;
+    wrap.remove();
+  };
+  const ids = Object.keys(c.statuses) as StatusId[];
+  const turnsText = (id: StatusId) => {
+    if (id === 'stunned') return 'next turn';
+    const n = c.statuses[id] ?? 0;
+    return `${n} turn${n === 1 ? '' : 's'} left`;
+  };
+  const wrap = h(
+    'div',
+    { id: 'status-legend', onclick: (ev: Event) => { if (ev.target === wrap) close(); } },
+    h(
+      'div',
+      { class: 'sl-panel' },
+      h('button', { class: 'sl-close', 'aria-label': 'Close', onclick: close }, '✕'),
+      h('div', { class: 'sl-title' }, `${c.icon} ${c.name}`),
+      ids.map((id) =>
+        h(
+          'div',
+          { class: `sl-row${id === picked ? ' picked' : ''}` },
+          h('span', { class: 'sl-icon' }, STATUS_INFO[id].icon),
+          h(
+            'div',
+            { class: 'sl-text' },
+            h('div', { class: 'sl-name' }, STATUS_INFO[id].name, h('span', { class: 'sl-turns' }, ` · ${turnsText(id)}`)),
+            h('div', { class: 'sl-desc' }, statusDesc(c, id)),
+          ),
+        ),
+      ),
+    ),
+  );
+  // Outside #combat so it also sits above the tip card.
+  (document.getElementById('combat')?.parentElement ?? document.body).append(wrap);
 }
 
 function card(app: App, b: Battle, c: Combatant, selectable: boolean): HTMLElement {
@@ -126,6 +197,13 @@ export function renderCombat(app: App, el: HTMLElement, b: Battle): void {
   );
   const logEl = el.querySelector('.combat-log');
   if (logEl) logEl.scrollTop = logEl.scrollHeight;
+  // Keep an open status legend across re-renders, with fresh turn counts; close it when nothing is left to show.
+  lastBattle = b;
+  if (legendFor) {
+    const c = legendFor.battle === b && b.phase !== 'over' ? [...b.party, ...b.enemies].find((x) => x.key === legendFor!.key) : undefined;
+    if (c && Object.keys(c.statuses).length) openStatusLegend(c, legendFor.picked, b);
+    else closeStatusLegend();
+  }
 }
 
 function actionPanel(app: App, b: Battle, actor: Combatant): HTMLElement {

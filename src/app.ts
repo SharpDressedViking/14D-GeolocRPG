@@ -15,7 +15,7 @@ import { $, closeSheet, toast } from './ui/dom';
 import { Gps, keepScreenOn, type Fix, type GpsStatus } from './ui/gps';
 import { GameMap } from './ui/map';
 import { renderHud } from './ui/hud';
-import { renderCombat } from './ui/combatView';
+import { closeStatusLegend, renderCombat } from './ui/combatView';
 import { openBag, openMenu, openParty, openPlace, openQuests, openSpawn, openZone } from './ui/panels';
 import { renderDebug } from './ui/debug';
 import { openJournal } from './ui/journal';
@@ -454,6 +454,7 @@ export class App {
     if (b.spawnId && b.outcome !== 'lose') removeSpawn(this.s, b.spawnId);
     const z = b.zone && findZone(this.s, b.zone.id);
     this.battle = null;
+    closeStatusLegend();
     $('#combat').classList.add('hidden');
     // The map was hidden during the fight: show it as it is now, without enemies rushing into place.
     this.snapNext = true;

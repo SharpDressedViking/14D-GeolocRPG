@@ -24,7 +24,7 @@ export const STATUS_INFO: Record<StatusId, { name: string; icon: string; desc: s
   confused: { name: 'Circular Reference', icon: '🔁', desc: '40% chance to hit itself' },
   poisoned: { name: 'Side Effects', icon: '🤢', desc: 'Loses Dignity every turn' },
   weakened: { name: 'Put in Their Place', icon: '📉', desc: 'Damage dealt -30%' },
-  exposed: { name: 'Exposed', icon: '🔍', desc: 'No defence' },
+  exposed: { name: 'Exposed', icon: '🔍', desc: 'Defence ignored: takes full damage' },
   tagged: { name: 'Security Tag', icon: '🏷️', desc: 'The next attacker gets stuck' },
   dugIn: { name: 'Dug In', icon: '🛡️', desc: 'Damage taken reduced' },
 };
