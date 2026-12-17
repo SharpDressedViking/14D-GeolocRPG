@@ -37,6 +37,25 @@ export const ARMORER_ODDS: { rarity: Rarity; p: number }[] = [
 ];
 export const ARMORER_BRAND_MIN_LEVEL = 5;
 
+/** Drop rarity odds (user, 17/12 22:28), rarest first; the last entry gets the rest. */
+export const DROP_ODDS: Record<'overworld' | 'boss', { rarity: Rarity; p: number }[]> = {
+  overworld: [
+    { rarity: 'numbered', p: 0 },
+    { rarity: 'limited', p: 0.005 },
+    { rarity: 'brand', p: 0.05 },
+    { rarity: 'standard', p: 0.6 },
+    { rarity: 'knockoff', p: 0.345 },
+  ],
+  boss: [
+    { rarity: 'numbered', p: 0.005 },
+    { rarity: 'limited', p: 0.05 },
+    { rarity: 'brand', p: 0.25 },
+    { rarity: 'standard', p: 0.695 },
+  ],
+};
+/** Chance that a won fight drops a piece of gear: normal fights / fights with a boss. */
+export const GEAR_DROP_CHANCE = { overworld: 0.03, boss: 0.25 };
+
 /** Max pieces of equipment in the bag (equipped items don't count). Drops beyond it are sold on the spot. */
 export const GEAR_BAG_MAX = 30;
 

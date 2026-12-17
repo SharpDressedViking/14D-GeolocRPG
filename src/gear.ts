@@ -1,8 +1,8 @@
-import { AFFIXES, AFFIX_IDS, ARMORER_BRAND_MIN_LEVEL, ARMORER_ODDS, GEAR_BAG_MAX, KNOCKOFF, RARITIES, type AffixId, type Rarity } from './data/gear';
+import { AFFIXES, AFFIX_IDS, ARMORER_BRAND_MIN_LEVEL, ARMORER_ODDS, DROP_ODDS, GEAR_BAG_MAX, KNOCKOFF, RARITIES, type AffixId, type Rarity } from './data/gear';
 import { MAX_LEVEL } from './data/classes';
-import { ITEMS, type ItemDef } from './data/items';
+import { GEAR_IDS, ITEMS, type ItemDef } from './data/items';
 import type { Character, GameState, Gear } from './types';
-import { rand, uid } from './util';
+import { pick, rand, uid } from './util';
 
 // ---------- rolling ----------
 
@@ -152,6 +152,15 @@ export function grantItem(s: GameState, id: string): string {
   if (isGearItem(id)) return grantGear(s, makeGear(id, 'standard', s.player.level));
   s.inventory[id] = (s.inventory[id] ?? 0) + 1;
   return `${ITEMS[id].icon} ${ITEMS[id].name}`;
+}
+
+/** Every base item that can drop as equipment. */
+export const DROP_POOL = ['umbrella', 'highlighter', 'keyring', ...GEAR_IDS];
+
+/** A dropped piece: rarity from the drop table, at the player's level. Returns the text to show. */
+export function dropGear(s: GameState, table: keyof typeof DROP_ODDS, pool: string[] = DROP_POOL): string {
+  const rarity = rollCascade(DROP_ODDS[table].map((o) => ({ value: o.rarity, p: o.p })));
+  return grantGear(s, makeGear(pick(pool), rarity, s.player.level));
 }
 
 /** Old saves stored equipment as item ids: turn them into Standard pieces. */

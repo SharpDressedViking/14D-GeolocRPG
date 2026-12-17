@@ -3,7 +3,8 @@ import { anyHas, attackPower, costMult, critChance, damageTakenMult, defense, do
 import { ABILITIES, MAX_LEVEL } from './data/classes';
 import { ENEMIES, enemiesForLevel, enemyScale, type EnemyMove } from './data/enemies';
 import { CONSUMABLE_IDS, GEAR_IDS, ITEMS } from './data/items';
-import { charAffix, grantItem } from './gear';
+import { charAffix, dropGear, grantItem } from './gear';
+import { GEAR_DROP_CHANCE } from './data/gear';
 import { addLog, applyDefeat, party } from './state';
 import type { AttrId, Character, GameState, StatusId } from './types';
 import { chance, pick, rand, randInt } from './util';
@@ -563,10 +564,11 @@ function grantRewards(b: Battle, s: GameState): Rewards {
   for (let i = 0; i < lootRolls; i++) {
     if (chance(b.hostile ? 0.6 : 0.3)) items.push(pick(CONSUMABLE_IDS));
   }
-  if (b.boss && chance(0.25)) items.push(pick(['umbrella', 'highlighter', 'keyring', ...GEAR_IDS]));
+  const gearDrop = chance(b.boss ? GEAR_DROP_CHANCE.boss : GEAR_DROP_CHANCE.overworld);
   s.coins += coins;
   noteCoins(s, coins);
   const loot = items.map((it) => grantItem(s, it));
+  if (gearDrop) loot.push(dropGear(s, b.boss ? 'boss' : 'overworld'));
   const messages: string[] = [];
   for (const c of b.party) {
     if (!c.char || !alive(c)) continue;
@@ -754,7 +756,7 @@ function useAbility(b: Battle, s: GameState, actor: Combatant, ch: Character, id
       s.coins += coins;
       say(b, `${actor.name} pockets ${coins} coins. Nobody saw anything.`);
       if (hasTalent(ch, 'fiveFinger') && chance(0.08)) {
-        say(b, `...and a ${grantItem(s, pick(GEAR_IDS))}!`);
+        say(b, `...and a ${dropGear(s, 'overworld', GEAR_IDS)}!`);
       } else if (chance(0.15)) {
         say(b, `...and a ${grantItem(s, pick(CONSUMABLE_IDS))}.`);
       }

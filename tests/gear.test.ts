@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { attackPower, createCharacter, critChance, effAttrs, maxStats } from '../src/character';
-import { ARMORER_ODDS, GEAR_BAG_MAX } from '../src/data/gear';
+import { ARMORER_ODDS, DROP_ODDS, GEAR_BAG_MAX } from '../src/data/gear';
 import { affixValue, armorerGear, charAffix, grantGear, grantItem, makeGear, rollCascade, seededRng } from '../src/gear';
 import { deserialize, newGame, serialize } from '../src/state';
 
@@ -17,6 +17,23 @@ describe('equipment rarity', () => {
     expect(count.brand / n).toBeCloseTo(0.1, 1);
     expect(count.standard / n).toBeCloseTo(0.55, 1);
     expect(count.knockoff / n).toBeCloseTo(0.35, 1);
+  });
+
+  it('drop tables: overworld never Numbered, boss never Knock-off', () => {
+    const rng = seededRng('drops');
+    const roll = (k: keyof typeof DROP_ODDS) => rollCascade(DROP_ODDS[k].map((o) => ({ value: o.rarity, p: o.p })), rng);
+    const n = 200000;
+    const ow: Record<string, number> = {};
+    const bo: Record<string, number> = {};
+    for (let i = 0; i < n; i++) {
+      const a = roll('overworld'); ow[a] = (ow[a] ?? 0) + 1;
+      const b = roll('boss'); bo[b] = (bo[b] ?? 0) + 1;
+    }
+    expect(ow.numbered).toBeUndefined();
+    expect(bo.knockoff).toBeUndefined();
+    expect(ow.standard / n).toBeCloseTo(0.6, 1);
+    expect(bo.brand / n).toBeCloseTo(0.25, 1);
+    expect(bo.limited / n).toBeCloseTo(0.05, 1);
   });
 
   it('armorer stock is stable for a seed, no Brand Name below level 5', () => {
