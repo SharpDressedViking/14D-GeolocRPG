@@ -59,17 +59,54 @@ export function kindFromTags(tags: Record<string, string>): string | undefined {
   return KIND_LABELS.find(([k, v]) => tags[k] === v && placeTypeFromTags({ [k]: v }) === type)?.[2];
 }
 
-type RestProfile = { label: string; restore: Record<ResourceId, number> };
+/** One option on a tavern's rest menu. `restore` = fraction of max restored per resource; cost scales with level. */
+export interface RestTier {
+  id: 'quick' | 'mid' | 'full';
+  name: string;
+  costPerLevel: number;
+  restore: Record<ResourceId, number>;
+}
+type RestProfile = { label: string; tiers: [RestTier, RestTier, RestTier] };
 
-/** Rest at a tavern: fraction of max restored, by real-world kind. Each kind has a signature resource, but restores everything a bit. */
+const r = (dignity: number, caffeine: number, patience: number): Record<ResourceId, number> => ({ dignity, caffeine, patience });
+
+/**
+ * Rest menu by real-world kind. Every place has a cheap / mid / big option and restores everything a bit,
+ * but each kind leans on its signature resource (Café ☕, Pub 🧘, Restaurant 🎩, Ice cream 🎩🧘, Bar ☕🧘).
+ * Differences are mild on purpose: the top option is a full or near-full rest everywhere.
+ */
 export const REST_PROFILES: Record<string, RestProfile> = {
-  'Café': { label: 'Espresso break', restore: { caffeine: 1, dignity: 0.6, patience: 0.5 } },
-  Bar: { label: 'Espresso break', restore: { caffeine: 1, dignity: 0.6, patience: 0.5 } },
-  Pub: { label: 'Pint and a moan', restore: { patience: 1, dignity: 0.6, caffeine: 0.5 } },
-  Restaurant: { label: 'Proper meal', restore: { dignity: 1, caffeine: 0.6, patience: 0.5 } },
-  'Ice cream': { label: 'Gelato therapy', restore: { dignity: 0.8, patience: 0.8, caffeine: 0.4 } },
+  'Café': { label: 'Café', tiers: [
+    { id: 'quick', name: 'Espresso', costPerLevel: 4, restore: r(0.15, 0.35, 0.1) },
+    { id: 'mid', name: 'Cappuccino & Cornetto', costPerLevel: 11, restore: r(0.35, 0.7, 0.3) },
+    { id: 'full', name: 'Long Lazy Brunch', costPerLevel: 25, restore: r(1, 1, 1) },
+  ] },
+  Bar: { label: 'Bar', tiers: [
+    { id: 'quick', name: 'Espresso at the Counter', costPerLevel: 4, restore: r(0.15, 0.35, 0.1) },
+    { id: 'mid', name: 'Spritz & Crisps', costPerLevel: 11, restore: r(0.3, 0.3, 0.6) },
+    { id: 'full', name: 'Aperitivo That Became Dinner', costPerLevel: 23, restore: r(0.9, 0.8, 1) },
+  ] },
+  Pub: { label: 'Pub', tiers: [
+    { id: 'quick', name: 'Half Pint', costPerLevel: 5, restore: r(0.15, 0.1, 0.35) },
+    { id: 'mid', name: 'Pint and a Moan', costPerLevel: 12, restore: r(0.35, 0.25, 0.7) },
+    { id: 'full', name: 'Pub Quiz Night', costPerLevel: 25, restore: r(1, 1, 1) },
+  ] },
+  Restaurant: { label: 'Restaurant', tiers: [
+    { id: 'quick', name: 'Bread Basket (Free-ish)', costPerLevel: 5, restore: r(0.3, 0.1, 0.15) },
+    { id: 'mid', name: 'Proper Meal', costPerLevel: 13, restore: r(0.7, 0.3, 0.35) },
+    { id: 'full', name: 'Five Courses and a Nap', costPerLevel: 26, restore: r(1, 1, 1) },
+  ] },
+  'Ice cream': { label: 'Gelateria', tiers: [
+    { id: 'quick', name: 'Single Scoop', costPerLevel: 4, restore: r(0.25, 0.05, 0.25) },
+    { id: 'mid', name: 'Two Flavours + Cream', costPerLevel: 10, restore: r(0.5, 0.15, 0.5) },
+    { id: 'full', name: 'Family Tub on a Bench', costPerLevel: 22, restore: r(1, 0.6, 1) },
+  ] },
 };
-const DEFAULT_REST: RestProfile = { label: 'Rest', restore: { dignity: 0.8, caffeine: 0.8, patience: 0.5 } };
+const DEFAULT_REST: RestProfile = { label: 'Rest', tiers: [
+  { id: 'quick', name: 'Quick Snack', costPerLevel: 5, restore: r(0.2, 0.2, 0.15) },
+  { id: 'mid', name: 'Proper Lunch', costPerLevel: 12, restore: r(0.4, 0.4, 0.3) },
+  { id: 'full', name: 'Full Rest', costPerLevel: 25, restore: r(1, 1, 1) },
+] };
 
 export function restProfile(kind?: string): RestProfile {
   return (kind && REST_PROFILES[kind]) || DEFAULT_REST;

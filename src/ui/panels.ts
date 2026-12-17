@@ -6,13 +6,13 @@ import { localDay } from '../walk';
 import { TRAVEL_EVENTS, type TravelEvent } from '../data/events';
 import { gearSummary, ITEMS, shopStock, type ItemDef, type ItemKind } from '../data/items';
 import { STATS } from '../data/stats';
-import { COOLDOWNS_MS, PLACES, restProfile } from '../data/places';
+import { COOLDOWNS_MS, PLACES } from '../data/places';
 import { GUILD_BONUS, QUEST_GIVERS, SHOP_PROFILES } from '../data/subtypes';
 import { ENEMIES } from '../data/enemies';
 import { ZONE_RULES } from '../data/zones';
 import { SPAWN } from '../spawns';
 import { zoneTheme } from '../zones';
-import { canDrinkTapWater, rest, REST_TIERS, restAmounts, restCost, TAP_WATER } from '../rest';
+import { canDrinkTapWater, rest, restAmounts, restCost, restTiers, TAP_WATER } from '../rest';
 import { resetTips } from '../tutorial';
 import { generateQuestOffers, questStatus, turnInQuests } from '../quests';
 import {
@@ -175,9 +175,9 @@ function restSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
     toast(`${name}. Party rested.`);
     reopen();
   };
-  const buttons: HTMLElement[] = REST_TIERS.map((t) => {
+  const buttons: HTMLElement[] = restTiers(poi.kind).map((t) => {
     const cost = restCost(s, t);
-    const amt = restAmounts(poi.kind, t);
+    const amt = restAmounts(t);
     const summary = RESOURCES.map((r) => `${icons[r]}+${Math.round(amt[r] * 100)}%`).join(' ');
     return h(
       'button',
@@ -186,14 +186,14 @@ function restSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
       h('small', null, summary),
     );
   });
-  if (canDrinkTapWater(s)) {
+  if (canDrinkTapWater(s, poi.kind)) {
     buttons.push(
       h('button', { class: 'btn list', onclick: () => rest(s, poi.kind, TAP_WATER.id) && done(TAP_WATER.name) },
         h('b', null, `${TAP_WATER.name} · free`), h('small', null, `🎩+${TAP_WATER.dignity * 100}% (for when you're broke)`)),
     );
   }
   const note = isHumiliated(s) ? h('p', { class: 'muted' }, 'Any rest here ends your Humiliation right away.') : null;
-  return section(`Rest (${restProfile(poi.kind).label})`, note, h('div', { class: 'list-wrap' }, buttons));
+  return section('Rest', note, h('div', { class: 'list-wrap' }, buttons));
 }
 
 function tavernOffer(app: App, poi: Poi): TavernOffer {

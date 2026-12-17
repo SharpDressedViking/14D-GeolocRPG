@@ -1,21 +1,13 @@
 import { maxStats, RESOURCES } from './character';
-import { restProfile } from './data/places';
+import { restProfile, type RestTier } from './data/places';
+export type { RestTier };
 import { addLog, party, partyDiscount } from './state';
 import type { GameState, ResourceId } from './types';
 
-/** Paid rest at taverns. Stronger rest costs more; cost scales with level (a won fight pays ~20 x level). */
-export interface RestTier {
-  id: string;
-  name: string;
-  amount: number; // fraction of max restored for the tavern's signature resource (others by the tavern profile)
-  costPerLevel: number;
+/** Paid rest at taverns: the menu depends on the kind of place (data/places.ts REST_PROFILES). */
+export function restTiers(kind: string | undefined): RestTier[] {
+  return restProfile(kind).tiers;
 }
-
-export const REST_TIERS: RestTier[] = [
-  { id: 'quick', name: 'Quick Espresso', amount: 0.25, costPerLevel: 5 },
-  { id: 'lunch', name: 'Proper Lunch', amount: 0.5, costPerLevel: 12 },
-  { id: 'full', name: 'Full Rest', amount: 1, costPerLevel: 25 },
-];
 /** Free fallback when you can't afford anything, so you are never stuck. */
 export const TAP_WATER = { id: 'water', name: 'Tap Water', dignity: 0.1 };
 
@@ -23,16 +15,16 @@ export function restCost(s: GameState, t: RestTier): number {
   return Math.round(t.costPerLevel * s.player.level * (1 - partyDiscount(s, 'tavern')));
 }
 
-/** Fraction of max restored per resource for a tier at a tavern of this kind. */
-export function restAmounts(kind: string | undefined, t: RestTier): Record<ResourceId, number> {
-  const prof = restProfile(kind);
+/** Fraction of max restored per resource for a tier. */
+export function restAmounts(t: RestTier): Record<ResourceId, number> {
   const out = {} as Record<ResourceId, number>;
-  for (const r of RESOURCES) out[r] = t.amount >= 1 ? 1 : Math.min(1, t.amount * prof.restore[r]);
+  for (const r of RESOURCES) out[r] = Math.min(1, t.restore[r]);
   return out;
 }
 
-export function canDrinkTapWater(s: GameState): boolean {
-  return s.coins < restCost(s, REST_TIERS[0]);
+/** Tap Water is offered when you can't afford the cheapest thing on this place's menu. */
+export function canDrinkTapWater(s: GameState, kind?: string): boolean {
+  return s.coins < Math.min(...restTiers(kind).map((t) => restCost(s, t)));
 }
 
 /** Rest the whole party. Ends Humiliation on the spot. Returns false if it can't be afforded. */
@@ -40,16 +32,16 @@ export function rest(s: GameState, kind: string | undefined, tierId: string): bo
   let amounts: Record<ResourceId, number>;
   let name: string;
   if (tierId === TAP_WATER.id) {
-    if (!canDrinkTapWater(s)) return false;
+    if (!canDrinkTapWater(s, kind)) return false;
     amounts = { dignity: TAP_WATER.dignity, caffeine: 0, patience: 0 };
     name = TAP_WATER.name;
   } else {
-    const t = REST_TIERS.find((x) => x.id === tierId);
+    const t = restTiers(kind).find((x) => x.id === tierId);
     if (!t) return false;
     const cost = restCost(s, t);
     if (s.coins < cost) return false;
     s.coins -= cost;
-    amounts = restAmounts(kind, t);
+    amounts = restAmounts(t);
     name = t.name;
   }
   for (const c of party(s)) {

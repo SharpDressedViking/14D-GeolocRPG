@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { act, alive, rollEncounter, startBattle, stepAuto, walkAway, type Battle } from '../src/combat';
-import { canDrinkTapWater, rest, REST_TIERS } from '../src/rest';
+import { canDrinkTapWater, rest, restTiers } from '../src/rest';
 import { createCharacter, gainXp, maxStats, unlockedAbilities } from './helpers';
 import { autoplay as bot } from './bot';
 import { CLASS_IDS } from '../src/data/classes';
@@ -170,15 +170,20 @@ describe('combat', () => {
     const m = maxStats(s.player);
     applyDefeat(s, Date.now());
     s.coins = 100;
-    expect(canDrinkTapWater(s)).toBe(false);
-    expect(rest(s, 'Pub', 'lunch')).toBe(true);
+    expect(canDrinkTapWater(s, 'Pub')).toBe(false);
+    expect(rest(s, 'Pub', 'mid')).toBe(true);
     expect(s.coins).toBe(100 - 24);
     expect(s.humiliatedUntil).toBeNull();
     expect(s.player.cur.dignity).toBeGreaterThan(0);
-    expect(REST_TIERS.map((t) => t.costPerLevel)).toEqual([...REST_TIERS.map((t) => t.costPerLevel)].sort((a, b) => a - b));
+    for (const kind of ['Café', 'Bar', 'Pub', 'Restaurant', 'Ice cream', undefined]) {
+      const tiers = restTiers(kind);
+      expect(tiers.map((t) => t.id)).toEqual(['quick', 'mid', 'full']);
+      expect(tiers.map((t) => t.costPerLevel)).toEqual([...tiers.map((t) => t.costPerLevel)].sort((a, b) => a - b));
+      for (const t of tiers) for (const v of Object.values(t.restore)) expect(v).toBeGreaterThan(0);
+    }
     s.coins = 3;
     expect(rest(s, 'Pub', 'full')).toBe(false);
-    expect(canDrinkTapWater(s)).toBe(true);
+    expect(canDrinkTapWater(s, 'Pub')).toBe(true);
     s.player.cur.dignity = 0;
     expect(rest(s, 'Pub', 'water')).toBe(true);
     expect(s.player.cur.dignity).toBe(Math.round(m.dignity * 0.1));
@@ -282,7 +287,7 @@ describe('persistence and data', () => {
     expect(byId['node/1']).toMatchObject({ type: 'guild', kind: 'Post office', name: 'Poste Italiane' });
     expect(byId['node/2']).toMatchObject({ type: 'alchemist', kind: 'Pharmacy', name: 'Farmacia Centrale' });
     expect(byId['node/3']).toMatchObject({ type: 'travel', kind: 'Bus stop', name: 'Stop: Poste' });
-    expect(restProfile(byId['node/5'].kind).restore.dignity).toBe(1);
+    expect(restProfile(byId['node/5'].kind).label).toBe('Restaurant');
     expect(byId['node/5']).toMatchObject({ type: 'tavern', kind: 'Restaurant' });
     expect(byId['node/6']).toMatchObject({ type: 'tavern', kind: 'Ice cream' });
     expect(byId['node/4']).toMatchObject({ type: 'travel', kind: 'Bus stop', name: 'Stop: Farmacia Comunale' });
@@ -290,14 +295,16 @@ describe('persistence and data', () => {
 });
 
 describe('tavern rest profiles', () => {
-  it('each kind has a signature resource but restores everything a bit', () => {
+  it('each kind has its own menu, leans on a signature resource, restores everything a bit', () => {
+    const sig = (kind: string, tier: number) => restProfile(kind).tiers[tier].restore;
+    expect(sig('Café', 1).caffeine).toBeGreaterThan(sig('Café', 1).patience);
+    expect(sig('Pub', 1).patience).toBeGreaterThan(sig('Pub', 1).caffeine);
+    expect(sig('Restaurant', 1).dignity).toBeGreaterThan(sig('Restaurant', 1).caffeine);
+    expect(restProfile('Bar').tiers.map((t) => t.name)).not.toContain('Proper Meal');
     for (const p of [...Object.values(REST_PROFILES), restProfile(undefined)]) {
-      const v = Object.values(p.restore);
-      expect(Math.min(...v)).toBeGreaterThanOrEqual(0.4);
-      expect(Math.max(...v)).toBeLessThanOrEqual(1);
+      const full = p.tiers[2].restore;
+      expect(Math.min(...Object.values(full))).toBeGreaterThanOrEqual(0.6);
     }
-    expect(restProfile('Bar').restore.caffeine).toBe(1);
-    expect(restProfile('Pub').restore.patience).toBe(1);
   });
 });
 
