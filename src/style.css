@@ -186,10 +186,10 @@ h1, h2, h3 { margin: 0; }
   padding: 6px; display: flex; flex-direction: column; gap: 3px; transition: transform 0.15s; }
 .fighter.enemy .f-icon { font-size: 34px; }
 .fighter.party .f-icon { font-size: 20px; }
-.fighter.enemy.boss { flex: 1.2 1 0; min-width: 105px; max-width: 190px; border-color: #e0444f; background: rgba(70,30,34,0.95); box-shadow: 0 0 10px rgba(224,68,79,0.45); }
+.fighter.enemy.boss { flex: 1.2 1 0; min-width: 105px; max-width: 190px; border-color: #ff1a1a; background: rgba(70,30,34,0.95); box-shadow: 0 0 12px rgba(255,26,26,0.6); }
 .fighter.enemy.boss .f-icon { font-size: 42px; line-height: 1.1; }
 .fighter.enemy.boss .f-name { font-weight: 700; }
-.f-boss { text-align: center; font-size: 10px; font-weight: 800; letter-spacing: 2px; color: #ff6b74; }
+.f-boss { text-align: center; font-size: 10px; font-weight: 800; letter-spacing: 2px; color: #ff3b3b; }
 .fighter.enemy.boss.active { border-color: var(--accent); }
 .fighter.enemy.boss.selectable { border-color: #fff; }
 .f-icon { text-align: center; }
