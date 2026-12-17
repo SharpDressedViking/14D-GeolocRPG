@@ -1,6 +1,6 @@
 import type { App } from '../app';
 import { applyItem } from '../combat';
-import { accessoryBonus, attackPower, autoSpend, clampToMax, gearAttrBonus, maxStats, priceMult, randomCompanion, recruitCost, spendPoint, unlockedAbilities, xpToNext, RESOURCES } from '../character';
+import { accessoryBonus, autoSpend, clampToMax, gearAttack, gearAttrBonus, maxStats, priceMult, randomCompanion, recruitCost, spendPoint, unlockedAbilities, xpToNext, RESOURCES } from '../character';
 import { ABILITIES, CLASSES, MAX_LEVEL } from '../data/classes';
 import { localDay } from '../walk';
 import { TRAVEL_EVENTS, type TravelEvent } from '../data/events';
@@ -498,7 +498,7 @@ export function openParty(app: App): void {
         'div',
         { class: 'party-card' },
         memberLine(c),
-        h('div', { class: 'muted' }, `${c.level >= MAX_LEVEL ? 'Max level' : `XP ${c.xp}/${xpToNext(c.level)}`} · ⚔️ Attack ${attackPower(c)}`),
+        h('div', { class: 'muted' }, `${c.level >= MAX_LEVEL ? 'Max level' : `XP ${c.xp}/${xpToNext(c.level)}`} · ⚔️ Attack ${gearAttack(c)}`),
         h('ul', { class: 'abilities' }, abil),
         h('button', { class: `btn small${c.talentPoints > 0 ? ' primary' : ''}`, onclick: () => openTalents(app, c, true) },
           c.talentPoints > 0 ? `🌳 Talents · ${c.talentPoints} point${c.talentPoints > 1 ? 's' : ''} to spend` : '🌳 Talents'),
@@ -605,8 +605,16 @@ function bonusBadge(bonus: Partial<Attributes>): HTMLElement {
   const parts = Object.entries(bonus).map(([k, v]) => `${STATS[k as AttrId].icon} ${STATS[k as AttrId].name} +${v}`);
   return h('span', { class: 'gear-bonus' }, parts.join(', '));
 }
-function attackWith(c: Character, g: Gear): number {
-  return attackPower({ ...c, weapon: g });
+function attackWith(c: Character, slot: 'weapon' | 'accessory', g: Gear): number {
+  return gearAttack({ ...c, [slot]: g });
+}
+
+/** "→ attack N (now M)": always for weapons, for accessories only when it changes. */
+function attackLine(c: Character, slot: 'weapon' | 'accessory', g: Gear): string | null {
+  const now = gearAttack(c);
+  const next = attackWith(c, slot, g);
+  if (slot === 'accessory' && next === now) return null;
+  return ` → attack ${next} (now ${now})`;
 }
 
 function openEquip(app: App, c: Character, slot: 'weapon' | 'accessory'): void {
@@ -647,7 +655,7 @@ function openEquip(app: App, c: Character, slot: 'weapon' | 'accessory'): void {
                 done();
               },
             },
-            gearBlock(g, slot === 'weapon' ? ` → attack ${attackWith(c, g)} (now ${attackPower(c)})` : null),
+            gearBlock(g, attackLine(c, slot, g)),
           ),
         )
       : h('p', { class: 'muted' }, `No ${slot}s in your bag. Try an Armorer.`),

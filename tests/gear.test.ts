@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attackPower, createCharacter, critChance, effAttrs, maxStats } from '../src/character';
+import { attackPower, createCharacter, gearAttack, critChance, effAttrs, maxStats } from '../src/character';
 import { ARMORER_ODDS, DROP_ODDS, GEAR_BAG_MAX } from '../src/data/gear';
 import { affixValue, armorerGear, charAffix, grantGear, grantItem, makeGear, rollCascade, seededRng } from '../src/gear';
 import { deserialize, newGame, serialize } from '../src/state';
@@ -56,6 +56,14 @@ describe('equipment rarity', () => {
     expect(effAttrs(c).audacity).toBe(c.attrs.audacity + 2 + 1);
     c.accessory = makeGear('gymHoodie', 'brand', 1, ['proud']);
     expect(maxStats(c).dignity).toBeGreaterThan(maxStats({ ...c, accessory: null }).dignity);
+  });
+
+  it('menu attack counts % suffixes', () => {
+    const c = createCharacter('T', 'barbarian');
+    c.weapon = makeGear('newspaper', 'numbered', 20, ['sharp', 'sharp', 'sharp']);
+    expect(gearAttack(c)).toBe(Math.round(attackPower(c) * 1.21));
+    c.weapon = makeGear('newspaper');
+    expect(gearAttack(c)).toBe(attackPower(c));
   });
 
   it('knock-offs are weaker', () => {

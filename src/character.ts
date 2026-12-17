@@ -113,6 +113,18 @@ export function attackPower(c: Character): number {
   return weaponPower(c) + weaponBonus(c) + 2 * c.level;
 }
 
+/**
+ * Attack shown in menus: base attack times the % damage from gear (special effects and suffixes)
+ * for a plain attack (physical, or mental with a weapon that hits mentally). Talents and statuses not included.
+ */
+export function gearAttack(c: Character): number {
+  const mental = gearHas(c, 'mentalHits');
+  const typeMult = mental
+    ? 1 + 0.1 * gearMult(c, 'mentalDmg') + charAffix(c, 'condescending') / 100
+    : 1 + 0.1 * gearMult(c, 'physDmg') + charAffix(c, 'heavy') / 100;
+  return Math.round(attackPower(c) * typeMult * (1 + charAffix(c, 'sharp') / 100));
+}
+
 export function defense(c: Character): number {
   return Math.floor(c.level / 2) + Math.round(2 * gearMult(c, 'guard'));
 }
