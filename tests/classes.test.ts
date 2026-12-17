@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { makeGear } from '../src/gear';
 import { attackPower, autoSpend, canLearn, createCharacter, gainXp, learnTalent, maxStats, spendPoint, unlockedAbilities, xpToNext } from '../src/character';
 import { ITEMS, shopStock } from '../src/data/items';
 import { CLASSES, CLASS_IDS } from '../src/data/classes';
@@ -83,11 +84,11 @@ describe('classes and stats', () => {
   it('weapons scale with stats by letter grade; accessories add stats', () => {
     const c = createCharacter('T', 'barbarian'); // Audacity 10
     const fists = attackPower(c);
-    c.weapon = 'newspaper'; // power 4, Audacity A: +3 at 10
+    c.weapon = makeGear('newspaper'); // power 4, Audacity A: +3 at 10
     expect(attackPower(c)).toBe(fists + 3);
-    c.accessory = 'brassRings';
+    c.accessory = makeGear('brassRings');
     expect(attackPower(c)).toBe(fists + 3); // 12 x 0.3 = 3.6 -> 3
-    c.accessory = 'pufferJacket';
+    c.accessory = makeGear('pufferJacket');
     expect(maxStats(c).dignity).toBeGreaterThan(maxStats({ ...c, accessory: null }).dignity);
     expect(Object.values(ITEMS).filter((i) => i.scaling)).toHaveLength(12);
     expect(Object.values(ITEMS).filter((i) => i.attrBonus)).toHaveLength(12);

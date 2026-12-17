@@ -1,7 +1,7 @@
+import { grantItem } from './gear';
 import { noteCoins, noteWalk } from './journal';
 import { gainXp, maxStats } from './character';
 import { DAILY_GOALS, FINDS, type FindDef } from './data/finds';
-import { ITEMS } from './data/items';
 import { party } from './state';
 import type { GameState } from './types';
 import { chance, distance, formatDistance, rand, randInt } from './util';
@@ -102,8 +102,7 @@ export function addDailyDistance(s: GameState, metres: number, time: number): st
     noteCoins(s, g.coins);
     let reward = `🪙 +${g.coins}, ⭐ +${g.xp} XP`;
     if (g.item) {
-      s.inventory[g.item] = (s.inventory[g.item] ?? 0) + 1;
-      reward += `, ${ITEMS[g.item].icon} ${ITEMS[g.item].name}`;
+      reward += `, ${grantItem(s, g.item)}`;
     }
     msgs.push(`🚶 Daily walk: ${formatDistance(g.metres)} today! ${reward}`);
     for (const c of party(s)) msgs.push(...gainXp(c, g.xp));
@@ -137,8 +136,7 @@ export function applyFind(s: GameState, f: FindDef): string {
     reward = `🪙 +${n}`;
   }
   if (f.item) {
-    s.inventory[f.item] = (s.inventory[f.item] ?? 0) + 1;
-    reward = `${ITEMS[f.item].icon} ${ITEMS[f.item].name}`;
+    reward = grantItem(s, f.item);
   }
   if (f.effects) {
     const p = s.player;

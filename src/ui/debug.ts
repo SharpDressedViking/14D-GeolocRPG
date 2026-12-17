@@ -2,8 +2,10 @@ import type { App } from '../app';
 import { gainXp } from '../character';
 import { rollEncounter } from '../combat';
 import { respawnAll } from '../spawns';
+import { GEAR_IDS } from '../data/items';
+import { grantGear, makeGear } from '../gear';
 import { addLog, party } from '../state';
-import { distance, formatDistance } from '../util';
+import { distance, formatDistance, pick } from '../util';
 import { nextDailyGoal, WALK } from '../walk';
 import { $, h, toast } from './dom';
 
@@ -86,6 +88,13 @@ export function renderDebug(app: App): void {
         s.tavernOffers = {};
         app.changed();
         toast('All cooldowns cleared.');
+      }),
+      btn('🎁 Gear', () => {
+        // One random piece of each suffix rarity, to try the rarity system before drops exist.
+        const got = (['brand', 'limited', 'numbered'] as const).map((r) => grantGear(s, makeGear(pick(GEAR_IDS), r, s.player.level)));
+        for (const g of got) addLog(s, `Debug: ${g}`);
+        app.changed();
+        toast(got.join(', '));
       }),
       btn('🪙 +100', () => {
         s.coins += 100;

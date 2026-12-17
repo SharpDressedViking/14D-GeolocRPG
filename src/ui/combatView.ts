@@ -280,7 +280,7 @@ function resultPanel(app: App, b: Battle): HTMLElement {
   if (b.outcome === 'win' && b.rewards) {
     const r = b.rewards;
     lines.push(`+${r.xp} XP each · +${r.coins} coins`);
-    if (r.items.length) lines.push(`Loot: ${r.items.map((i) => `${ITEMS[i].icon} ${ITEMS[i].name}`).join(', ')}`);
+    if (r.items.length) lines.push(`Loot: ${r.items.join(', ')}`);
     for (const m of r.messages) lines.push(h('b', null, `⭐ ${m}`));
   }
   if (b.outcome === 'lose') lines.push('You need time to recover your Dignity before facing the city again.');

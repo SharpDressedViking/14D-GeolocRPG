@@ -326,3 +326,10 @@ body.px-bg img.px { width: 1.5em; height: 1.5em; vertical-align: -0.4em; }
 /* wandering enemies glide between position updates (spawns.ts wanderStepMs); GameMap.snap() drops
    map-glide for a frame so jumps (view reset, resume, after a fight) are instant */
 .map-locked.map-glide .leaflet-marker-pane .spawn-marker { transition: transform 3s linear; }
+/* Equipment rarity */
+.rar-tag { display: inline-block; font-size: 10px; font-weight: 700; padding: 0 6px; border: 1px solid; border-radius: 8px; line-height: 16px; vertical-align: middle; text-transform: uppercase; letter-spacing: 0.3px; white-space: nowrap; }
+.gear-block { text-align: left; }
+.gear-block .affixes { margin: 2px 0 0; padding-left: 16px; font-size: 12px; }
+.gear-block .ilvl { font-size: 10px; }
+.shop-row.sold-out { opacity: 0.5; }
+.equipped { border: 1px dashed #44495f; border-radius: 10px; padding: 6px 8px; margin-bottom: 8px; }

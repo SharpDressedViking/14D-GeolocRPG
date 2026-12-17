@@ -8,6 +8,7 @@ import { zoneWave } from '../src/zones';
 import { ZONE_THEMES } from '../src/data/zones';
 import type { Character, GameState, Zone } from '../src/types';
 import type { Battle } from '../src/combat';
+import { makeGear } from '../src/gear';
 
 function fight(b: Battle, s: GameState) {
   autoplay(b, s);
@@ -19,7 +20,7 @@ function gearUp(c: Character) {
   if (c.level < 10) return;
   const a = CLASSES[c.classId].attrs;
   const best = (Object.keys(a) as (keyof typeof a)[]).sort((x, y) => a[y] - a[x])[0];
-  c.weapon = WEAPON_FOR[best];
+  c.weapon = makeGear(WEAPON_FOR[best]);
   c.cur = { ...maxStats(c) };
 }
 

@@ -1,5 +1,7 @@
 import { CLASSES, MAX_LEVEL, RESOURCE_BASE, RESOURCE_PER_LEVEL, STAT_POINTS_PER_LEVEL, TALENT_EVERY } from './data/classes';
 import { GRADE, ITEMS, FIST_POWER, type GearEffect } from './data/items';
+import { AFFIXES, KNOCKOFF } from './data/gear';
+import { charAffix, effectMult } from './gear';
 import { STAT, STAT_IDS, STAT_PIVOT } from './data/stats';
 import { ABILITIES, coneCost, coneRoot, hexDistance, TALENTS, type TalentDef } from './data/talents';
 import { EPITHETS, FIRST_NAMES } from './data/text';
@@ -17,15 +19,44 @@ export function hasTalent(c: Character, id: string): boolean {
 export function anyHas(list: Character[], id: string): boolean {
   return list.some((c) => hasTalent(c, id));
 }
+/** Strength of a gear special effect on a character: 0 = none, 1 = full, 0.5 = a Knock-off (both slots add up). */
+export function gearMult(c: Character, effect: GearEffect): number {
+  let m = 0;
+  for (const g of [c.weapon, c.accessory]) if (g && ITEMS[g.base]?.effect === effect) m += effectMult(g);
+  return m;
+}
 export function gearHas(c: Character, effect: GearEffect): boolean {
-  return (!!c.weapon && ITEMS[c.weapon]?.effect === effect) || (!!c.accessory && ITEMS[c.accessory]?.effect === effect);
+  return gearMult(c, effect) > 0;
 }
 
-/** Stats including accessory bonuses. */
+/** Accessory stat bonus of an equipped piece (Knock-off: +1 instead of +2). */
+export function accessoryBonus(c: Character): Partial<Attributes> {
+  const out: Partial<Attributes> = {};
+  for (const g of [c.weapon, c.accessory]) {
+    const bonus = g ? ITEMS[g.base]?.attrBonus : undefined;
+    if (!bonus) continue;
+    for (const [k, v] of Object.entries(bonus)) out[k as AttrId] = (out[k as AttrId] ?? 0) + (g!.rarity === 'knockoff' ? Math.max(1, Math.floor((v ?? 0) / 2)) : v ?? 0);
+  }
+  return out;
+}
+
+/** Stat bonuses from gear: accessory bonus plus stat suffixes (Bold, Quick, ...). */
+export function gearAttrBonus(c: Character): Partial<Attributes> {
+  const out = accessoryBonus(c);
+  for (const a of Object.keys(AFFIXES) as (keyof typeof AFFIXES)[]) {
+    const attr = AFFIXES[a].attr;
+    if (attr) {
+      const v = charAffix(c, a);
+      if (v) out[attr] = (out[attr] ?? 0) + v;
+    }
+  }
+  return out;
+}
+
+/** Stats including gear bonuses. */
 export function effAttrs(c: Character): Attributes {
   const out = { ...c.attrs };
-  const bonus = c.accessory ? ITEMS[c.accessory]?.attrBonus : undefined;
-  if (bonus) for (const [k, v] of Object.entries(bonus)) out[k as AttrId] += v ?? 0;
+  for (const [k, v] of Object.entries(gearAttrBonus(c))) out[k as AttrId] += v ?? 0;
   return out;
 }
 
@@ -39,11 +70,18 @@ export function maxStats(c: Character): Stats {
   };
   let dignityPct = 1;
   if (hasTalent(c, 'suvEnergy')) dignityPct += 0.15;
-  if (gearHas(c, 'dignity10')) dignityPct += 0.1;
+  dignityPct += 0.1 * gearMult(c, 'dignity10');
+  dignityPct += charAffix(c, 'proud') / 100;
   out.dignity = Math.round(out.dignity * dignityPct);
-  for (const slot of [c.weapon, c.accessory]) {
-    const mod = slot ? ITEMS[slot]?.maxMod : undefined;
-    if (mod) for (const r of RESOURCES) out[r] = Math.max(1, out[r] + (mod[r] ?? 0));
+  out.caffeine = Math.round(out.caffeine * (1 + charAffix(c, 'caffeinated') / 100));
+  out.patience = Math.round(out.patience * (1 + charAffix(c, 'zen') / 100));
+  for (const g of [c.weapon, c.accessory]) {
+    const mod = g ? ITEMS[g.base]?.maxMod : undefined;
+    if (!mod) continue;
+    for (const r of RESOURCES) {
+      const v = mod[r] ?? 0;
+      out[r] = Math.max(1, out[r] + (v > 0 ? Math.round(v * effectMult(g!)) : v));
+    }
   }
   return out;
 }
@@ -54,16 +92,19 @@ export function clampToMax(c: Character): void {
 }
 
 export function weaponPower(c: Character): number {
-  return c.weapon ? ITEMS[c.weapon]?.power ?? FIST_POWER : FIST_POWER;
+  const it = c.weapon ? ITEMS[c.weapon.base] : undefined;
+  if (!it?.power) return FIST_POWER;
+  return c.weapon!.rarity === 'knockoff' ? Math.max(1, Math.round(it.power * KNOCKOFF.power)) : it.power;
 }
 
 /** Letter-grade scaling bonus of the equipped weapon. */
 export function weaponBonus(c: Character): number {
-  const sc = c.weapon ? ITEMS[c.weapon]?.scaling : undefined;
+  const sc = c.weapon ? ITEMS[c.weapon.base]?.scaling : undefined;
   if (!sc) return 0;
   const a = effAttrs(c);
   let sum = 0;
   for (const [k, g] of Object.entries(sc)) sum += GRADE[g!] * a[k as AttrId];
+  if (c.weapon!.rarity === 'knockoff') sum *= KNOCKOFF.power;
   return Math.floor(sum);
 }
 
@@ -73,7 +114,7 @@ export function attackPower(c: Character): number {
 }
 
 export function defense(c: Character): number {
-  return Math.floor(c.level / 2) + (gearHas(c, 'guard') ? 2 : 0);
+  return Math.floor(c.level / 2) + Math.round(2 * gearMult(c, 'guard'));
 }
 
 /** Active talents, in cone order: the abilities usable in combat. */
@@ -250,31 +291,32 @@ export function initiative(c: Character): number {
   return 25 + STAT.initPer * effAttrs(c).reflexes + 2 * c.level;
 }
 export function dodgeChance(c: Character): number {
-  return clamp(STAT.dodgePer * above(c, 'reflexes') + (gearHas(c, 'dodge') ? 0.1 : 0), 0, 0.35);
+  return clamp(STAT.dodgePer * above(c, 'reflexes') + 0.1 * gearMult(c, 'dodge') + charAffix(c, 'slippery') / 100, 0, 0.35);
 }
 export function damageTakenMult(c: Character): number {
   let m = clamp(1 - STAT.armorPct * above(c, 'thickSkin'), 0.6, 1.1);
   if (hasTalent(c, 'blockedReported')) m *= 0.85;
   if (hasTalent(c, 'insuranceFraud') && c.cur.dignity < maxStats(c).dignity * 0.25) m *= 0.8;
+  m *= Math.max(0.5, 1 - charAffix(c, 'padded') / 100);
   return m;
 }
 export function costMult(c: Character): number {
   return clamp(1 - STAT.costPct * above(c, 'bureaucratese'), 0.6, 1.1);
 }
 export function critChance(c: Character): number {
-  return clamp(0.03 + STAT.critPer * above(c, 'streetSmarts') + (gearHas(c, 'crit') ? 0.1 : 0), 0, 0.5);
+  return clamp(0.03 + STAT.critPer * above(c, 'streetSmarts') + 0.1 * gearMult(c, 'crit') + charAffix(c, 'lucky') / 100, 0, 0.5);
 }
 export function resistChance(c: Character, party: Character[] = []): number {
   let r = STAT.resistPer * above(c, 'streetSmarts');
   if (anyHas([c, ...party], 'readsLeaflet')) r += 0.2;
-  if (gearHas(c, 'resist')) r += 0.25;
+  r += 0.25 * gearMult(c, 'resist') + charAffix(c, 'unbothered') / 100;
   return clamp(r, 0, 0.75);
 }
 /** Extra success for distractions and debuffs. */
 export function socialBonus(c: Character): number {
   let b = STAT.socialPer * above(c, 'smallTalk');
   if (hasTalent(c, 'nameDropper')) b += 0.2;
-  if (gearHas(c, 'debuff')) b += 0.15;
+  b += 0.15 * gearMult(c, 'debuff');
   return clamp(b, -0.2, 0.5);
 }
 export function fleeBonus(c: Character): number {

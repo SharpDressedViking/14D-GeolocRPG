@@ -1,4 +1,3 @@
-import { GEAR_IDS } from './data/items';
 import type { GameState } from './types';
 
 /**
@@ -61,7 +60,7 @@ export const TIPS: (Tip & { when: (s: GameState, ctx: TipContext) => boolean })[
       'boost its damage: pick one that matches your best stats. Accessories add +2 to a stat and a small perk. ' +
       'Equip them in Party.',
     when: (s, ctx) =>
-      ctx.inRange.includes('armorer') || s.player.level >= 3 || GEAR_IDS.some((id) => (s.inventory[id] ?? 0) > 0),
+      ctx.inRange.includes('armorer') || s.player.level >= 3 || s.gear.length > 0,
   },
   {
     id: 'zones',

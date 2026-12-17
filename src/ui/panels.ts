@@ -1,10 +1,12 @@
 import type { App } from '../app';
 import { applyItem } from '../combat';
-import { attackPower, autoSpend, clampToMax, maxStats, priceMult, randomCompanion, recruitCost, spendPoint, unlockedAbilities, xpToNext, RESOURCES } from '../character';
+import { accessoryBonus, attackPower, autoSpend, clampToMax, gearAttrBonus, maxStats, priceMult, randomCompanion, recruitCost, spendPoint, unlockedAbilities, xpToNext, RESOURCES } from '../character';
 import { ABILITIES, CLASSES, MAX_LEVEL } from '../data/classes';
 import { localDay } from '../walk';
 import { TRAVEL_EVENTS, type TravelEvent } from '../data/events';
-import { gearSummary, ITEMS, shopStock, type ItemDef, type ItemKind } from '../data/items';
+import { ITEMS, shopStock, type ItemKind } from '../data/items';
+import { GEAR_BAG_MAX, RARITIES } from '../data/gear';
+import { affixRows, affixText, armorerGear, bagFull, gearDef, gearLabel, gearSellPrice, isGearItem } from '../gear';
 import { STATS } from '../data/stats';
 import { COOLDOWNS_MS, PLACES } from '../data/places';
 import { GUILD_BONUS, QUEST_GIVERS, SHOP_PROFILES } from '../data/subtypes';
@@ -18,8 +20,8 @@ import { generateQuestOffers, questStatus, turnInQuests } from '../quests';
 import {
   addLog, deserialize, isHumiliated, MAX_ACTIVE_QUESTS, maxCompanions, onCooldown, partyDiscount, party, save, serialize, setCooldown, wipeSave,
 } from '../state';
-import type { AttrId, Character, GameState, Poi, Spawn, TavernOffer, Zone } from '../types';
-import { chance, distance, formatDistance, formatDuration, pick, randInt } from '../util';
+import type { AttrId, Attributes, Character, GameState, Gear, Poi, Spawn, TavernOffer, Zone } from '../types';
+import { chance, distance, formatDistance, formatDuration, pick, randInt, uid } from '../util';
 import { statRows } from './classCard';
 import { openTalents } from './talents';
 import { TALENTS } from '../data/talents';
@@ -304,39 +306,64 @@ function recruitSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
   return section('Companions for hire', ...list);
 }
 
+/** Ms until the next local midnight (gear bought at an Armorer is sold out until then). */
+function untilMidnight(now = Date.now()): number {
+  const d = new Date(now);
+  d.setHours(24, 0, 0, 0);
+  return d.getTime() - now;
+}
+
 function shopSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
   const s = app.s;
   const prof = poi.kind ? SHOP_PROFILES[poi.kind] : undefined;
   const pm = priceMult(s.player) * (1 - partyDiscount(s, 'shop'));
-  const items = shopStock(poi.type, poi.kind, poi.id + localDay(Date.now())).map((x) => ({ ...x, price: Math.max(1, Math.round(x.price * pm)) }));
+  const day = localDay(Date.now());
+  const seed = poi.id + day;
+  const items = shopStock(poi.type, poi.kind, seed).map((x) => {
+    const gear = isGearItem(x.item.id) ? armorerGear(seed, x.item.id, s.player.level) : undefined;
+    const mult = gear ? RARITIES[gear.rarity].price : 1;
+    return { ...x, gear, list: Math.round(x.item.price * mult), price: Math.max(1, Math.round(x.price * mult * pm)) };
+  });
   if (!items.length) return section('Shop', h('p', { class: 'muted' }, 'Nothing for sale.'));
   return section(
     'Buy',
     ...(prof ? [h('p', { class: 'muted' }, prof.blurb)] : []),
+    items.some((x) => x.gear) ? h('p', { class: 'muted' }, `🎒 Equipment in bag: ${s.gear.length}/${GEAR_BAG_MAX}`) : null,
     h(
       'div',
       { class: 'shop' },
-      items.map(({ item: it, price }) =>
-        h(
+      items.map(({ item: it, price, list, gear }) => {
+        const boughtKey = gear ? `bought:${poi.id}:${day}:${it.id}` : '';
+        const soldOut = !!gear && onCooldown(s, boughtKey) > 0;
+        const full = !!gear && bagFull(s);
+        return h(
           'div',
-          { class: 'shop-row' },
-          h('div', null, h('b', null, `${it.icon} ${it.name}`), h('div', { class: 'muted' }, gearInfo(it), s.inventory[it.id] ? ` · owned ${s.inventory[it.id]}` : null)),
+          { class: 'shop-row' + (soldOut ? ' sold-out' : '') },
+          gear
+            ? gearBlock(gear)
+            : h('div', null, h('b', null, `${it.icon} ${it.name}`), h('div', { class: 'muted' }, it.desc, s.inventory[it.id] ? ` · owned ${s.inventory[it.id]}` : null)),
           h(
             'button',
             {
               class: 'btn small',
-              disabled: s.coins < price,
+              disabled: s.coins < price || soldOut || full,
               onclick: () => {
                 s.coins -= price;
-                addItem(s, it.id);
-                toast(`Bought ${it.name}.`);
+                if (gear) {
+                  s.gear.push({ ...gear, affixes: [...gear.affixes], uid: uid('g') });
+                  setCooldown(s, boughtKey, untilMidnight());
+                  toast(`Bought ${gearLabel(gear)}.`);
+                } else {
+                  addItem(s, it.id);
+                  toast(`Bought ${it.name}.`);
+                }
                 reopen();
               },
             },
-            price < it.price ? `🪙 ${price} ⬇` : `🪙 ${price}`,
+            soldOut ? 'Sold' : full ? 'Bag full' : price < list ? `🪙 ${price} ⬇` : `🪙 ${price}`,
           ),
-        ),
-      ),
+        );
+      }),
     ),
   );
 }
@@ -344,9 +371,22 @@ function shopSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
 function sellSection(app: App, reopen: () => void): HTMLElement {
   const s = app.s;
   const owned = Object.entries(s.inventory).filter(([id, n]) => n > 0 && ITEMS[id]);
-  if (!owned.length) return section('Sell', h('p', { class: 'muted' }, 'Nothing to sell.'));
+  if (!owned.length && !s.gear.length) return section('Sell', h('p', { class: 'muted' }, 'Nothing to sell.'));
+  const greys = s.gear.filter((g) => g.rarity === 'knockoff');
+  const greyValue = greys.reduce((a, g) => a + gearSellPrice(g), 0);
   return section(
     'Sell (50%)',
+    greys.length
+      ? h('button', {
+          class: 'btn small',
+          onclick: () => {
+            s.gear = s.gear.filter((g) => g.rarity !== 'knockoff');
+            s.coins += greyValue;
+            toast(`Sold ${greys.length} Knock-off${greys.length > 1 ? 's' : ''} for ${greyValue} coins.`);
+            reopen();
+          },
+        }, `Sell all Knock-offs (${greys.length}) +🪙 ${greyValue}`)
+      : null,
     h(
       'div',
       { class: 'shop' },
@@ -356,19 +396,25 @@ function sellSection(app: App, reopen: () => void): HTMLElement {
         return h(
           'div',
           { class: 'shop-row' },
-          h('div', null, h('b', null, `${it.icon} ${it.name} ×${n}`), it.attrBonus ? h('div', { class: 'muted' }, bonusBadge(it)) : null),
-          h(
-            'button',
-            {
-              class: 'btn small',
-              onclick: () => {
-                addItem(s, id, -1);
-                s.coins += price;
-                reopen();
-              },
+          h('div', null, h('b', null, `${it.icon} ${it.name} ×${n}`)),
+          h('button', { class: 'btn small', onclick: () => { addItem(s, id, -1); s.coins += price; reopen(); } }, `+🪙 ${price}`),
+        );
+      }),
+      s.gear.map((g) => {
+        const price = gearSellPrice(g);
+        return h(
+          'div',
+          { class: 'shop-row' },
+          gearBlock(g),
+          h('button', {
+            class: 'btn small',
+            onclick: () => {
+              if (g.rarity !== 'knockoff' && g.rarity !== 'standard' && !confirmTwice(`sell-${g.uid}`)) return toast('Tap again to sell.');
+              s.gear = s.gear.filter((x) => x !== g);
+              s.coins += price;
+              reopen();
             },
-            `+🪙 ${price}`,
-          ),
+          }, `+🪙 ${price}`),
         );
       }),
     ),
@@ -474,7 +520,7 @@ export function openParty(app: App): void {
           h('summary', { class: 'muted' }, 'Stats'),
           statRows(c.attrs, {
             start: CLASSES[c.classId].attrs,
-            bonus: c.accessory ? ITEMS[c.accessory]?.attrBonus : undefined,
+            bonus: gearAttrBonus(c),
             explain: i === 0,
             onPlus: c.statPoints > 0 ? (id) => { spendPoint(c, id); app.changed(); openParty(app); } : undefined,
           }),
@@ -485,8 +531,8 @@ export function openParty(app: App): void {
               class: 'btn ghost small',
               onclick: () => {
                 if (!confirmTwice(`dismiss-${c.id}`)) return toast('Tap again to dismiss.');
-                if (c.weapon) addItem(s, c.weapon);
-                if (c.accessory) addItem(s, c.accessory);
+                if (c.weapon) s.gear.push(c.weapon);
+                if (c.accessory) s.gear.push(c.accessory);
                 s.companions = s.companions.filter((x) => x !== c);
                 addLog(s, `${c.name} left the party.`);
                 app.changed();
@@ -501,61 +547,107 @@ export function openParty(app: App): void {
 }
 
 function slotButton(app: App, c: Character, slot: 'weapon' | 'accessory'): HTMLElement {
-  const cur = c[slot];
-  const label = cur ? `${ITEMS[cur].icon} ${ITEMS[cur].name}` : slot === 'weapon' ? '👊 Bare fists' : '— none —';
-  const it = cur ? ITEMS[cur] : undefined;
+  const g = c[slot];
+  const it = g ? gearDef(g) : undefined;
+  const label = it ? `${it.icon} ${it.name}` : slot === 'weapon' ? '👊 Bare fists' : '— none —';
   return h(
     'button',
     { class: 'btn small slot', onclick: () => openEquip(app, c, slot) },
     h('small', null, slot === 'weapon' ? 'Weapon' : 'Accessory'),
     ` ${label}`,
-    it?.attrBonus ? h('small', null, ' ', bonusBadge(it)) : null,
+    g ? h('small', null, ' ', rarityTag(g)) : null,
+    g && it?.attrBonus ? h('small', null, ' ', bonusBadge(pieceBonus(g))) : null,
   );
 }
 
-/** Item description; an accessory's stat bonus comes first, highlighted. */
-function gearInfo(it: ItemDef): (HTMLElement | string)[] {
-  if (!it.attrBonus) return [gearSummary(it, (id) => STATS[id].name)];
-  return [bonusBadge(it), ` ${it.desc}`];
+/** Coloured rarity tag (rarity is never part of the item name). */
+export function rarityTag(g: Gear): HTMLElement {
+  const r = RARITIES[g.rarity];
+  return h('span', { class: `rar-tag rar-${g.rarity}`, style: `color:${r.color};border-color:${r.color}` }, r.name);
 }
-function bonusBadge(it: ItemDef): HTMLElement {
-  const parts = Object.entries(it.attrBonus ?? {}).map(([k, v]) => `${STATS[k as AttrId].icon} ${STATS[k as AttrId].name} +${v}`);
+
+/** Accessory stat bonus of one piece (Knock-off: +1). */
+function pieceBonus(g: Gear): Partial<Attributes> {
+  return accessoryBonus({ weapon: null, accessory: g } as Character);
+}
+
+/** Base stats of one piece, adjusted for Knock-offs. */
+function gearInfo(g: Gear): (HTMLElement | string)[] {
+  const it = gearDef(g);
+  const ko = g.rarity === 'knockoff';
+  const out: (HTMLElement | string)[] = [];
+  if (it.attrBonus) out.push(bonusBadge(pieceBonus(g)), ' ');
+  if (it.kind === 'weapon' && it.power) {
+    const power = ko ? Math.max(1, Math.round(it.power * 0.75)) : it.power;
+    const grades = Object.entries(it.scaling ?? {}).map(([k, gr]) => `${STATS[k as AttrId].name} ${gr}`).join(', ');
+    out.push(`Power ${power}${grades ? ` · ${grades}` : ''}${ko ? ' (×0.75)' : ''}. `);
+  }
+  out.push(it.scaling || it.attrBonus ? it.desc : it.desc.replace(/^(Weapon|Accessory), /, ''));
+  if (ko && it.effect) out.push(' (half as strong)');
+  return out;
+}
+
+/** Name, rarity tag, base stats and suffix lines of a piece. */
+function gearBlock(g: Gear, extra?: string | null): HTMLElement {
+  const it = gearDef(g);
+  const rows = affixRows(g);
+  return h(
+    'div',
+    { class: 'gear-block' },
+    h('div', null, h('b', null, `${it.icon} ${it.name}`), ' ', rarityTag(g)),
+    h('div', { class: 'muted' }, ...gearInfo(g), extra ?? null),
+    rows.length ? h('ul', { class: 'affixes' }, rows.map((r) => h('li', { style: `color:${RARITIES[g.rarity].color}` }, affixText(r)))) : null,
+    rows.length ? h('div', { class: 'muted ilvl' }, `Item level ${g.ilvl}`) : null,
+  );
+}
+
+function bonusBadge(bonus: Partial<Attributes>): HTMLElement {
+  const parts = Object.entries(bonus).map(([k, v]) => `${STATS[k as AttrId].icon} ${STATS[k as AttrId].name} +${v}`);
   return h('span', { class: 'gear-bonus' }, parts.join(', '));
 }
-function attackWith(c: Character, weaponId: string): number {
-  return attackPower({ ...c, weapon: weaponId });
+function attackWith(c: Character, g: Gear): number {
+  return attackPower({ ...c, weapon: g });
 }
 
 function openEquip(app: App, c: Character, slot: 'weapon' | 'accessory'): void {
   const s = app.s;
   const kind: ItemKind = slot;
-  const owned = Object.entries(s.inventory).filter(([id, n]) => n > 0 && ITEMS[id]?.kind === kind);
+  const owned = s.gear.filter((g) => gearDef(g)?.kind === kind);
   const done = () => {
     clampToMax(c);
     app.changed();
     openParty(app);
   };
+  const cur = c[slot];
   const body = h(
     'div',
     null,
-    c[slot]
-      ? h('button', { class: 'btn list', onclick: () => { addItem(s, c[slot]!); c[slot] = null; done(); } }, 'Unequip')
+    cur ? h('div', { class: 'equipped' }, h('small', { class: 'muted' }, 'Equipped'), gearBlock(cur)) : null,
+    cur
+      ? h('button', {
+          class: 'btn list',
+          onclick: () => {
+            if (bagFull(s)) return toast(`Bag full (${GEAR_BAG_MAX}). Sell something first.`);
+            s.gear.push(cur);
+            c[slot] = null;
+            done();
+          },
+        }, 'Unequip')
       : null,
     owned.length
-      ? owned.map(([id]) =>
+      ? owned.map((g) =>
           h(
             'button',
             {
               class: 'btn list',
               onclick: () => {
-                if (c[slot]) addItem(s, c[slot]!);
-                addItem(s, id, -1);
-                c[slot] = id;
+                s.gear = s.gear.filter((x) => x !== g);
+                if (c[slot]) s.gear.push(c[slot]!);
+                c[slot] = g;
                 done();
               },
             },
-            h('b', null, `${ITEMS[id].icon} ${ITEMS[id].name}`),
-            h('small', null, gearInfo(ITEMS[id]), slot === 'weapon' ? ` → attack ${attackWith(c, id)} (now ${attackPower(c)})` : null),
+            gearBlock(g, slot === 'weapon' ? ` → attack ${attackWith(c, g)} (now ${attackPower(c)})` : null),
           ),
         )
       : h('p', { class: 'muted' }, `No ${slot}s in your bag. Try an Armorer.`),
@@ -577,7 +669,7 @@ export function openBag(app: App): void {
           return h(
             'div',
             { class: 'shop-row' },
-            h('div', null, h('b', null, `${it.icon} ${it.name} ×${n}`), h('div', { class: 'muted' }, gearInfo(it), it.cureAll ? ' (combat only)' : null)),
+            h('div', null, h('b', null, `${it.icon} ${it.name} ×${n}`), h('div', { class: 'muted' }, it.desc, it.cureAll ? ' (combat only)' : null)),
             usable
               ? h('div', { class: 'use-targets' }, party(s).map((c) =>
                   h('button', {
@@ -594,7 +686,12 @@ export function openBag(app: App): void {
               : null,
           );
         })
-      : h('p', { class: 'muted' }, 'Your bag is empty.'),
+      : h('p', { class: 'muted' }, 'No consumables.'),
+    h('h3', null, `Equipment ${s.gear.length}/${GEAR_BAG_MAX}`),
+    s.gear.length
+      ? h('p', { class: 'muted' }, 'Equip from the Party screen. Sell at any shop.')
+      : h('p', { class: 'muted' }, 'No spare equipment.'),
+    s.gear.map((g) => h('div', { class: 'shop-row' }, gearBlock(g))),
   );
   openSheet('🎒 Bag', body);
 }

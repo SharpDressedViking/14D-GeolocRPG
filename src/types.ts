@@ -1,4 +1,15 @@
 import type { Journal } from './journal';
+import type { AffixId, Rarity } from './data/gear';
+
+/** One piece of equipment: a base item (ITEMS id) with a rarity and its random suffixes. */
+export interface Gear {
+  uid: string;
+  base: string;
+  rarity: Rarity;
+  /** Level it dropped / was bought at: sets suffix strength, fixed afterwards. */
+  ilvl: number;
+  affixes: AffixId[];
+}
 
 /** Map look: a CSS filter over the same OSM tiles (so the offline tile cache keeps working). */
 export type MapStyle = 'parchment' | 'night' | 'plain';
@@ -51,8 +62,8 @@ export interface Character {
   talents: string[];
   /** Talent points not spent yet (+1 every 3 levels). */
   talentPoints: number;
-  weapon: string | null;
-  accessory: string | null;
+  weapon: Gear | null;
+  accessory: Gear | null;
 }
 
 export type PlaceType =
@@ -152,7 +163,10 @@ export interface GameState {
   player: Character;
   companions: Character[];
   coins: number;
+  /** Consumables by id (stack). */
   inventory: Record<string, number>;
+  /** Equipment in the bag, one entry per piece (not equipped). */
+  gear: Gear[];
   quests: Quest[];
   cooldowns: Record<string, number>; // key -> timestamp (ms) when available again
   tavernOffers: Record<string, TavernOffer>;

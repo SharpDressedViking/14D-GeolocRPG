@@ -1,8 +1,9 @@
 import { noteCoins } from './journal';
-import { anyHas, attackPower, costMult, critChance, damageTakenMult, defense, dodgeChance, fleeBonus, gainXp, gearHas, hasTalent, initiative, maxStats, resistChance, scaleMult, socialBonus } from './character';
+import { anyHas, attackPower, costMult, critChance, damageTakenMult, defense, dodgeChance, fleeBonus, gainXp, gearHas, gearMult, hasTalent, initiative, maxStats, resistChance, scaleMult, socialBonus } from './character';
 import { ABILITIES, MAX_LEVEL } from './data/classes';
 import { ENEMIES, enemiesForLevel, enemyScale, type EnemyMove } from './data/enemies';
 import { CONSUMABLE_IDS, GEAR_IDS, ITEMS } from './data/items';
+import { charAffix, grantItem } from './gear';
 import { addLog, applyDefeat, party } from './state';
 import type { AttrId, Character, GameState, StatusId } from './types';
 import { chance, pick, rand, randInt } from './util';
@@ -218,11 +219,12 @@ export function computeDamage(
     dmg *= scaleMult(ch, opts.scale ?? (mentalWeapon ? 'bureaucratese' : 'audacity'));
     if (type === 'physical') {
       if (hasTalent(ch, 'leadedFuel')) dmg *= 1.1;
-      if (gearHas(ch, 'physDmg')) dmg *= 1.1;
+      dmg *= 1 + 0.1 * gearMult(ch, 'physDmg') + charAffix(ch, 'heavy') / 100;
     } else {
       if (hasTalent(ch, 'pivotTable')) dmg *= 1.15;
-      if (gearHas(ch, 'mentalDmg')) dmg *= 1.1;
+      dmg *= 1 + 0.1 * gearMult(ch, 'mentalDmg') + charAffix(ch, 'condescending') / 100;
     }
+    dmg *= 1 + charAffix(ch, 'sharp') / 100;
   }
   if (opts.crit) dmg *= CRIT_MULT;
   if (has(attacker, 'backPain')) dmg *= 0.7;
@@ -236,7 +238,7 @@ export function computeDamage(
   if (has(target, 'dugIn')) dmg *= 1 - (target.dugIn ?? 0);
   if (target.char) {
     dmg *= damageTakenMult(target.char);
-    if (opts.basic && attacker.side === 'enemy' && gearHas(target.char, 'physGuard')) dmg *= 0.9;
+    if (opts.basic && attacker.side === 'enemy' && gearHas(target.char, 'physGuard')) dmg *= 1 - 0.1 * gearMult(target.char, 'physGuard');
   }
   return Math.max(1, Math.round(dmg));
 }
@@ -276,8 +278,7 @@ function hit(b: Battle, attacker: Combatant, target: Combatant, mult = 1, opts: 
   if (ac) {
     let cc = critChance(ac) + (opts.critBonus ?? 0);
     if (actsFirst(b, attacker)) {
-      if (gearHas(ac, 'firstCrit')) cc += 0.15;
-      if (gearHas(ac, 'firstCrit15')) cc += 0.15;
+      cc += 0.15 * (gearMult(ac, 'firstCrit') + gearMult(ac, 'firstCrit15'));
     }
     crit = chance(cc);
     if (hasTalent(ac, 'honkReflex') && !attacker.flags?.honked) crit = true;
@@ -295,6 +296,18 @@ function hit(b: Battle, attacker: Combatant, target: Combatant, mult = 1, opts: 
   say(b, `${crit ? 'Critical! ' : ''}${target.name} loses ${dmg} Dignity.`);
   if (target.side === 'enemy') checkEnrage(b, target);
   if (!alive(target)) say(b, target.side === 'enemy' ? `${target.name} gives up and leaves.` : `${target.name} is KO!`);
+  // Smug suffix: knocking out an enemy gives some Dignity back.
+  if (ac && target.side === 'enemy' && !alive(target) && alive(attacker)) {
+    const pct = charAffix(ac, 'smug');
+    if (pct > 0) {
+      const m = maxStats(ac).dignity;
+      const gain = Math.min(m - ac.cur.dignity, Math.max(1, Math.round((m * pct) / 100)));
+      if (gain > 0) {
+        ac.cur.dignity += gain;
+        say(b, `${attacker.name} looks smug (+${gain} Dignity).`);
+      }
+    }
+  }
   // Reactions of a party member who was hit.
   if (attacker.side === 'enemy' && tc && alive(attacker)) {
     if (has(target, 'tagged')) {
@@ -304,7 +317,8 @@ function hit(b: Battle, attacker: Combatant, target: Combatant, mult = 1, opts: 
     }
     let back = 0;
     if (hasTalent(tc, 'bullBar')) back += 2 + tc.level;
-    if (gearHas(tc, 'thorns')) back += 1 + Math.ceil(tc.level / 2);
+    if (gearHas(tc, 'thorns')) back += Math.max(1, Math.round((1 + Math.ceil(tc.level / 2)) * gearMult(tc, 'thorns')));
+    back += charAffix(tc, 'prickly');
     if (hasTalent(tc, 'ratiod')) back += Math.round(dmg * 0.15);
     if (back > 0) {
       setHp(attacker, hp(attacker) - back);
@@ -312,14 +326,23 @@ function hit(b: Battle, attacker: Combatant, target: Combatant, mult = 1, opts: 
       if (!alive(attacker)) say(b, `${attacker.name} gives up and leaves.`);
     }
   }
-  // Weapon effects on a plain attack.
-  if (ac && opts.basic && target.side === 'enemy' && alive(target)) {
-    if (gearHas(ac, 'statusHits') && chance(0.15)) {
+  // Pushy suffix: any hit may inflict a status.
+  if (ac && target.side === 'enemy' && alive(target)) {
+    const pushy = charAffix(ac, 'pushy');
+    if (pushy > 0 && chance(pushy / 100)) {
       const st = pick(['exhaustion', 'embarrassed'] as StatusId[]);
       addStatus(target, st);
       say(b, `${target.name}: ${STATUS_INFO[st].name}!`);
     }
-    if (gearHas(ac, 'selfieHits') && chance(0.25)) {
+  }
+  // Weapon effects on a plain attack.
+  if (ac && opts.basic && target.side === 'enemy' && alive(target)) {
+    if (gearHas(ac, 'statusHits') && chance(0.15 * gearMult(ac, 'statusHits'))) {
+      const st = pick(['exhaustion', 'embarrassed'] as StatusId[]);
+      addStatus(target, st);
+      say(b, `${target.name}: ${STATUS_INFO[st].name}!`);
+    }
+    if (gearHas(ac, 'selfieHits') && chance(0.25 * gearMult(ac, 'selfieHits'))) {
       for (const p of b.party.filter(alive)) addStatus(p, 'pumped', 2);
       say(b, 'Selfie! The party glows.');
     }
@@ -534,6 +557,8 @@ function grantRewards(b: Battle, s: GameState): Rewards {
   if (b.hostile) coins = Math.round(coins * 1.5);
   const chars = b.party.map((c) => c.char!);
   if (anyHas(chars, 'loyaltyCard')) coins = Math.round(coins * 1.15);
+  const haggler = chars.reduce((a, c) => a + charAffix(c, 'haggler'), 0);
+  if (haggler) coins = Math.round(coins * (1 + haggler / 100));
   const lootRolls = b.boss ? 2 : 1;
   for (let i = 0; i < lootRolls; i++) {
     if (chance(b.hostile ? 0.6 : 0.3)) items.push(pick(CONSUMABLE_IDS));
@@ -541,7 +566,7 @@ function grantRewards(b: Battle, s: GameState): Rewards {
   if (b.boss && chance(0.25)) items.push(pick(['umbrella', 'highlighter', 'keyring', ...GEAR_IDS]));
   s.coins += coins;
   noteCoins(s, coins);
-  for (const it of items) s.inventory[it] = (s.inventory[it] ?? 0) + 1;
+  const loot = items.map((it) => grantItem(s, it));
   const messages: string[] = [];
   for (const c of b.party) {
     if (!c.char || !alive(c)) continue;
@@ -550,11 +575,11 @@ function grantRewards(b: Battle, s: GameState): Rewards {
       c.char.cur.dignity = Math.min(m, c.char.cur.dignity + Math.round(m * 0.1));
       messages.push(`${c.name} walks it off (+10% Dignity).`);
     }
-    messages.push(...gainXp(c.char, xp));
+    messages.push(...gainXp(c.char, Math.round(xp * (1 + charAffix(c.char, 'overachiever') / 100))));
   }
   for (const m of messages) addLog(s, m);
   addLog(s, `Victory! +${xp} XP, +${coins} coins.`);
-  return { xp, coins, items, messages, defeated: b.enemies.map((e) => e.enemyId!) };
+  return { xp, coins, items: loot, messages, defeated: b.enemies.map((e) => e.enemyId!) };
 }
 
 /** The party walked away from the fight: counts as fleeing, no rewards. */
@@ -729,13 +754,9 @@ function useAbility(b: Battle, s: GameState, actor: Combatant, ch: Character, id
       s.coins += coins;
       say(b, `${actor.name} pockets ${coins} coins. Nobody saw anything.`);
       if (hasTalent(ch, 'fiveFinger') && chance(0.08)) {
-        const it = pick(GEAR_IDS);
-        s.inventory[it] = (s.inventory[it] ?? 0) + 1;
-        say(b, `...and a ${ITEMS[it].name}!`);
+        say(b, `...and a ${grantItem(s, pick(GEAR_IDS))}!`);
       } else if (chance(0.15)) {
-        const it = pick(CONSUMABLE_IDS);
-        s.inventory[it] = (s.inventory[it] ?? 0) + 1;
-        say(b, `...and a ${ITEMS[it].name}.`);
+        say(b, `...and a ${grantItem(s, pick(CONSUMABLE_IDS))}.`);
       }
       break;
     }
@@ -910,7 +931,7 @@ function enemyMove(b: Battle, s: GameState, e: Combatant, sp: EnemyMove, target:
     if (!alive(t)) continue;
     if (sp.damageMult > 0) hit(b, e, t, sp.damageMult);
     if (sp.drainPatience && t.char) {
-      const drain = Math.round(sp.drainPatience * (gearHas(t.char, 'calm') ? 0.85 : 1));
+      const drain = Math.round(sp.drainPatience * (1 - 0.15 * gearMult(t.char, 'calm')));
       t.char.cur.patience = Math.max(0, t.char.cur.patience - drain);
       say(b, `${t.name} loses ${drain} Patience.`);
     }
@@ -948,7 +969,7 @@ function checkEnrage(b: Battle, e: Combatant): void {
 
 /** Enemies pick at random, but Airpod wearers are picked half as often. */
 function weightedTarget(targets: Combatant[]): Combatant {
-  const w = targets.map((t) => (t.char && gearHas(t.char, 'lowProfile') ? 0.5 : 1));
+  const w = targets.map((t) => (t.char ? Math.max(0.25, 1 - 0.5 * gearMult(t.char, 'lowProfile')) : 1));
   let r = rand() * w.reduce((a, x) => a + x, 0);
   for (let i = 0; i < targets.length; i++) if ((r -= w[i]) < 0) return targets[i];
   return targets[targets.length - 1];

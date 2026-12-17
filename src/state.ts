@@ -1,8 +1,9 @@
 import { anyHas, autoSpend, clampToMax, hasTalent, createCharacter, defeatLossMult, ensureProgress, maxStats, RESOURCES } from './character';
 import { migrateJournal, newJournal } from './journal';
+import { migrateGear } from './gear';
 import type { Character, ClassId, GameState } from './types';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 /** Saves older than this are wiped on load (2026-12-14: progress reset after the XP curve change). */
 export const MIN_SAVE_VERSION = 2;
 const SAVE_KEY = 'urbanrpg.save';
@@ -36,6 +37,7 @@ export function newGame(name: string, classId: ClassId): GameState {
     companions: [],
     coins: 30,
     inventory: { espresso: 2, croissant: 2 },
+    gear: [],
     quests: [],
     cooldowns: {},
     tavernOffers: {},
@@ -124,6 +126,8 @@ function migrate(data: any): GameState {
   const v = data.version ?? 0;
   if (v > SAVE_VERSION) throw new Error(`Save is from a newer version (${v}).`);
   if (v < MIN_SAVE_VERSION) throw new OutdatedSaveError();
+  // v7: equipment pieces with rarity. Old item ids become Standard pieces (equipped and in the bag).
+  migrateGear(data);
   // v3: 6 stats; v4: talents. Older characters get their class start, own root talent and unspent points;
   // companions from those saves spend theirs. Since v5 the player spends companions' points too.
   ensureProgress(data.player);
