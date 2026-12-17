@@ -12,17 +12,19 @@ const STAT_BAR_MAX = 10;
 /** One row per stat: icon, name, value bar and what the stat does. */
 export function statRows(
   attrs: Attributes,
-  opts: { start?: Attributes; onPlus?: (id: AttrId) => void; explain?: boolean } = {},
+  opts: { start?: Attributes; onPlus?: (id: AttrId) => void; explain?: boolean; bonus?: Partial<Attributes> } = {},
 ): HTMLElement {
-  const max = Math.max(STAT_BAR_MAX, ...STAT_IDS.map((id) => attrs[id]));
-  const sorted = [...STAT_IDS].sort((x, y) => attrs[y] - attrs[x]);
+  const total = (id: AttrId) => attrs[id] + (opts.bonus?.[id] ?? 0);
+  const max = Math.max(STAT_BAR_MAX, ...STAT_IDS.map(total));
+  const sorted = [...STAT_IDS].sort((x, y) => total(y) - total(x));
   return h(
     'div',
     { class: 'stat-rows' },
     STAT_IDS.map((id) => {
       const st = STATS[id];
-      const v = attrs[id];
-      const gained = opts.start ? v - opts.start[id] : 0;
+      const gear = opts.bonus?.[id] ?? 0;
+      const v = attrs[id] + gear;
+      const gained = opts.start ? attrs[id] - opts.start[id] : 0;
       const top = sorted.indexOf(id) < 2;
       return h(
         'div',
@@ -32,7 +34,7 @@ export function statRows(
           { class: 'stat-head' },
           h('span', { class: 'stat-name', title: st.dnd }, `${st.icon} ${st.name}`),
           h('span', { class: 'stat-bar' }, h('span', { class: 'stat-fill', style: `width:${Math.round((v / max) * 100)}%` })),
-          h('span', { class: 'stat-val' }, String(v), gained > 0 ? h('small', null, ` +${gained}`) : null),
+          h('span', { class: 'stat-val' }, String(v), gained > 0 ? h('small', null, ` +${gained}`) : null, gear ? h('small', { class: 'gear-bonus', title: 'from accessory' }, ` +${gear}`) : null),
           opts.onPlus ? h('button', { class: 'btn small plus', onclick: () => opts.onPlus!(id) }, '+') : null,
         ),
         opts.explain === false ? null : h('div', { class: 'stat-effects' }, st.effects.join(' · ')),

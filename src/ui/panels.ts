@@ -18,7 +18,7 @@ import { generateQuestOffers, questStatus, turnInQuests } from '../quests';
 import {
   addLog, deserialize, isHumiliated, MAX_ACTIVE_QUESTS, maxCompanions, onCooldown, partyDiscount, party, save, serialize, setCooldown, wipeSave,
 } from '../state';
-import type { Character, GameState, Poi, Spawn, TavernOffer, Zone } from '../types';
+import type { AttrId, Character, GameState, Poi, Spawn, TavernOffer, Zone } from '../types';
 import { chance, distance, formatDistance, formatDuration, pick, randInt } from '../util';
 import { statRows } from './classCard';
 import { openTalents } from './talents';
@@ -320,7 +320,7 @@ function shopSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
         h(
           'div',
           { class: 'shop-row' },
-          h('div', null, h('b', null, `${it.icon} ${it.name}`), h('div', { class: 'muted' }, `${gearText(it)}${s.inventory[it.id] ? ` · owned ${s.inventory[it.id]}` : ''}`)),
+          h('div', null, h('b', null, `${it.icon} ${it.name}`), h('div', { class: 'muted' }, gearInfo(it), s.inventory[it.id] ? ` · owned ${s.inventory[it.id]}` : null)),
           h(
             'button',
             {
@@ -356,7 +356,7 @@ function sellSection(app: App, reopen: () => void): HTMLElement {
         return h(
           'div',
           { class: 'shop-row' },
-          h('div', null, h('b', null, `${it.icon} ${it.name} ×${n}`)),
+          h('div', null, h('b', null, `${it.icon} ${it.name} ×${n}`), it.attrBonus ? h('div', { class: 'muted' }, bonusBadge(it)) : null),
           h(
             'button',
             {
@@ -474,6 +474,7 @@ export function openParty(app: App): void {
           h('summary', { class: 'muted' }, 'Stats'),
           statRows(c.attrs, {
             start: CLASSES[c.classId].attrs,
+            bonus: c.accessory ? ITEMS[c.accessory]?.attrBonus : undefined,
             explain: i === 0,
             onPlus: c.statPoints > 0 ? (id) => { spendPoint(c, id); app.changed(); openParty(app); } : undefined,
           }),
@@ -502,11 +503,24 @@ export function openParty(app: App): void {
 function slotButton(app: App, c: Character, slot: 'weapon' | 'accessory'): HTMLElement {
   const cur = c[slot];
   const label = cur ? `${ITEMS[cur].icon} ${ITEMS[cur].name}` : slot === 'weapon' ? '👊 Bare fists' : '— none —';
-  return h('button', { class: 'btn small slot', onclick: () => openEquip(app, c, slot) }, h('small', null, slot === 'weapon' ? 'Weapon' : 'Accessory'), ` ${label}`);
+  const it = cur ? ITEMS[cur] : undefined;
+  return h(
+    'button',
+    { class: 'btn small slot', onclick: () => openEquip(app, c, slot) },
+    h('small', null, slot === 'weapon' ? 'Weapon' : 'Accessory'),
+    ` ${label}`,
+    it?.attrBonus ? h('small', null, ' ', bonusBadge(it)) : null,
+  );
 }
 
-function gearText(it: ItemDef): string {
-  return gearSummary(it, (id) => STATS[id].name);
+/** Item description; an accessory's stat bonus comes first, highlighted. */
+function gearInfo(it: ItemDef): (HTMLElement | string)[] {
+  if (!it.attrBonus) return [gearSummary(it, (id) => STATS[id].name)];
+  return [bonusBadge(it), ` ${it.desc}`];
+}
+function bonusBadge(it: ItemDef): HTMLElement {
+  const parts = Object.entries(it.attrBonus ?? {}).map(([k, v]) => `${STATS[k as AttrId].icon} ${STATS[k as AttrId].name} +${v}`);
+  return h('span', { class: 'gear-bonus' }, parts.join(', '));
 }
 function attackWith(c: Character, weaponId: string): number {
   return attackPower({ ...c, weapon: weaponId });
@@ -541,7 +555,7 @@ function openEquip(app: App, c: Character, slot: 'weapon' | 'accessory'): void {
               },
             },
             h('b', null, `${ITEMS[id].icon} ${ITEMS[id].name}`),
-            h('small', null, gearText(ITEMS[id]) + (slot === 'weapon' ? ` → attack ${attackWith(c, id)} (now ${attackPower(c)})` : '')),
+            h('small', null, gearInfo(ITEMS[id]), slot === 'weapon' ? ` → attack ${attackWith(c, id)} (now ${attackPower(c)})` : null),
           ),
         )
       : h('p', { class: 'muted' }, `No ${slot}s in your bag. Try an Armorer.`),
@@ -563,7 +577,7 @@ export function openBag(app: App): void {
           return h(
             'div',
             { class: 'shop-row' },
-            h('div', null, h('b', null, `${it.icon} ${it.name} ×${n}`), h('div', { class: 'muted' }, gearText(it) + (it.cureAll ? ' (combat only)' : ''))),
+            h('div', null, h('b', null, `${it.icon} ${it.name} ×${n}`), h('div', { class: 'muted' }, gearInfo(it), it.cureAll ? ' (combat only)' : null)),
             usable
               ? h('div', { class: 'use-targets' }, party(s).map((c) =>
                   h('button', {
