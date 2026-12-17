@@ -10,7 +10,7 @@ export const WALK = {
   rollEvery: 50, // metres
   findChance: 0.05, // per roll: about one find per km
   minStep: 5, // metres; smaller moves are GPS noise
-  maxSpeedKmh: 25, // faster moves (vehicles) don't count
+  maxSpeedKmh: 20, // faster moves (vehicles) don't count
   maxAccuracy: 50, // metres; worse fixes are ignored
   /** A longer pause between fixes (app in background, closed, GPS lost) starts a fresh
    *  segment: whatever happened meanwhile (e.g. a car ride) is never counted. */
