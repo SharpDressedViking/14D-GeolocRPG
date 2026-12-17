@@ -113,6 +113,7 @@ export interface WalkState {
   day: string; // local date (YYYY-MM-DD) that `today` refers to
   today: number; // metres walked on `day`
   goalsClaimed: number; // how many DAILY_GOALS were awarded on `day`
+  lastFixAt?: number; // time of the last position fix (gap detection, walk.ts maxGapMs)
 }
 
 /** An enemy group wandering on the map (Pokemon-Go style). Tap it when close to fight. */

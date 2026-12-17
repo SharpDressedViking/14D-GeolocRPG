@@ -12,6 +12,9 @@ export const WALK = {
   minStep: 5, // metres; smaller moves are GPS noise
   maxSpeedKmh: 25, // faster moves (vehicles) don't count
   maxAccuracy: 50, // metres; worse fixes are ignored
+  /** A longer pause between fixes (app in background, closed, GPS lost) starts a fresh
+   *  segment: whatever happened meanwhile (e.g. a car ride) is never counted. */
+  maxGapMs: 20_000,
 };
 
 export interface PositionUpdate {
@@ -21,7 +24,7 @@ export interface PositionUpdate {
   time: number;
   /** Simulated walking in debug mode: counts distance, ignores the speed filter. */
   simulated?: boolean;
-  /** Teleport: moves without counting distance. */
+  /** Teleport: moves without counting distance (debug tap, or the app coming back from background). */
   teleport?: boolean;
 }
 
@@ -32,13 +35,15 @@ export interface WalkResult {
   find?: string;
   /** Daily goal messages (already applied to the state). */
   daily?: string[];
-  reason?: 'accuracy' | 'noise' | 'speed' | 'teleport';
+  reason?: 'accuracy' | 'noise' | 'speed' | 'teleport' | 'gap';
 }
 
 /** Process a position fix: accumulate walked distance and roll for finds along the way. */
 export function processPosition(s: GameState, p: PositionUpdate, canFind: boolean): WalkResult {
   const w = s.walk;
   s.lastPos = { lat: p.lat, lon: p.lon };
+  const gap = !p.simulated && w.lastFixAt != null && p.time - w.lastFixAt > WALK.maxGapMs;
+  w.lastFixAt = p.time;
   // A poor fix still moves the player (otherwise the marker sticks to an old or
   // simulated position indoors), but it never counts as walked distance and the
   // next good fix starts a fresh segment.
@@ -46,9 +51,9 @@ export function processPosition(s: GameState, p: PositionUpdate, canFind: boolea
     w.anchor = null;
     return { accepted: true, counted: 0, reason: 'accuracy' };
   }
-  if (!w.anchor || p.teleport) {
+  if (!w.anchor || p.teleport || gap) {
     w.anchor = { lat: p.lat, lon: p.lon, t: p.time };
-    return { accepted: true, counted: 0, reason: p.teleport ? 'teleport' : undefined };
+    return { accepted: true, counted: 0, reason: p.teleport ? 'teleport' : gap ? 'gap' : undefined };
   }
   const d = distance(w.anchor, p);
   if (d < WALK.minStep) return { accepted: true, counted: 0, reason: 'noise' };

@@ -47,6 +47,12 @@ export class App {
   private poiFailToasted = false;
   battle: Battle | null = null;
   lastWalk: WalkResult | null = null;
+  /** The next position jumps there (player and enemies) instead of animating. */
+  private snapNext = true;
+  /** Fixes taken before this time (e.g. while the app was in background) never count as walking. */
+  private visibleSince = 0;
+  /** The first real fix after coming back from background starts a fresh walk segment. */
+  private resumeWalk = false;
   private dirty = false;
   private autoTimer: number | undefined;
 
@@ -81,6 +87,7 @@ export class App {
     window.setInterval(() => this.flush(), 5000);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') this.flush(true);
+      else this.onResume();
     });
     window.addEventListener('offline', () => this.setOnline(false));
     window.addEventListener('online', () => this.setOnline(true));
@@ -116,7 +123,20 @@ export class App {
   private onGpsFix(f: Fix): void {
     if (this.s.settings.debug) return;
     this.realFix = f;
-    this.handlePosition({ ...f });
+    // Movement while the app was in background (or a fix taken then and delivered late)
+    // only moves the player: it is never walked distance.
+    const away = document.visibilityState === 'hidden' || f.time < this.visibleSince || this.resumeWalk;
+    if (document.visibilityState !== 'hidden') this.resumeWalk = false;
+    this.handlePosition({ ...f, teleport: away || undefined });
+  }
+
+  /** Back from background: everything jumps to where it is now, nothing animates or counts. */
+  private onResume(): void {
+    this.visibleSince = Date.now();
+    this.resumeWalk = true;
+    this.snapNext = true;
+    this.map.snap();
+    this.updateWorld();
   }
 
   /** Debug: move the simulated position. */
@@ -145,7 +165,10 @@ export class App {
       return;
     }
     this.pos = { lat: f.lat, lon: f.lon, accuracy: f.accuracy };
-    this.map.setPlayer(f.lat, f.lon);
+    const snap = this.snapNext || !!f.teleport || res.reason === 'gap' || document.visibilityState === 'hidden';
+    this.snapNext = false;
+    if (snap) this.map.snap();
+    this.map.setPlayer(f.lat, f.lon, snap);
     this.checkWalkAway();
     this.dirty = true;
     this.ensurePois();
@@ -432,6 +455,9 @@ export class App {
     const z = b.zone && findZone(this.s, b.zone.id);
     this.battle = null;
     $('#combat').classList.add('hidden');
+    // The map was hidden during the fight: show it as it is now, without enemies rushing into place.
+    this.snapNext = true;
+    this.map.snap();
     if (z && !z.cleared) {
       if (b.outcome === 'win' && next && !isHumiliated(this.s)) {
         this.startZoneWave(z);

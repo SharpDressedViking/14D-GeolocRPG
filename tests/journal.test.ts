@@ -11,7 +11,7 @@ describe('journal', () => {
     const s = newGame('Test', 'bard');
     const t0 = Date.now();
     processPosition(s, { ...HOME, accuracy: 5, time: t0 }, false);
-    processPosition(s, { ...offset(HOME, 100, 0), accuracy: 5, time: t0 + 80_000 }, false);
+    for (let i = 1; i <= 5; i++) processPosition(s, { ...offset(HOME, 20 * i, 0), accuracy: 5, time: t0 + 16_000 * i }, false);
     expect(s.journal.metres).toBeGreaterThan(95);
     expect(s.journal.days).toBe(1);
     const before = s.journal.metres;

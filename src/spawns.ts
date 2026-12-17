@@ -16,6 +16,7 @@ export const SPAWN = {
   /** Groups wander slowly (well below walking pace) and stop once you are in tap range. */
   wanderSpeed: 0.6, // m/s
   wanderStepMs: 3000, // positions update this often
+  wanderMaxGapMs: 10_000, // longer pauses don't catch up (no rushing after a fight/background)
   wanderTurn: Math.PI / 4, // max heading change per step
 };
 
@@ -23,7 +24,11 @@ let lastWander = 0;
 
 /** Moves every group a small step along a slowly turning heading. Returns true when anything moved. */
 export function wanderSpawns(s: GameState, at: { lat: number; lon: number }, now = Date.now()): boolean {
-  if (lastWander === 0 || now < lastWander || now - lastWander > 60_000) {
+  // Nobody watches a hidden app (and its timers are throttled to ~1/min there), and after
+  // a pause (fight, background) groups just carry on from where they are: no catch-up
+  // jumps that would make them rush across the map.
+  const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+  if (hidden || lastWander === 0 || now < lastWander || now - lastWander > SPAWN.wanderMaxGapMs) {
     lastWander = now;
     return false;
   }

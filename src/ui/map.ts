@@ -40,11 +40,28 @@ export class GameMap {
     this.spawnLayer.addTo(this.map);
     this.map.on('click', (e: L.LeafletMouseEvent) => onMapClick(e.latlng.lat, e.latlng.lng));
     this.map.on('dragstart', () => (this.follow = false));
+    // A view reset (big jump) repositions every marker: that must not glide.
+    this.map.on('viewprereset', () => this.snap());
+    this.map.getContainer().classList.add('map-glide');
+  }
+
+  private snapFrame = 0;
+
+  /** Next marker moves are instant: spawn glide is off until two frames have been drawn. */
+  snap(): void {
+    const el = this.map.getContainer();
+    el.classList.remove('map-glide');
+    cancelAnimationFrame(this.snapFrame);
+    this.snapFrame = requestAnimationFrame(() => {
+      this.snapFrame = requestAnimationFrame(() => el.classList.add('map-glide'));
+    });
   }
 
   private onPoiClick: (p: Poi) => void;
 
-  setPlayer(lat: number, lon: number): void {
+  /** `snap`: jump there without any pan animation (resume from background, after a fight). */
+  setPlayer(lat: number, lon: number, snap = false): void {
+    if (snap) this.snap();
     const first = !this.map.hasLayer(this.player);
     this.player.setLatLng([lat, lon]);
     this.range.setLatLng([lat, lon]);
@@ -53,7 +70,8 @@ export class GameMap {
       this.range.addTo(this.map);
       this.map.setView([lat, lon], this.locked ? MAP_ZOOM : Math.max(this.map.getZoom(), 16));
     } else if (this.follow || this.locked) {
-      this.map.panTo([lat, lon], { animate: true });
+      if (snap) this.map.setView([lat, lon], this.map.getZoom(), { animate: false });
+      else this.map.panTo([lat, lon], { animate: true });
     }
   }
 

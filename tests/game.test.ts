@@ -54,6 +54,21 @@ describe('walking', () => {
     expect(s.walk.total).toBeLessThan(25);
   });
 
+  it('a long pause between fixes (background, car ride) never counts', () => {
+    const s = newGame('T', 'bard');
+    const t0 = 1_000_000;
+    processPosition(s, { ...HOME, accuracy: 10, time: t0 }, true);
+    // 2 km in 10 minutes = 12 km/h, under the speed filter, but after a gap in fixes
+    const back = processPosition(s, { ...offset(HOME, 2000, 0), accuracy: 10, time: t0 + 600_000 }, true);
+    expect(back.reason).toBe('gap');
+    expect(back.counted).toBe(0);
+    expect(s.walk.total).toBe(0);
+    expect(s.walk.today).toBe(0);
+    // walking from there on counts again
+    const walk = processPosition(s, { ...offset(HOME, 2020, 0), accuracy: 10, time: t0 + 615_000 }, true);
+    expect(walk.counted).toBeGreaterThan(19);
+  });
+
   it('teleport moves without counting distance', () => {
     const s = newGame('T', 'bard');
     processPosition(s, { ...HOME, accuracy: 5, time: 0, simulated: true }, true);

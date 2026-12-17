@@ -304,5 +304,6 @@ body.px-bg img.px { width: 1.5em; height: 1.5em; vertical-align: -0.4em; }
 .poi-marker .poi-icon img.px { width: 26px; height: 26px; }
 .player-marker img.px { width: 28px; height: 28px; }
 .icon-preview { font-size: 18px; line-height: 1.6; margin-bottom: 6px; }
-/* wandering enemies glide between position updates (spawns.ts wanderStepMs) */
-.map-locked .leaflet-marker-pane .spawn-marker { transition: transform 3s linear; }
+/* wandering enemies glide between position updates (spawns.ts wanderStepMs); GameMap.snap() drops
+   map-glide for a frame so jumps (view reset, resume, after a fight) are instant */
+.map-locked.map-glide .leaflet-marker-pane .spawn-marker { transition: transform 3s linear; }
