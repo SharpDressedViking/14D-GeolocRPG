@@ -496,7 +496,7 @@ export function openParty(app: App): void {
       );
     }),
   );
-  openSheet('🧑‍🤝‍🧑 Party', body);
+  openSheet('👥 Party', body);
 }
 
 function slotButton(app: App, c: Character, slot: 'weapon' | 'accessory'): HTMLElement {

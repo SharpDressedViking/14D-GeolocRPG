@@ -113,6 +113,8 @@ function swapText(t: Text): void {
     frag.append(makeImg(m[0], m[1], parent));
     last = m.index! + m[0].length;
   }
+  // Nothing swapped (only joined emoji): leave the node alone, or the observer would loop forever.
+  if (last === 0) return;
   if (last < s.length) frag.append(s.slice(last));
   t.replaceWith(frag);
 }
