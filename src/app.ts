@@ -16,7 +16,8 @@ import { Gps, keepScreenOn, type Fix, type GpsStatus } from './ui/gps';
 import { GameMap } from './ui/map';
 import { renderHud } from './ui/hud';
 import { closeStatusLegend, renderCombat } from './ui/combatView';
-import { openBag, openMenu, openParty, openPlace, openQuests, openSpawn, openZone } from './ui/panels';
+import { openBag, openBase, openMenu, openParty, openPlace, openQuests, openSpawn, openZone } from './ui/panels';
+import { atBase } from './base';
 import { renderDebug } from './ui/debug';
 import { openJournal } from './ui/journal';
 import { renderTip } from './ui/tips';
@@ -286,6 +287,8 @@ export class App {
     this.ensurePois(true);
   }
 
+  private baseInRange = false;
+
   updateRange(): void {
     if (!this.pos) return;
     const now = new Set<string>();
@@ -295,6 +298,11 @@ export class App {
     const entered = this.pois.filter((p) => now.has(p.id) && !this.inRange.has(p.id));
     const changed = entered.length > 0 || [...this.inRange].some((id) => !now.has(id));
     this.inRange = now;
+    const home = atBase(this.s, this.pos);
+    if (home !== this.baseInRange) {
+      this.baseInRange = home;
+      this.renderBase();
+    }
     if (isHumiliated(this.s)) {
       if (changed) this.renderPois();
       return;
@@ -504,6 +512,11 @@ export class App {
     this.map?.setPois(shown, this.inRange, quest, cooling);
   }
 
+  renderBase(): void {
+    this.baseInRange = atBase(this.s, this.pos);
+    this.map?.setBase(this.s.base, this.baseInRange, () => !this.battle && openBase(this));
+  }
+
   renderSpawns(): void {
     this.map?.setSpawns(this.s.spawns, this.spawnsInRange, (sp) => this.onSpawnClick(sp));
   }
@@ -516,6 +529,7 @@ export class App {
   renderAll(): void {
     this.renderHud();
     this.renderPois();
+    this.renderBase();
     this.renderSpawns();
     this.renderZones();
     this.renderCombat();
@@ -527,6 +541,7 @@ export class App {
     this.dirty = true;
     this.renderHud();
     this.renderPois();
+    this.renderBase();
     this.renderSpawns();
     this.renderZones();
   }

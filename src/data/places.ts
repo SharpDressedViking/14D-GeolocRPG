@@ -102,6 +102,13 @@ export const REST_PROFILES: Record<string, RestProfile> = {
     { id: 'full', name: 'Family Tub on a Bench', costPerLevel: 22, restore: r(1, 0.6, 1) },
   ] },
 };
+/** The player's own Base (src/base.ts): same three options as an ordinary tavern for about a quarter of the price. */
+export const BASE_REST_KIND = 'Home Base';
+REST_PROFILES[BASE_REST_KIND] = { label: 'Base', tiers: [
+  { id: 'quick', name: 'Nap on the Couch', costPerLevel: 1, restore: r(0.2, 0.2, 0.15) },
+  { id: 'mid', name: 'Leftovers from the Fridge', costPerLevel: 3, restore: r(0.4, 0.4, 0.3) },
+  { id: 'full', name: 'Your Own Bed', costPerLevel: 6, restore: r(1, 1, 1) },
+] };
 const DEFAULT_REST: RestProfile = { label: 'Rest', tiers: [
   { id: 'quick', name: 'Quick Snack', costPerLevel: 5, restore: r(0.2, 0.2, 0.15) },
   { id: 'mid', name: 'Proper Lunch', costPerLevel: 12, restore: r(0.4, 0.4, 0.3) },

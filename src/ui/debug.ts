@@ -86,8 +86,9 @@ export function renderDebug(app: App): void {
       btn('⏱️ Cooldowns', () => {
         s.cooldowns = {};
         s.tavernOffers = {};
+        if (s.base) s.base.movedAt = null;
         app.changed();
-        toast('All cooldowns cleared.');
+        toast('All cooldowns cleared (Base can move again).');
       }),
       btn('🎁 Gear', () => {
         // One random piece of each suffix rarity, to try the rarity system before drops exist.

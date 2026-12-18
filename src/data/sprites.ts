@@ -1,6 +1,21 @@
 // Generated pixel art sprites (16x16 max). Key = the emoji they replace; see src/ui/pixelIcons.ts.
 // Legend: . empty, o outline; w/k/K whites-greys; a/A yellow; r/R red; b/B blue; g/G green; e/E orange; n/N brown; p/P purple; s/S skin.
 export const SPRITES: Record<string, { name: string; rows: string[] }> = {
+  '🛋': { name: "Base", rows: [
+    '................',
+    '...oooooooooo...',
+    '..orrrrrrrrrro..',
+    '..orRrrrrrrRro..',
+    '..orrrrrrrrrro..',
+    'ooorrrrrrrrrrooo',
+    'orroooooooooooro',
+    'orRrRRRRRRRRRrRo',
+    'orrrrrrrrrrrrrro',
+    'orrrrrrrrrrrrrro',
+    'oooooooooooooooo',
+    '.on..........no.',
+    '.oo..........oo.',
+  ] },
   '🍺': { name: "Tavern", rows: [
     '....ooooooo.....',
     '...owwwwwwwo....',

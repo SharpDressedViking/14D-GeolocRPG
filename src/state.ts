@@ -3,7 +3,7 @@ import { migrateJournal, newJournal } from './journal';
 import { migrateGear } from './gear';
 import type { Character, ClassId, GameState } from './types';
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 /** Saves older than this are wiped on load (2026-12-14: progress reset after the XP curve change). */
 export const MIN_SAVE_VERSION = 2;
 const SAVE_KEY = 'urbanrpg.save';
@@ -52,6 +52,7 @@ export function newGame(name: string, classId: ClassId): GameState {
     lastPos: null,
     tips: [],
     journal: newJournal(now),
+    base: null,
   };
 }
 
