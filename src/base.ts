@@ -12,7 +12,7 @@ export const BASE = {
   radius: 25,
   storageMax: 100,
   /** Moving costs this × player level coins. Setting it up the first time is free. */
-  moveCostPerLevel: 10,
+  moveCostPerLevel: 50,
 };
 export const BASE_REST = BASE_REST_KIND;
 
