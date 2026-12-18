@@ -22,7 +22,7 @@ const PENDING_KEY = 'urbanrpg.update.pending'; // { id, version } of a downloade
 const CHECK_EVERY_MS = 60 * 60 * 1000;
 const SEEN_KEY = 'urbanrpg.update.seen'; // bundle id of the last version that showed the "updated" toast
 /** One line on what the latest web update brings, shown once after the app switched to it. */
-const WHATS_NEW = 'taverns differ: not every place serves every rest option, and often nobody is looking for work. Quests can rarely promise a piece of gear or a companion'
+const WHATS_NEW = 'your own Base: set it up from the Menu (free), rest there for a quarter of tavern prices and keep up to 100 pieces of equipment in storage. You can move it once a week'
 
 interface VersionInfo { web: string; native: string; sha256?: string }
 export type UpdateStatus = 'off' | 'idle' | 'checking' | 'latest' | 'downloading' | 'ready' | 'apk' | 'error';

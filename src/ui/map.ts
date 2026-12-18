@@ -3,7 +3,7 @@ import 'leaflet/dist/leaflet.css';
 import { ENEMIES } from '../data/enemies';
 import { PLACES } from '../data/places';
 import { ZONE_RULES } from '../data/zones';
-import type { MapStyle, Poi, Spawn, Zone } from '../types';
+import type { Base, MapStyle, Poi, Spawn, Zone } from '../types';
 
 /** Fixed zoom outside debug mode: about 145 m across on a phone (quarter steps need zoomSnap 0.25). */
 export const MAP_ZOOM = 18.25;
@@ -20,6 +20,7 @@ export class GameMap {
   private poiLayer = L.layerGroup();
   private zoneLayer = L.layerGroup();
   private spawnLayer = L.layerGroup();
+  private baseLayer = L.layerGroup();
   private follow = true;
 
   constructor(el: HTMLElement, onMapClick: (lat: number, lon: number) => void, onPoiClick: (p: Poi) => void) {
@@ -36,6 +37,7 @@ export class GameMap {
     });
     this.range = L.circle([0, 0], { radius: 25, color: '#ffcc33', weight: 1, fillOpacity: 0.08, interactive: false });
     this.zoneLayer.addTo(this.map);
+    this.baseLayer.addTo(this.map);
     this.poiLayer.addTo(this.map);
     this.spawnLayer.addTo(this.map);
     this.map.on('click', (e: L.LeafletMouseEvent) => onMapClick(e.latlng.lat, e.latlng.lng));
@@ -201,5 +203,25 @@ export class GameMap {
       });
       m.addTo(this.poiLayer);
     }
+  }
+
+  /** The player's Base: one marker, drawn under places and enemies. */
+  setBase(base: Base | null, inRange: boolean, onClick: () => void): void {
+    this.baseLayer.clearLayers();
+    if (!base) return;
+    const m = L.marker([base.lat, base.lon], {
+      icon: L.divIcon({
+        className: `poi-marker poi-base${inRange ? ' in-range' : ''}`,
+        html: '<div class="poi-icon">🛋️</div>',
+        iconSize: [34, 34],
+        iconAnchor: [17, 17],
+      }),
+      zIndexOffset: -100,
+    });
+    m.on('click', (e) => {
+      L.DomEvent.stopPropagation(e);
+      onClick();
+    });
+    m.addTo(this.baseLayer);
   }
 }

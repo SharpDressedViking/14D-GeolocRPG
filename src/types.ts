@@ -162,6 +162,17 @@ export interface ZoneState {
   list: Zone[];
 }
 
+/** The player's own Base (src/base.ts). */
+export interface Base {
+  lat: number;
+  lon: number;
+  setAt: number;
+  /** Last time it was moved (null = never moved since first set up). */
+  movedAt: number | null;
+  /** Gear kept at the Base (max BASE.storageMax). */
+  storage: Gear[];
+}
+
 export interface GameState {
   version: number;
   createdAt: number;
@@ -188,4 +199,6 @@ export interface GameState {
   tips: string[];
   /** Lifetime numbers for the Journal screen. */
   journal: Journal;
+  /** Player-chosen Base, null until set up. */
+  base: Base | null;
 }

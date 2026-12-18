@@ -16,6 +16,7 @@ import { SPAWN } from '../spawns';
 import { zoneTheme } from '../zones';
 import { canDrinkTapWater, rest, restAmounts, restCost, restTiers, TAP_WATER } from '../rest';
 import { resetTips } from '../tutorial';
+import { atBase, BASE, BASE_REST, canPlaceBase, deposit, moveCost, movedThisWeek, nextWeeklyReset, placeBase, storageFull, withdraw } from '../base';
 import { generateQuestOffers, questBonusText, questStatus, turnInQuests } from '../quests';
 import {
   addLog, deserialize, isHumiliated, MAX_ACTIVE_QUESTS, maxCompanions, onCooldown, partyDiscount, party, save, serialize, setCooldown, wipeSave,
@@ -81,7 +82,7 @@ export function openPlace(app: App, poi: Poi): void {
     return;
   }
   if (isHumiliated(s)) {
-    if (poi.type === 'tavern') body.append(restSection(app, poi, () => { app.changed(); openPlace(app, poi); }));
+    if (poi.type === 'tavern') body.append(restSection(app, poi.kind, poi.id, () => { app.changed(); openPlace(app, poi); }));
     else body.append(h('p', null, 'You are far too humiliated to show your face in here. Rest at a tavern, or wait.'));
     openSheet(`${def.icon} ${poi.name}`, body);
     return;
@@ -89,7 +90,7 @@ export function openPlace(app: App, poi: Poi): void {
 
   switch (poi.type) {
     case 'tavern':
-      body.append(restSection(app, poi, reopen), handInSection(app, reopen, poi), questBoard(app, poi, reopen), recruitSection(app, poi, reopen), shopSection(app, poi, reopen));
+      body.append(restSection(app, poi.kind, poi.id, reopen), handInSection(app, reopen, poi), questBoard(app, poi, reopen), recruitSection(app, poi, reopen), shopSection(app, poi, reopen));
       break;
     case 'alchemist':
     case 'emporium':
@@ -170,27 +171,27 @@ export function openZone(app: App, z: Zone): void {
   openSheet(`☠️ ${z.name}`, body);
 }
 
-function restSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
+function restSection(app: App, kind: string | undefined, poiId: string | undefined, reopen: () => void): HTMLElement {
   const s = app.s;
   const icons = { dignity: '🎩', caffeine: '☕', patience: '🧘' } as const;
   const done = (name: string) => {
     toast(`${name}. Party rested.`);
     reopen();
   };
-  const buttons: HTMLElement[] = restTiers(poi.kind, poi.id).map((t) => {
+  const buttons: HTMLElement[] = restTiers(kind, poiId).map((t) => {
     const cost = restCost(s, t);
     const amt = restAmounts(t);
     const summary = RESOURCES.map((r) => `${icons[r]}+${Math.round(amt[r] * 100)}%`).join(' ');
     return h(
       'button',
-      { class: 'btn list', disabled: s.coins < cost, onclick: () => rest(s, poi.kind, t.id, poi.id) && done(t.name) },
+      { class: 'btn list', disabled: s.coins < cost, onclick: () => rest(s, kind, t.id, poiId) && done(t.name) },
       h('b', null, `${t.name} · 🪙 ${cost}`),
       h('small', null, summary),
     );
   });
-  if (canDrinkTapWater(s, poi.kind, poi.id)) {
+  if (canDrinkTapWater(s, kind, poiId)) {
     buttons.push(
-      h('button', { class: 'btn list', onclick: () => rest(s, poi.kind, TAP_WATER.id, poi.id) && done(TAP_WATER.name) },
+      h('button', { class: 'btn list', onclick: () => rest(s, kind, TAP_WATER.id, poiId) && done(TAP_WATER.name) },
         h('b', null, `${TAP_WATER.name} · free`), h('small', null, `🎩+${TAP_WATER.dignity * 100}% (for when you're broke)`)),
     );
   }
@@ -707,7 +708,7 @@ export function openBag(app: App): void {
       : h('p', { class: 'muted' }, 'No consumables.'),
     h('h3', null, `Equipment ${s.gear.length}/${GEAR_BAG_MAX}`),
     s.gear.length
-      ? h('p', { class: 'muted' }, 'Equip from the Party screen. Sell at any shop.')
+      ? h('p', { class: 'muted' }, `Equip from the Party screen. Sell at any shop.${s.base ? ' Store spares at your Base 🛋️.' : ''}`)
       : h('p', { class: 'muted' }, 'No spare equipment.'),
     s.gear.map((g) => h('div', { class: 'shop-row' }, gearBlock(g))),
   );
@@ -800,6 +801,7 @@ export function openMenu(app: App): void {
     h('div', { class: 'brand' },
       h('img', { class: 'logo', src: './logo.png', alt: '' }),
       h('div', null, h('div', { class: 'brand-name' }, 'Urban Quest'), h('div', { class: 'muted small' }, 'Your neighbourhood is a dungeon.'))),
+    baseMenuSection(app),
     section('Map style', styleRow),
     section('Icons', h('div', { class: 'icon-preview' }, '🍺 ⚗️ 🛒 🛠️ 🏛️ 🚏 ☠️ 🐦 🛴 🎩 ☕ 🧘 🪙'), iconRow, iconBgToggle),
     section('Settings', debugToggle,
@@ -853,6 +855,89 @@ export function openMenu(app: App): void {
     h('p', { class: 'muted small' }, 'Map data © OpenStreetMap contributors.'),
   );
   openSheet('☰ Menu', body);
+}
+
+// ---------- the player's Base ----------
+
+/** Menu: set up the Base where you stand (free), or move it here (once a week, small fee). */
+function baseMenuSection(app: App): HTMLElement {
+  const s = app.s;
+  const here = app.pos;
+  const check = canPlaceBase(s);
+  const place = () => {
+    if (!here) return toast('Waiting for your position.');
+    if (s.base && !confirmTwice('move-base')) return toast(`Tap again to move your Base here for ${moveCost(s)} coins.`);
+    const r = placeBase(s, here);
+    if (!r.ok) return toast(r.reason);
+    toast(r.cost ? `Base moved here (−🪙 ${r.cost}). Your storage came along.` : '🛋️ Base set up here!');
+    app.changed();
+    openMenu(app);
+  };
+  if (!s.base) {
+    return section('Base',
+      h('p', { class: 'muted' }, `Pick a spot as your Base: cheap rest and a storage for ${BASE.storageMax} pieces of equipment. Setting it up is free; after that you can move it once a week for a small fee.`),
+      h('button', { class: 'btn primary', disabled: !here, onclick: place }, '🛋️ Set up Base here'),
+    );
+  }
+  const dist = here ? distance(here, s.base) : null;
+  const week = movedThisWeek(s)
+    ? `Already moved this week. Next move from Sunday 23:59 (in ${formatDuration(nextWeeklyReset() - Date.now())}).`
+    : `You can move it once a week (resets Sunday 23:59) for 🪙 ${moveCost(s)}.`;
+  return section('Base',
+    h('p', null, `🛋️ ${dist === null ? '' : dist <= BASE.radius ? 'You are at your Base. ' : `${formatDistance(dist)} away. `}Storage ${s.base.storage.length}/${BASE.storageMax}.`),
+    h('p', { class: 'muted' }, week),
+    h('button', { class: 'btn small', disabled: !here || !check.ok, onclick: place }, `Move Base here · 🪙 ${moveCost(s)}`),
+  );
+}
+
+/** Tap on the Base marker. */
+export function openBase(app: App): void {
+  const s = app.s;
+  const base = s.base;
+  if (!base) return;
+  const reopen = () => {
+    app.changed();
+    openBase(app);
+  };
+  const body = h('div', { class: 'place' }, h('p', { class: 'muted' }, 'Your Base · cheap rest, safe storage.'));
+  if (!atBase(s, app.pos)) {
+    const dist = app.pos ? distance(app.pos, base) : Infinity;
+    body.append(h('p', null, `You are ${formatDistance(dist)} away. Get within ${BASE.radius} m to use it. Storage ${base.storage.length}/${BASE.storageMax}.`));
+    if (s.settings.debug) body.append(h('button', { class: 'btn', onclick: () => { app.moveTo(base.lat, base.lon, { teleport: true }); openBase(app); } }, '🐞 Teleport here'));
+    openSheet('🛋️ Base', body);
+    return;
+  }
+  body.append(restSection(app, BASE_REST, undefined, reopen), storageSection(app, reopen));
+  openSheet('🛋️ Base', body);
+}
+
+function storageSection(app: App, reopen: () => void): HTMLElement {
+  const s = app.s;
+  const st = s.base!.storage;
+  const bagRows = s.gear.map((g) =>
+    h('div', { class: 'shop-row' }, gearBlock(g),
+      h('button', { class: 'btn small', disabled: storageFull(s), onclick: () => deposit(s, g) && reopen() }, 'Store')),
+  );
+  const storeRows = st.map((g) =>
+    h('div', { class: 'shop-row' }, gearBlock(g),
+      h('button', { class: 'btn small', disabled: bagFull(s), onclick: () => withdraw(s, g, GEAR_BAG_MAX) && reopen() }, 'Take')),
+  );
+  const storeAll = () => {
+    let n = 0;
+    for (const g of [...s.gear]) if (deposit(s, g)) n++;
+    toast(`Stored ${n} piece${n === 1 ? '' : 's'}.${s.gear.length ? ' Storage is full.' : ''}`);
+    reopen();
+  };
+  return h('div', null,
+    section(`Bag ${s.gear.length}/${GEAR_BAG_MAX}`,
+      s.gear.length
+        ? h('button', { class: 'btn small', disabled: storageFull(s), onclick: storeAll }, 'Store everything')
+        : h('p', { class: 'muted' }, 'No spare equipment in the bag.'),
+      ...bagRows),
+    section(`Storage ${st.length}/${BASE.storageMax}`,
+      st.length ? null : h('p', { class: 'muted' }, 'Empty. Nothing stored here can be lost.'),
+      ...storeRows),
+  );
 }
 
 /** Menu box for the Android app's self-update (see src/update.ts). Re-renders on status changes. */
