@@ -26,7 +26,7 @@ import { chance, distance, formatDistance, formatDuration, pick, uid } from '../
 import { statRows } from './classCard';
 import { openTalents } from './talents';
 import { TALENTS } from '../data/talents';
-import { bar, closeSheet, h, openSheet, toast } from './dom';
+import { bar, closeSheet, h, openSheet, setSheetReopen, toast } from './dom';
 import { MAP_STYLES } from './map';
 import { ICON_STYLES, setIconPrefs } from './pixelIcons';
 import { UNIQUES } from '../data/uniques';
@@ -85,9 +85,10 @@ export function openPlace(app: App, poi: Poi): void {
   const dist = app.pos ? distance(app.pos, poi) : Infinity;
   const inRange = app.inRange.has(poi.id);
   const body = h('div', { class: 'place' }, h('p', { class: 'muted' }, `${def.name}${poi.kind ? ` (${poi.kind})` : ''} · ${def.desc}`));
+  const placeBack = () => { if (app.allPois().some((x) => x.id === poi.id)) openPlace(app, poi); };
   const reopen = () => {
     app.changed();
-    if (!app.guideFromPlace(() => { if (app.allPois().some((x) => x.id === poi.id)) openPlace(app, poi); })) openPlace(app, poi);
+    if (!app.guideFromPlace(placeBack)) openPlace(app, poi);
   };
 
   if (!inRange) {
@@ -96,12 +97,14 @@ export function openPlace(app: App, poi: Poi): void {
       body.append(h('button', { class: 'btn', onclick: () => { app.moveTo(poi.lat, poi.lon, { teleport: true }); openPlace(app, poi); } }, '🐞 Teleport here'));
     }
     openSheet(`${def.icon} ${poi.name}`, body);
+    setSheetReopen(placeBack);
     return;
   }
   if (isHumiliated(s)) {
     if (poi.type === 'tavern') body.append(restSection(app, poi.kind, poi.id, () => { app.changed(); openPlace(app, poi); }));
     else body.append(h('p', null, 'You are far too humiliated to show your face in here. Rest at a tavern, or wait.'));
     openSheet(`${def.icon} ${poi.name}`, body);
+    setSheetReopen(placeBack);
     return;
   }
 
@@ -128,6 +131,7 @@ export function openPlace(app: App, poi: Poi): void {
       break;
   }
   openSheet(`${def.icon} ${poi.name}`, body);
+    setSheetReopen(placeBack);
 }
 
 // ---------- map spawns ----------

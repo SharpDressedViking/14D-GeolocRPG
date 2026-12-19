@@ -74,6 +74,7 @@ describe('tips', () => {
   it('welcome first, then the rest only when they matter', () => {
     const s = newGame('T', 'barbarian');
     s.tips = []; // new games start with the welcome done: the guided tutorial covers it
+    s.tutorial.done = true; // tips wait while the tutorial runs
     const ctx = { inRange: [] as string[] };
     expect(nextTip(s, ctx)?.id).toBe('welcome');
     markTip(s, 'welcome');

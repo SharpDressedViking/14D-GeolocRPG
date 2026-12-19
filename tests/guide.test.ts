@@ -8,6 +8,8 @@ import { deserialize, newGame, serialize } from '../src/state';
 import type { Poi } from '../src/types';
 import { distance, offset } from '../src/util';
 import { findZone } from '../src/zones';
+import type { GameState } from '../src/types';
+const unread = (s: GameState) => s.tutorial.unread;
 
 const HOME = { lat: 45.4642, lon: 9.19 };
 const none = new Set<string>();
@@ -46,9 +48,14 @@ describe('guided tutorial', () => {
     const q = guideTavernExtras(s, tav.id).quest!;
     expect(q.tutorial).toBe(true);
     s.quests.push(q);
-    guideTick(s, tav, [], none, true); // its enemy appears
+    s.tutorial.unread = null;
+    guideTick(s, tav, [], none, true); // its enemy appears, with a card saying what to do
     expect(s.spawns.some((x) => x.tutorial)).toBe(true);
+    expect(unread(s)?.title).toContain('Job accepted');
+    s.tutorial.unread = null;
     q.done = true;
+    guideTick(s, tav, [], none, true); // a card says to hand it in
+    expect(unread(s)?.text).toContain('hand it in');
     turnInQuests(s, tav);
     guideTick(s, tav, [], none, true);
     expect(guideStep(s)).toBe('shop');

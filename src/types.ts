@@ -235,6 +235,8 @@ export interface TutorialState {
   questDone: boolean;
   shopVisited: boolean;
   unread: { title: string; text: string } | null;
+  /** One-time cards already shown inside a step (e.g. 'questTaken', 'questReady'). */
+  said?: string[];
 }
 
 /** A fixed story place: a real place when one fits, otherwise a spot near the Base. */
