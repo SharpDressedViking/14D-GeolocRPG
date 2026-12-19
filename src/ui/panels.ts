@@ -26,13 +26,14 @@ import { chance, distance, formatDistance, formatDuration, pick, uid } from '../
 import { statRows } from './classCard';
 import { openTalents } from './talents';
 import { TALENTS } from '../data/talents';
+import { activeTrack, setTrack, STORY_TRACK } from '../tracking';
 import { bar, closeSheet, h, openSheet, setSheetReopen, toast } from './dom';
 import { MAP_STYLES } from './map';
 import { ICON_STYLES, setIconPrefs } from './pixelIcons';
 import { UNIQUES } from '../data/uniques';
 import { currentStep, stepText } from '../campaign';
 import { openStory, storyHudText } from './story';
-import { guideTavernExtras } from '../guide';
+import { guideObjective, guideTavernExtras } from '../guide';
 import { APK_URL, applyUpdateNow, checkForUpdate, update, updateLabel } from '../update';
 
 // ---------- shared bits ----------
@@ -299,6 +300,7 @@ function questBoard(app: App, poi: Poi, reopen: () => void): HTMLElement {
               disabled: full,
               onclick: () => {
                 s.quests.push(q);
+                s.tracked = q.id; // a new quest becomes the active one (the tutorial still wins while it runs)
                 offer.quests = offer.quests.filter((x) => x !== q);
                 addLog(s, `Quest accepted: ${q.title}.`);
                 reopen();
@@ -766,25 +768,43 @@ export function openBag(app: App): void {
 export function openQuests(app: App): void {
   const s = app.s;
   const story = storyHudText(app);
+  const active = activeTrack(s);
+  const tutorial = active === 'tutorial';
+  /** "Active" badge, or a button that makes this mission the one the map arrow points to. */
+  const trackBtn = (id: string) => active === id
+    ? h('span', { class: 'track-badge' }, '🎯 Active')
+    : h('button', {
+        class: 'btn small',
+        disabled: tutorial,
+        onclick: () => { setTrack(s, id); app.changed(); openQuests(app); },
+      }, tutorial ? '🎯 After the tutorial' : '🎯 Set active');
   const body = h(
     'div',
     null,
-    h('div', { class: 'quest-card story-card' },
+    tutorial
+      ? h('div', { class: 'quest-card story-card active-track' },
+          h('b', null, '🎓 Tutorial'),
+          h('p', null, guideObjective(s, app.pois)),
+          h('span', { class: 'track-badge' }, '🎯 Active until the tutorial ends'))
+      : null,
+    h('div', { class: 'quest-card story-card' + (active === STORY_TRACK ? ' active-track' : '') },
       h('b', null, '📣 Story: Out of Order'),
       h('p', { class: 'muted' }, story ?? (currentStep(s) ? `Next: ${currentStep(s)!.title}` : 'To be continued.')),
-      h('button', { class: 'btn small', onclick: () => openStory(app) }, 'Open story'),
+      h('div', { class: 'btn-row' },
+        h('button', { class: 'btn small', onclick: () => openStory(app) }, 'Open story'),
+        s.campaign.started ? trackBtn(STORY_TRACK) : null),
     ),
     s.quests.length
       ? s.quests.map((q) =>
           h(
             'div',
-            { class: 'quest-card' + (q.done ? ' done' : '') },
+            { class: 'quest-card' + (q.done ? ' done' : '') + (active === q.id ? ' active-track' : '') },
             h('b', null, q.title),
             h('p', null, q.text),
             h('div', { class: 'quest-status' }, questStatus(q)),
             h('div', { class: 'muted' }, `Reward: 🪙 ${q.rewardCoins} · ⭐ ${q.rewardXp} XP`),
           questBonusLine(q),
-            h('button', {
+            h('div', { class: 'btn-row' }, q.tutorial ? null : trackBtn(q.id), h('button', {
               class: 'btn ghost small',
               onclick: () => {
                 if (!confirmTwice(`abandon-${q.id}`)) return toast('Tap again to abandon.');
@@ -792,7 +812,7 @@ export function openQuests(app: App): void {
                 app.changed();
                 openQuests(app);
               },
-            }, 'Abandon'),
+            }, 'Abandon')),
           ),
         )
       : h('p', { class: 'muted' }, 'No active quests. Visit a Tavern 🍺 to find work.'),

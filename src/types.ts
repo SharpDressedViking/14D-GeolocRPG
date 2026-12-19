@@ -209,6 +209,8 @@ export interface GameState {
   lastPos: { lat: number; lon: number } | null;
   /** First-play tips already seen (see src/tutorial.ts). */
   tips: string[];
+  /** Active mission for the map arrow: 'story' or a quest id (src/tracking.ts). */
+  tracked?: string | null;
   /** Lifetime numbers for the Journal screen. */
   journal: Journal;
   /** Player-chosen Base, null until set up. */

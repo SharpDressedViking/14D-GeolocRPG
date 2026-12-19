@@ -15,6 +15,7 @@ import { completeStep, ensurePlace, storyFightReady, storyFightSpecs, storyOnBat
 import { openStory, openStoryCard } from './ui/story';
 import { guideOnBattleWon, guideOnZoneCleared, guidePlaceIds, guideTick, guideZoneWave, GUIDE } from './guide';
 import { openGuideCard } from './ui/guide';
+import { trackTarget } from './tracking';
 import { $, closeSheet, reopenableSheet, sheetOpen, toast } from './ui/dom';
 import { Gps, keepScreenOn, type Fix, type GpsStatus } from './ui/gps';
 import { GameMap } from './ui/map';
@@ -597,6 +598,14 @@ export class App {
 
   renderHud(): void {
     renderHud(this);
+    this.renderTrack();
+  }
+
+  /** Arrow / ring for the active mission's objective (src/tracking.ts). */
+  renderTrack(): void {
+    if (!this.map) return;
+    const t = this.battle ? null : trackTarget(this.s, this.pos, this.allPois());
+    this.map.setTarget(t, this.pos);
   }
 
   renderPois(): void {
@@ -622,6 +631,7 @@ export class App {
 
   renderSpawns(): void {
     this.map?.setSpawns(this.s.spawns, this.spawnsInRange, (sp) => this.onSpawnClick(sp));
+    this.renderTrack();
   }
 
   renderZones(): void {

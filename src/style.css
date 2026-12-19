@@ -345,3 +345,27 @@ body.px-bg img.px { width: 1.5em; height: 1.5em; vertical-align: -0.4em; }
 .btn.story-reply { display: block; width: 100%; text-align: left; margin: 6px 0; }
 .quest-card.story-card { border-color: #e0a400; }
 .unique-tag { color: #ef3b36; font-size: 11px; font-weight: 700; }
+
+/* Active mission objective: ring on the map, arrow at the screen edge when it is off screen */
+.track-ring { stroke: #ffcc33; stroke-width: 3; stroke-dasharray: 6 5; fill: #ffcc33; fill-opacity: 0.12; }
+.track-arrow {
+  position: absolute; z-index: 800; pointer-events: none;
+  width: 0; height: 0;
+}
+.track-pointer {
+  position: absolute; left: -46px; top: -46px; width: 92px; height: 92px;
+  display: flex; align-items: center; justify-content: flex-end;
+}
+.track-pointer span {
+  color: #ffcc33; font-size: 26px; line-height: 1;
+  text-shadow: 0 0 3px #000, 0 0 6px rgba(0,0,0,.8);
+}
+.track-label {
+  position: absolute; left: -32px; top: -11px; width: 64px; text-align: center;
+  background: rgba(20, 22, 30, .88); color: #ffcc33; border: 1px solid #ffcc33; border-radius: 10px;
+  font: 600 11px/20px system-ui, sans-serif; white-space: nowrap;
+  display: flex; align-items: center; justify-content: center; gap: 3px;
+}
+.track-icon img, .track-icon { width: 14px; height: 14px; font-size: 12px; line-height: 14px; }
+.track-badge { color: #ffcc33; font-weight: 600; font-size: 13px; align-self: center; }
+.quest-card.active-track { border: 1px solid #ffcc33; }
