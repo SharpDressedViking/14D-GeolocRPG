@@ -2,6 +2,7 @@ import { noteCoins } from './journal';
 import { anyHas, attackPower, costMult, critChance, damageTakenMult, defense, dodgeChance, fleeBonus, gainXp, gearHas, gearMult, hasTalent, initiative, maxStats, resistChance, scaleMult, socialBonus } from './character';
 import { ABILITIES, MAX_LEVEL } from './data/classes';
 import { ENEMIES, enemiesForLevel, enemyScale, type EnemyMove } from './data/enemies';
+import { UNIQUES } from './data/uniques';
 import { CONSUMABLE_IDS, GEAR_IDS, ITEMS } from './data/items';
 import { charAffix, dropGear, grantItem } from './gear';
 import { GEAR_DROP_CHANCE } from './data/gear';
@@ -90,6 +91,8 @@ export interface Battle {
   zone?: { id: string; wave: number; waves: number };
   /** Set when the fight started from a map spawn. */
   spawnId?: string;
+  /** Campaign fight (src/campaign.ts): winning it completes the current story step. */
+  story?: boolean;
   /** The party walked away mid-fight (counts as fleeing). */
   walkedAway?: boolean;
   /** Lines shown after the fight by the caller (zone progress, chest). */
@@ -387,6 +390,7 @@ export interface BattleOpts {
   hostile?: boolean;
   zone?: Battle['zone'];
   spawnId?: string;
+  story?: boolean;
 }
 
 export function startBattle(s: GameState, specs: EnemySpec[], opts: BattleOpts = {}): Battle {
@@ -394,7 +398,7 @@ export function startBattle(s: GameState, specs: EnemySpec[], opts: BattleOpts =
     key: `p${i}`,
     side: 'party',
     name: c.name,
-    icon: c === s.player ? '🧍' : '🧑',
+    icon: c === s.player ? '🧍' : c.unique ? UNIQUES[c.unique]?.icon ?? '🧑' : '🧑',
     level: c.level,
     char: c,
     hp: 0,
@@ -437,11 +441,13 @@ export function startBattle(s: GameState, specs: EnemySpec[], opts: BattleOpts =
     hostile: !!opts.hostile,
     zone: opts.zone,
     spawnId: opts.spawnId,
+    story: opts.story,
     phase: 'auto',
   };
   const firstDef = ENEMIES[specs[0].id];
   if (opts.zone) say(b, `Wave ${opts.zone.wave + 1}/${opts.zone.waves}${b.boss ? ': the boss!' : ''}`);
-  if (firstDef.zoneBoss) say(b, `${firstDef.name} steps forward. ${specs.length > 1 ? 'With friends.' : ''}`);
+  if (firstDef.story) say(b, `${firstDef.name} blocks your way. ${specs.length > 1 ? 'With backup.' : ''}`);
+  else if (firstDef.zoneBoss) say(b, `${firstDef.name} steps forward. ${specs.length > 1 ? 'With friends.' : ''}`);
   else say(b, specs.length === 1 ? `A wild ${firstDef.name} appears!` : `${specs.length} enemies block your way!`);
   say(b, firstDef.line);
   // Everyone starts somewhere in their first interval: the quick ones tend to open the fight.
@@ -884,6 +890,28 @@ function useAbility(b: Battle, s: GameState, actor: Combatant, ch: Character, id
     case 'doxxing':
       debuff(actor, t, 'weakened', 3);
       say(b, `"I know where you park." ${t.name} looks worried.`);
+      break;
+    // ----- Unique companions (data/uniques.ts)
+    case 'pointOfOrder':
+      hit(b, actor, t, 1.2, sc);
+      if (alive(t)) stun(b, ch, t, 0.6, `"Point of order!" ${t.name} has to wait for the floor.`, `${t.name} ignores the procedure.`);
+      break;
+    case 'motionCarried':
+      for (const a of allies) {
+        heal(b, ch, a, 6 + Math.round(1.5 * ch.level));
+        buff(actor, a, 'toasted', 3);
+      }
+      say(b, 'Motion carried, unanimously. The party feels represented.');
+      break;
+    case 'readMinutes':
+      say(b, `${actor.name} reads the minutes of the last meeting. All of them.`);
+      for (const e of enemies) {
+        hit(b, actor, e, 0.8, sc);
+        if (alive(e) && chance(0.3 + socialBonus(ch))) {
+          debuff(actor, e, 'exhaustion', STATUS_TURNS);
+          say(b, `${e.name} nods off.`);
+        }
+      }
       break;
   }
 }

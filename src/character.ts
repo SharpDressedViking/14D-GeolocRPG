@@ -5,6 +5,7 @@ import { charAffix, effectMult } from './gear';
 import { STAT, STAT_IDS, STAT_PIVOT } from './data/stats';
 import { ABILITIES, coneCost, coneRoot, hexDistance, TALENTS, type TalentDef } from './data/talents';
 import { EPITHETS, FIRST_NAMES } from './data/text';
+import { UNIQUES } from './data/uniques';
 import type { AttrId, Attributes, Character, ClassId, ResourceId, Stats } from './types';
 import { pick, uid } from './util';
 
@@ -198,7 +199,12 @@ export function gainXp(c: Character, amount: number): string[] {
     for (const r of RESOURCES) c.cur[r] += after[r] - before[r];
     const talent = c.level % TALENT_EVERY === 0;
     if (talent) c.talentPoints += 1;
-    msgs.push(`${c.name} reached level ${c.level}! +${STAT_POINTS_PER_LEVEL} stat points${talent ? ', +1 talent point' : ''}.`);
+    if (c.unique) {
+      const learned = applyUniqueProgress(c);
+      msgs.push(`${c.name} reached level ${c.level}!${learned.length ? ` New: ${learned.join(', ')}.` : ''}`);
+    } else {
+      msgs.push(`${c.name} reached level ${c.level}! +${STAT_POINTS_PER_LEVEL} stat points${talent ? ', +1 talent point' : ''}.`);
+    }
   }
   if (c.level >= MAX_LEVEL) c.xp = 0;
   return msgs;
@@ -221,8 +227,55 @@ export function spendPoint(c: Character, id: AttrId): boolean {
   return true;
 }
 
+// ---------- unique companions (fixed progression) ----------
+
+/** A unique companion at the given level: stats grown and abilities learned along their fixed path. */
+export function createUnique(id: string, level: number): Character {
+  const u = UNIQUES[id];
+  const c = createCharacter(u.name, u.classId, 1);
+  c.unique = id;
+  c.attrs = { ...u.attrs };
+  c.talents = [];
+  c.level = Math.max(1, Math.min(MAX_LEVEL, level));
+  c.statPoints = STAT_POINTS_PER_LEVEL * (c.level - 1);
+  applyUniqueProgress(c);
+  c.cur = { ...maxStats(c) };
+  return c;
+}
+
+/**
+ * Turns the points of a unique companion into its fixed growth and adds the abilities due by its level.
+ * Returns the names of newly learned abilities.
+ */
+export function applyUniqueProgress(c: Character): string[] {
+  const u = c.unique ? UNIQUES[c.unique] : undefined;
+  if (!u) return [];
+  const before = maxStats(c);
+  const per = Object.values(u.growth).reduce((a, v) => a + (v ?? 0), 0) || 1;
+  while (c.statPoints >= per) {
+    for (const [k, v] of Object.entries(u.growth)) c.attrs[k as AttrId] += v ?? 0;
+    c.statPoints -= per;
+  }
+  c.statPoints = 0;
+  c.talentPoints = 0;
+  const learned: string[] = [];
+  for (const a of u.abilities) {
+    if (a.level <= c.level && !c.talents.includes(a.id)) {
+      c.talents.push(a.id);
+      learned.push(ABILITIES[a.id]?.name ?? a.id);
+    }
+  }
+  const after = maxStats(c);
+  for (const r of RESOURCES) c.cur[r] = Math.max(0, c.cur[r] + after[r] - before[r]);
+  return learned;
+}
+
 /** Bots and companions: points alternate between the class's two best stats, talents follow their own cone. */
 export function autoSpend(c: Character): void {
+  if (c.unique) {
+    applyUniqueProgress(c);
+    return;
+  }
   const start = CLASSES[c.classId].attrs;
   const best = [...STAT_IDS].sort((x, y) => start[y] - start[x]).slice(0, 2);
   let i = 0;

@@ -90,7 +90,7 @@ describe('classes and stats', () => {
     expect(attackPower(c)).toBe(fists + 3); // 12 x 0.3 = 3.6 -> 3
     c.accessory = makeGear('pufferJacket');
     expect(maxStats(c).dignity).toBeGreaterThan(maxStats({ ...c, accessory: null }).dignity);
-    expect(Object.values(ITEMS).filter((i) => i.scaling)).toHaveLength(12);
+    expect(Object.values(ITEMS).filter((i) => i.scaling && i.soldAt.length)).toHaveLength(12);
     expect(Object.values(ITEMS).filter((i) => i.attrBonus)).toHaveLength(12);
     expect(shopStock('armorer', undefined, 'x').filter((x) => x.item.scaling || x.item.attrBonus)).toHaveLength(6);
   });

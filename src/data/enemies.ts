@@ -34,6 +34,8 @@ export interface EnemyDef {
   boss?: boolean;
   /** Unique boss that only appears in the last wave of a Hostile Zone. */
   zoneBoss?: boolean;
+  /** Campaign enemy (data/campaign.ts): only met in its story step. */
+  story?: boolean;
   /** Zone themes (data/zones.ts keys) this boss guards. */
   themes?: string[];
   /** Level band where it roams (see ENEMY_TIERS). Bosses ignore it. */
@@ -496,6 +498,30 @@ export const ENEMIES: Record<string, EnemyDef> = {
     ],
     enrage: { name: 'Election Year', line: 'A brass band starts playing. The speech has a second part.' },
     line: 'The bench being inaugurated was installed in 2019. The ceremony is today.',
+  },
+  // ---------- Campaign (data/campaign.ts): unique, only met in their story step ----------
+  signGuy: {
+    id: 'signGuy', name: 'The Sign Guy', plural: 'Sign Guys', icon: '🪧',
+    hp: 34, power: 2, defense: 1, speed: 60, xp: 45, tier: 1, boss: true, story: true,
+    special: { name: 'OUT OF ORDER Sticker', chance: 0.4, damageMult: 0.6, status: 'embarrassed' },
+    moves: [
+      { name: 'Industrial Tape Roll', chance: 1, damageMult: 1.3, status: 'exhaustion' },
+      { name: 'Laminate Everything', chance: 1, damageMult: 0, healSelfPct: 0.1, selfStatus: 'dugIn' },
+    ],
+    enrage: { name: 'Fresh Print Run', line: 'He pulls a second roll of stickers out of his jacket. Still warm.' },
+    line: 'Hi-vis vest, ladder, sticker gun. Everything he touches stops working.',
+  },
+  committeeChair: {
+    id: 'committeeChair', name: 'The Street Committee Chair', plural: 'Street Committee Chairs', icon: '🗳️',
+    hp: 50, power: 2, defense: 2, speed: 50, xp: 45, tier: 1, boss: true, story: true,
+    special: { name: 'Point of Order', chance: 0.45, damageMult: 0.8, status: 'stunned' },
+    moves: [
+      { name: 'Reading of the Minutes', chance: 1, damageMult: 0.35, aoe: true, drainPatience: 8, status: 'exhaustion' },
+      { name: 'Motion to Adjourn You', chance: 1, damageMult: 1.4, status: 'embarrassed' },
+      { name: 'Coffee Break (Members Only)', chance: 1, damageMult: 0, healSelfPct: 0.15 },
+    ],
+    enrage: { name: 'Any Other Business', line: 'The Chair bangs the desk bell. The meeting will now run late.' },
+    line: '"This meeting is now in session. You are not on the agenda."',
   },
 };
 

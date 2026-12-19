@@ -267,6 +267,7 @@ export function turnInQuests(s: GameState, at?: Poi): string[] {
   const msgs: string[] = [];
   const bonus = (at?.type === 'guild' && at.kind && GUILD_BONUS[at.kind]) || undefined;
   for (const q of ready) msgs.push(...complete(s, q, `Quest complete: ${q.title}!`, bonus));
+  if (ready.some((q) => q.tutorial) && s.tutorial) s.tutorial.questDone = true;
   s.quests = s.quests.filter((q) => !ready.includes(q));
   return msgs;
 }

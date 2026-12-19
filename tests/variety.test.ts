@@ -73,6 +73,7 @@ describe('new quests', () => {
 describe('tips', () => {
   it('welcome first, then the rest only when they matter', () => {
     const s = newGame('T', 'barbarian');
+    s.tips = []; // new games start with the welcome done: the guided tutorial covers it
     const ctx = { inRange: [] as string[] };
     expect(nextTip(s, ctx)?.id).toBe('welcome');
     markTip(s, 'welcome');
@@ -86,6 +87,7 @@ describe('tips', () => {
 
   it('old saves skip the welcome tip; tips survive save/load', () => {
     const s = newGame('T', 'bard');
+    s.tips = [];
     const old = JSON.parse(serialize(s));
     delete old.tips;
     expect(deserialize(JSON.stringify(old)).tips).toEqual(['welcome']);

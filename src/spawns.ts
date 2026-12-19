@@ -39,6 +39,7 @@ export function wanderSpawns(s: GameState, at: { lat: number; lon: number }, now
   const roads = usableRoads(at);
   let moved = false;
   for (const sp of s.spawns) {
+    if (sp.tutorial) continue; // tutorial enemies stay put
     if (distance(at, sp) <= SPAWN.tapRange) continue; // waits for you
     const next = roads ? roadStep(roads, sp, step) : freeStep(sp, step);
     if (!next || distance(at, next) < SPAWN.tapRange) continue; // never walks into you
@@ -96,6 +97,12 @@ export function updateSpawns(s: GameState, at: { lat: number; lon: number }, now
   const before = s.spawns.length;
   s.spawns = s.spawns.filter((sp) => sp.expires > now && distance(at, sp) <= SPAWN.despawnDist);
   let changed = s.spawns.length !== before;
+  // Tutorial, first step: only the tutorial enemy is on the map.
+  if (s.tutorial && !s.tutorial.done && s.tutorial.step === 0) {
+    const n = s.spawns.length;
+    s.spawns = s.spawns.filter((sp) => sp.tutorial);
+    return changed || s.spawns.length !== n;
+  }
   const near = s.spawns.filter((sp) => distance(at, sp) <= SPAWN.radius).length;
   if (near === 0) {
     for (let i = 0; i < Math.ceil(SPAWN.target / 2); i++) s.spawns.push(makeSpawn(s, at, now));

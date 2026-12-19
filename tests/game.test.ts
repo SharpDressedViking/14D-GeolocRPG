@@ -431,6 +431,7 @@ describe('map spawns', () => {
 
   it('fills an empty area, trickles in up to the target, expires and drops far groups', () => {
     const s = newGame('T', 'bard');
+    s.tutorial.done = true; // tutorial step 1 shows only its own enemy
     const t0 = 1_000_000;
     expect(updateSpawns(s, HOME, t0)).toBe(true);
     expect(s.spawns.length).toBe(Math.ceil(SPAWN.target / 2));

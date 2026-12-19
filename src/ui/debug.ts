@@ -108,6 +108,12 @@ export function renderDebug(app: App): void {
         }
         app.changed();
       }),
+      btn('📣 Story day', () => {
+        // Lifts the one-step-per-day limit (testing the campaign without waiting for midnight).
+        s.campaign.lastDoneDay = null;
+        app.changed();
+        toast('Story: next step available now.');
+      }),
       btn('😖 Unhumiliate', () => {
         if (s.humiliatedUntil) s.humiliatedUntil = Date.now();
         app.changed();

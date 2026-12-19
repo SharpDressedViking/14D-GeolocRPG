@@ -141,7 +141,21 @@ export function coneRoot(cone: ClassId): TalentDef {
   return LIST.find((t) => t.cone === cone && t.ring === 1)!;
 }
 
-/** Every active talent as a combat ability. */
-export const ABILITIES: Record<string, AbilityDef> = Object.fromEntries(
-  LIST.filter((t) => t.ability).map((t) => [t.id, { id: t.id, name: t.name, desc: t.desc, ...t.ability! }]),
-);
+/**
+ * Abilities of unique companions (spared campaign bosses, data/uniques.ts). Not in any cone:
+ * they come with the companion's fixed progression and nobody else can learn them.
+ */
+export const UNIQUE_ABILITIES: AbilityDef[] = [
+  { id: 'pointOfOrder', name: 'Point of Order!', cost: { caffeine: 12 }, target: 'enemy', type: 'mental', scale: 'bureaucratese',
+    desc: 'Mental damage; 60% chance the enemy loses its next turn (less on bosses).' },
+  { id: 'motionCarried', name: 'Motion Carried', cost: { patience: 12 }, target: 'allAllies',
+    desc: 'The party recovers a little Dignity and takes 15% less damage for 3 turns.' },
+  { id: 'readMinutes', name: 'Reading of the Minutes', cost: { caffeine: 18 }, target: 'allEnemies', type: 'mental', scale: 'bureaucratese',
+    desc: 'Mental damage to every enemy, 30% chance each of Exhaustion.' },
+];
+
+/** Every active talent as a combat ability, plus the unique companions' own. */
+export const ABILITIES: Record<string, AbilityDef> = Object.fromEntries([
+  ...LIST.filter((t) => t.ability).map((t) => [t.id, { id: t.id, name: t.name, desc: t.desc, ...t.ability! }]),
+  ...UNIQUE_ABILITIES.map((a) => [a.id, a]),
+]);

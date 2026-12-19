@@ -161,6 +161,19 @@ export const ITEMS: Record<string, ItemDef> = {
     maxMod: { patience: 15 },
   },
   ...Object.fromEntries(GEAR.map((g) => [g.id, g])),
+  // One of a Kind: campaign rewards (data/campaign.ts). Never sold or dropped.
+  chairBell: {
+    id: 'chairBell',
+    name: "The Chair's Desk Bell",
+    icon: '🛎️',
+    kind: 'weapon',
+    price: 40, // One of a Kind x10: sells for 200
+    soldAt: [],
+    power: 6,
+    scaling: { bureaucratese: 'A', smallTalk: 'B' },
+    desc: 'Ding. Order. 15% chance to inflict a status.',
+    effect: 'statusHits',
+  },
 };
 
 export const GEAR_IDS = GEAR.map((g) => g.id);

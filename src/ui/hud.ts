@@ -6,7 +6,9 @@ import { isHumiliated, party } from '../state';
 import { distance, formatDistance, formatDuration } from '../util';
 import { WALK, nextDailyGoal } from '../walk';
 import { $, bar, h } from './dom';
-import { openPlace } from './panels';
+import { charIcon, openPlace, shortName } from './panels';
+import { openStory, openStoryCard, storyHudText } from './story';
+import { guideChipText, openGuide } from './guide';
 
 const GPS_TEXT: Record<string, string> = {
   off: '',
@@ -42,7 +44,7 @@ export function renderHud(app: App): void {
     h(
       'div',
       { class: 'hud-top' },
-      h('div', { class: 'hud-name' }, `${CLASSES[p.classId].icon} ${p.name}`, h('span', { class: 'lvl' }, ` Lv ${p.level}`), h('span', { class: 'xp' }, ` · ${xpLine}`), p.statPoints > 0 ? h('span', { class: 'lvl' }, ` · ✨${p.statPoints}`) : null, p.talentPoints > 0 ? h('span', { class: 'lvl' }, ` · 🌳${p.talentPoints}`) : null, s.companions.some((c) => c.statPoints > 0 || c.talentPoints > 0) ? h('span', { class: 'lvl', title: 'Companions have points to spend (Party)' }, ' · 👥✨') : null),
+      h('div', { class: 'hud-name' }, `${CLASSES[p.classId].icon} ${p.name}`, h('span', { class: 'lvl' }, ` Lv ${p.level}`), h('span', { class: 'xp' }, ` · ${xpLine}`), p.statPoints > 0 ? h('span', { class: 'lvl' }, ` · ✨${p.statPoints}`) : null, p.talentPoints > 0 ? h('span', { class: 'lvl' }, ` · 🌳${p.talentPoints}`) : null, s.companions.some((c) => !c.unique && (c.statPoints > 0 || c.talentPoints > 0)) ? h('span', { class: 'lvl', title: 'Companions have points to spend (Party)' }, ' · 👥✨') : null),
       h('div', { class: 'hud-coins' }, `🪙 ${s.coins}`),
     ),
     h(
@@ -61,7 +63,7 @@ export function renderHud(app: App): void {
             .slice(1)
             .map((c) => {
               const cm = maxStats(c);
-              return h('div', { class: 'mini' }, h('span', null, `${CLASSES[c.classId].icon} ${c.name.split(' ')[0]}`), bar(c.cur.dignity, cm.dignity, 'dignity thin', ' '));
+              return h('div', { class: 'mini' }, h('span', null, `${charIcon(c)} ${shortName(c)}`), bar(c.cur.dignity, cm.dignity, 'dignity thin', ' '));
             }),
         )
       : null,
@@ -92,13 +94,15 @@ export function renderHud(app: App): void {
 
   // nearby places in range
   const near = $('#nearby');
-  const inRange = app.pois.filter((p) => app.inRange.has(p.id));
-  const key = inRange.map((p) => p.id).join(',');
+  const inRange = app.allPois().filter((p) => app.inRange.has(p.id));
+  const story = guideLine(app) ?? storyLine(app);
+  const key = inRange.map((p) => p.id).join(',') + '|' + (story?.textContent ?? '');
   if (near.dataset.key === key) return;
   near.dataset.key = key;
-  if (app.pos && inRange.length) {
+  if ((app.pos && inRange.length) || story) {
     near.replaceChildren(
-      ...inRange
+      ...(story ? [story] : []),
+      ...(app.pos ? inRange : [])
         .sort((a, b) => distance(app.pos!, a) - distance(app.pos!, b))
         .map((poi) => h('button', { class: 'chip', onclick: () => openPlace(app, poi) }, `${PLACES[poi.type].icon} ${poi.name}`)),
     );
@@ -107,6 +111,20 @@ export function renderHud(app: App): void {
     near.replaceChildren();
     near.classList.add('hidden');
   }
+}
+
+function guideLine(app: App): HTMLElement | null {
+  const text = guideChipText(app);
+  return text ? h('button', { class: 'chip chip-story', onclick: () => openGuide(app) }, text) : null;
+}
+
+/** Story nudge under the walk bar: only when there is something to do or read. */
+function storyLine(app: App): HTMLElement | null {
+  const text = storyHudText(app);
+  if (!text) return null;
+  const s = app.s;
+  const card = !!s.campaign.unread || s.campaign.pendingChoice !== null;
+  return h('button', { class: 'chip chip-story', onclick: () => (card ? openStoryCard(app) : openStory(app)) }, text);
 }
 
 function walkLine(s: App['s']): HTMLElement {

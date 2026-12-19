@@ -12,7 +12,7 @@ export function renderTip(app: App): void {
     if (shownId) hide(el);
     return;
   }
-  const kinds = app.pois.filter((p) => app.inRange.has(p.id)).map((p) => p.type);
+  const kinds = app.allPois().filter((p) => app.inRange.has(p.id)).map((p) => p.type);
   const tip = nextTip(app.s, { inRange: kinds });
   if (!tip) {
     if (shownId) hide(el);

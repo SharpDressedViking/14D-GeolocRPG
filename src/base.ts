@@ -1,6 +1,7 @@
 import { BASE_REST_KIND } from './data/places';
-import { addLog } from './state';
-import type { GameState, Gear } from './types';
+import { storyOnBaseMoved } from './campaign';
+import { addLog, COMPANION_DEPOT, maxCompanions } from './state';
+import type { Character, GameState, Gear } from './types';
 import { distance } from './util';
 
 /**
@@ -57,9 +58,11 @@ export function placeBase(s: GameState, at: { lat: number; lon: number }, now = 
     s.base.lat = at.lat;
     s.base.lon = at.lon;
     s.base.movedAt = now;
+    storyOnBaseMoved(s);
     addLog(s, `You moved your Base (${c.cost} coins). The boxes came too.`);
   } else {
     s.base = { lat: at.lat, lon: at.lon, setAt: now, movedAt: null, storage: [] };
+    storyOnBaseMoved(s);
     addLog(s, 'You set up your Base. Home, sweet questionable home.');
   }
   return c;
@@ -86,5 +89,34 @@ export function withdraw(s: GameState, g: Gear, bagMax: number): boolean {
   if (!s.base || s.gear.length >= bagMax || !s.base.storage.includes(g)) return false;
   s.base.storage = s.base.storage.filter((x) => x !== g);
   s.gear.push(g);
+  return true;
+}
+
+// ---------- companions waiting at the Base ----------
+
+/** Party → Base. The player can't be stored. Only at the Base (checked by the caller). */
+export function storeCompanion(s: GameState, c: Character): boolean {
+  if (!s.base || s.reserve.length >= COMPANION_DEPOT || !s.companions.includes(c)) return false;
+  s.companions = s.companions.filter((x) => x !== c);
+  s.reserve.push(c);
+  addLog(s, `${c.name} stays at the Base.`);
+  return true;
+}
+
+/** Base → party, if there is room. */
+export function takeCompanion(s: GameState, c: Character): boolean {
+  if (!s.base || s.companions.length >= maxCompanions(s) || !s.reserve.includes(c)) return false;
+  s.reserve = s.reserve.filter((x) => x !== c);
+  s.companions.push(c);
+  addLog(s, `${c.name} joins the party again.`);
+  return true;
+}
+
+/** Swap a party member with one waiting at the Base. */
+export function swapCompanion(s: GameState, out: Character, inn: Character): boolean {
+  if (!s.base || !s.companions.includes(out) || !s.reserve.includes(inn)) return false;
+  s.companions = s.companions.map((x) => (x === out ? inn : x));
+  s.reserve = s.reserve.map((x) => (x === inn ? out : x));
+  addLog(s, `${inn.name} takes ${out.name}'s place in the party.`);
   return true;
 }
