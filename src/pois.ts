@@ -4,7 +4,7 @@ import { distance, offset } from './util';
 
 export const POI_RADIUS = 500;
 export const REFETCH_DISTANCE = 250;
-const CACHE_KEY = 'urbanrpg.poiCache.v3'; // v3: restaurants & ice cream as taverns
+const CACHE_KEY = 'urbanrpg.poiCache.v4'; // v4: more shop kinds for Armorers/Alchemists, fewer taverns
 const CACHE_TTL = 24 * 60 * 60 * 1000;
 /** Stale cache is still used as a fallback when Overpass is unreachable. */
 const STALE_TTL = 14 * 24 * 60 * 60 * 1000;
@@ -28,7 +28,7 @@ const BACKOFF_MS = [60_000, 2 * 60_000, 5 * 60_000, 10 * 60_000, 15 * 60_000];
 const REQUEST_TIMEOUT = 20000;
 /** Max places kept per type (nearest first), so busy areas stay readable. */
 const PER_TYPE_CAP: Record<PlaceType, number> = {
-  tavern: 12, alchemist: 5, emporium: 8, armorer: 5, guild: 5, travel: 8, hostile: 6,
+  tavern: 6, alchemist: 6, emporium: 8, armorer: 6, guild: 5, travel: 8, hostile: 6,
 };
 
 interface Cache {
@@ -42,7 +42,7 @@ export function buildQuery(lat: number, lon: number, r = POI_RADIUS): string {
   return `[out:json][timeout:15];
 (
   nwr["amenity"~"^(cafe|bar|pub|restaurant|ice_cream|pharmacy|bank|post_office|parking)$"]${a};
-  nwr["shop"~"^(ice_cream|chemist|supermarket|convenience|bakery|hardware|tobacco|stationery)$"]${a};
+  nwr["shop"~"^(ice_cream|chemist|herbalist|cosmetics|medical_supply|health_food|supermarket|convenience|bakery|hardware|doityourself|tobacco|stationery|newsagent|kiosk|bicycle|sports|outdoor)$"]${a};
   node["highway"="bus_stop"]${a};
   nwr["railway"="station"]${a};
   nwr["landuse"="industrial"]${a};
@@ -82,6 +82,8 @@ export function parseOverpass(json: any, center: { lat: number; lon: number }): 
 
 /** Two places of the same type closer than this are merged into one (e.g. three bars on one corner). */
 export const SAME_TYPE_MIN_GAP = 50;
+/** Taverns are everywhere in real cities (every bar, café, restaurant): keep them further apart. */
+export const MIN_GAP_BY_TYPE: Partial<Record<PlaceType, number>> = { tavern: 120 };
 
 /**
  * Keeps at most one place of each type within SAME_TYPE_MIN_GAP metres.
@@ -95,7 +97,8 @@ export function dedupeNearby(pois: Poi[], center: { lat: number; lon: number }):
     .map((x) => x.p);
   const kept: Poi[] = [];
   for (const p of ranked) {
-    if (kept.some((k) => k.type === p.type && distance(k, p) < SAME_TYPE_MIN_GAP)) continue;
+    const gap = MIN_GAP_BY_TYPE[p.type] ?? SAME_TYPE_MIN_GAP;
+    if (kept.some((k) => k.type === p.type && distance(k, p) < gap)) continue;
     kept.push(p);
   }
   return kept;

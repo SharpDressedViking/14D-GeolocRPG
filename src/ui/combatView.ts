@@ -1,7 +1,7 @@
 import type { App } from '../app';
 import { maxStats, unlockedAbilities } from '../character';
 import {
-  abilityCost, actionsPerRound, alive, canAfford, canFlee, current, fleeChance, hp, maxHp, STATUS_INFO, upcomingTurns,
+  abilityCost, actionsPerRound, alive, canAfford, canFlee, current, find, fleeChance, hp, maxHp, STATUS_INFO, upcomingTurns,
   type Action, type Battle, type Combatant,
 } from '../combat';
 import { ABILITIES } from '../data/classes';
@@ -65,9 +65,12 @@ function openStatusLegend(c: Combatant, picked: StatusId, battle: Battle | null 
   const ids = Object.keys(c.statuses) as StatusId[];
   const turnsText = (id: StatusId) => {
     if (id === 'stunned') return 'next turn';
-    // Statuses tick down at the end of the holder's own turns.
+    // Statuses tick down at the end of the holder's own turns, "damage taken" debuffs on the applier's.
     const n = c.statuses[id] ?? 0;
-    return n === 1 ? 'ends after their next turn' : `ends after ${n} more of their turns`;
+    const src = c.statusSrc?.[id];
+    const by = src && battle ? find(battle, src) : undefined;
+    const whose = by && alive(by) && by !== c ? `${by.name}'s` : 'their';
+    return n === 1 ? `ends after ${whose} next turn` : `ends after ${n} more of ${whose} turns`;
   };
   const wrap = h(
     'div',
@@ -184,7 +187,7 @@ export function renderCombat(app: App, el: HTMLElement, b: Battle): void {
   } else if (b.phase === 'input' && actor?.char) {
     controls = actionPanel(app, b, actor);
   } else {
-    controls = h('div', { class: 'controls waiting' }, actor ? `${actor.name}'s turn…` : '…');
+    controls = waitingPanel(b, actor);
   }
 
   el.replaceChildren(
@@ -271,6 +274,21 @@ function actionPanel(app: App, b: Battle, actor: Combatant): HTMLElement {
         h('small', null, fleeOk ? `${Math.round(fleeChance(ch) * 100)}%` : 'not vs boss'),
       ),
     ),
+  );
+}
+
+/**
+ * Between the party's turns the action buttons stay where they are, greyed out,
+ * so the layout (and the log above) doesn't jump around on every enemy turn.
+ */
+function waitingPanel(b: Battle, actor: Combatant | undefined): HTMLElement {
+  const label = !actor ? '…' : actor.side === 'enemy' ? `Enemy turn: ${actor.name}…` : `${actor.name}'s turn…`;
+  const off = (text: string, small?: string) => h('button', { class: 'btn big', disabled: true }, text, small ? h('small', null, small) : null);
+  return h(
+    'div',
+    { class: 'controls waiting' },
+    h('div', { class: 'controls-head' }, label),
+    h('div', { class: 'action-grid' }, off('👊 Attack'), off('✨ Ability'), off('🎒 Item'), off('📞 Fake a Call', canFlee(b) ? '\u00a0' : 'not vs boss')),
   );
 }
 

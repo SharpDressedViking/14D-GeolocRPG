@@ -44,6 +44,6 @@ describe('journal', () => {
     const loaded = deserialize(JSON.stringify(data));
     expect(loaded.journal.metres).toBe(4200);
     expect(loaded.journal.fightsWon).toBe(0);
-    expect(loaded.settings.mapStyle).toBe('parchment');
+    expect(loaded.settings.mapStyle).toBe('night');
   });
 });

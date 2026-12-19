@@ -32,9 +32,9 @@ export function placeTypeFromTags(tags: Record<string, string>): PlaceType | nul
   const a = tags.amenity;
   const s = tags.shop;
   if (a === 'cafe' || a === 'bar' || a === 'pub' || a === 'restaurant' || a === 'ice_cream' || s === 'ice_cream') return 'tavern';
-  if (a === 'pharmacy' || s === 'chemist') return 'alchemist';
+  if (a === 'pharmacy' || s === 'chemist' || s === 'herbalist' || s === 'cosmetics' || s === 'medical_supply' || s === 'health_food') return 'alchemist';
   if (s === 'supermarket' || s === 'convenience' || s === 'bakery') return 'emporium';
-  if (s === 'hardware' || s === 'tobacco' || s === 'stationery') return 'armorer';
+  if (s === 'hardware' || s === 'doityourself' || s === 'tobacco' || s === 'stationery' || s === 'newsagent' || s === 'kiosk' || s === 'bicycle' || s === 'sports' || s === 'outdoor') return 'armorer';
   if (a === 'bank' || a === 'post_office') return 'guild';
   if (tags.highway === 'bus_stop' || tags.railway === 'station' || tags.public_transport === 'station') return 'travel';
   if (tags.landuse === 'industrial' || a === 'parking' || tags.leisure === 'park') return 'hostile';
@@ -44,9 +44,12 @@ export function placeTypeFromTags(tags: Record<string, string>): PlaceType | nul
 const KIND_LABELS: [string, string, string][] = [
   ['amenity', 'cafe', 'Café'], ['amenity', 'bar', 'Bar'], ['amenity', 'pub', 'Pub'],
   ['amenity', 'restaurant', 'Restaurant'], ['amenity', 'ice_cream', 'Ice cream'], ['shop', 'ice_cream', 'Ice cream'],
-  ['amenity', 'pharmacy', 'Pharmacy'], ['shop', 'chemist', 'Chemist'],
+  ['amenity', 'pharmacy', 'Pharmacy'], ['shop', 'chemist', 'Chemist'], ['shop', 'herbalist', 'Herbalist'],
+  ['shop', 'cosmetics', 'Perfumery'], ['shop', 'medical_supply', 'Medical supplies'], ['shop', 'health_food', 'Health food'],
   ['shop', 'supermarket', 'Supermarket'], ['shop', 'convenience', 'Convenience store'], ['shop', 'bakery', 'Bakery'],
-  ['shop', 'hardware', 'Hardware store'], ['shop', 'tobacco', 'Tobacconist'], ['shop', 'stationery', 'Stationery'],
+  ['shop', 'hardware', 'Hardware store'], ['shop', 'doityourself', 'Hardware store'], ['shop', 'tobacco', 'Tobacconist'],
+  ['shop', 'stationery', 'Stationery'], ['shop', 'newsagent', 'Newsstand'], ['shop', 'kiosk', 'Newsstand'],
+  ['shop', 'bicycle', 'Bike shop'], ['shop', 'sports', 'Sports shop'], ['shop', 'outdoor', 'Sports shop'],
   ['amenity', 'bank', 'Bank'], ['amenity', 'post_office', 'Post office'],
   ['highway', 'bus_stop', 'Bus stop'], ['railway', 'station', 'Station'], ['public_transport', 'station', 'Station'],
   ['landuse', 'industrial', 'Industrial area'], ['amenity', 'parking', 'Parking'], ['leisure', 'park', 'Park'],

@@ -8,8 +8,8 @@ import type { Base, MapStyle, Poi, Spawn, Zone } from '../types';
 /** Fixed zoom outside debug mode: about 145 m across on a phone (quarter steps need zoomSnap 0.25). */
 export const MAP_ZOOM = 18.25;
 export const MAP_STYLES: { id: MapStyle; name: string }[] = [
-  { id: 'parchment', name: '📜 Parchment' },
   { id: 'night', name: '🌙 Night' },
+  { id: 'parchment', name: '📜 Parchment' },
   { id: 'plain', name: '🗺️ Plain' },
 ];
 

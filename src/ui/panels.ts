@@ -547,7 +547,7 @@ export function openParty(app: App): void {
         h('div', { class: 'muted' }, `${c.level >= MAX_LEVEL ? 'Max level' : `XP ${c.xp}/${xpToNext(c.level)}`} · ⚔️ Attack ${gearAttack(c)}`),
         h('ul', { class: 'abilities' }, abil),
         c.unique ? h('p', { class: 'muted' }, `Unique companion: fixed progression. ${uniqueNext(c)}`) : null,
-        c.unique ? null : h('button', { class: `btn small${c.talentPoints > 0 ? ' primary' : ''}`, onclick: () => openTalents(app, c, true) },
+        c.unique ? null : h('button', { class: `btn small${c.talentPoints > 0 ? ' primary' : ''}`, onclick: () => openTalents(app, c, true, c.classId, () => openParty(app)) },
           c.talentPoints > 0 ? `🌳 Talents · ${c.talentPoints} point${c.talentPoints > 1 ? 's' : ''} to spend` : '🌳 Talents'),
         c.statPoints > 0 ? h('div', { class: 'stat-points' }, `${c.statPoints} stat point${c.statPoints > 1 ? 's' : ''} to spend`) : null,
         i > 0 && !c.unique && (c.statPoints > 0 || c.talentPoints > 0)

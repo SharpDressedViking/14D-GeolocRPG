@@ -19,6 +19,11 @@ export const SHOP_PROFILES: Record<string, ShopProfile> = {
   Chemist: { stock: ['antacid', 'chamomile'], specials: { antacid: 0.8 }, blurb: 'Soaps, remedies, herbal optimism.' },
   'Hardware store': { stock: ['umbrella', 'keyring', 'bikeChain', 'antenna', 'entitlement', 'spikedCase', 'gymHoodie'], specials: { keyring: 0.85 }, blurb: 'Everything heavy, nothing explained.' },
   Tobacconist: { stock: ['umbrella', 'highlighter', 'espresso', 'newspaper', 'lottery'], priceMult: 1.1, blurb: 'Umbrellas on rainy days, stamps, gossip.' },
+  Herbalist: { stock: ['chamomile', 'antacid'], specials: { chamomile: 0.8 }, blurb: 'Teas for every ailment, including the ones you do not have.' },
+  Perfumery: { stock: ['antacid', 'chamomile', 'ibuprofen'], priceMult: 1.15, blurb: 'Smells expensive. Is expensive.' },
+  Newsstand: { stock: ['newspaper', 'lottery', 'espresso', 'highlighter'], specials: { newspaper: 0.8 }, blurb: 'Headlines, scratch cards and opinions, all free except the first two.' },
+  'Bike shop': { stock: ['bikeChain', 'handlebar', 'antenna', 'runningShoes', 'fitnessTracker'], specials: { bikeChain: 0.85 }, blurb: 'Grease on everything, including the owner.' },
+  'Sports shop': { stock: ['gymHoodie', 'runningShoes', 'fitnessTracker', 'brassRings', 'trolley', 'headphones'], blurb: 'Gear for the active lifestyle you will start on Monday.' },
   Stationery: { stock: ['highlighter', 'umbrella', 'orgChart', 'stapler', 'redPen', 'lanyard', 'businessCards'], specials: { highlighter: 0.75 }, blurb: 'Smells of new notebooks.' },
 };
 

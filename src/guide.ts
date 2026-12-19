@@ -152,7 +152,7 @@ export function guideTick(
         if (t.places.some((p) => p.id === t.tavernId)) removePlace(s, t.tavernId);
         advance(s);
         card(s, '📜 Quests',
-          'Quests pay coins and XP, and once in a while they promise gear or a companion. Up to 3 at a time. ' +
+          'Quests pay coins and XP, and once in a while they promise gear or a companion. You can carry up to 3 quests at a time. ' +
           'Next, shopping: walk to the shop marked with ❗. Shops sell consumables and gear, and buy what you don\'t need.');
         return true;
       }

@@ -29,7 +29,7 @@ describe('same-type places close together', () => {
         at(2, 110, { amenity: 'cafe', name: 'Bar Sport' }),
         at(3, 120, { amenity: 'pub', name: 'The Pub' }),
         at(4, 105, { amenity: 'pharmacy', name: 'Farmacia' }),
-        at(5, 200, { amenity: 'cafe', name: 'Caffè Lontano' }),
+        at(5, 300, { amenity: 'cafe', name: 'Caffè Lontano' }),
       ],
     };
     const pois = parseOverpass(json, C);

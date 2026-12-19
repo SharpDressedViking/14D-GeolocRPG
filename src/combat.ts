@@ -57,7 +57,15 @@ export interface Combatant {
   next: number;
   /** Actions taken this fight. */
   acted?: number;
+  /** Statuses that count down on the turns of whoever applied them (see SOURCE_TICK), by applier key. */
+  statusSrc?: Partial<Record<StatusId, string>>;
 }
+
+/**
+ * "Damage taken" debuffs help the attacker, so they count down on the applier's turns:
+ * "exposed for 2 turns" = the caster's next 2 turns, however fast the target is.
+ */
+const SOURCE_TICK = new Set<StatusId>(['exposed', 'embarrassed']);
 
 export type Action =
   | { type: 'attack'; target: string }
@@ -131,8 +139,21 @@ function setHp(c: Combatant, v: number): void {
   if (c.char) c.char.cur.dignity = val;
   else c.hp = val;
 }
-function addStatus(c: Combatant, s: StatusId, turns = STATUS_TURNS): void {
+function addStatus(c: Combatant, s: StatusId, turns = STATUS_TURNS, src?: Combatant): void {
+  if (src && src.side !== c.side && SOURCE_TICK.has(s)) {
+    // Applied during the source's turn, which then ticks once: +1 so it covers its next `turns` turns.
+    c.statuses[s] = Math.max(turns + 1, c.statusSrc?.[s] === src.key ? c.statuses[s] ?? 0 : 0);
+    (c.statusSrc ??= {})[s] = src.key;
+    return;
+  }
   c.statuses[s] = turns;
+  if (c.statusSrc) delete c.statusSrc[s];
+}
+/** Who a status counts down for: the applier (if still standing) or the holder. */
+function tickOwner(b: Battle, holder: Combatant, s: StatusId): string {
+  const src = holder.statusSrc?.[s];
+  const sc = src ? find(b, src) : undefined;
+  return sc && alive(sc) ? sc.key : holder.key;
 }
 function has(c: Combatant, s: StatusId): boolean {
   return (c.statuses[s] ?? 0) > 0;
@@ -508,11 +529,16 @@ function endTurn(b: Battle, s: GameState): void {
         b.bonusTurn = c.key;
       }
     }
-    for (const k of Object.keys(c.statuses) as StatusId[]) {
-      if (k === 'stunned') continue;
-      const left = (c.statuses[k] ?? 0) - 1;
-      if (left <= 0) delete c.statuses[k];
-      else c.statuses[k] = left;
+    for (const holder of all(b)) {
+      for (const k of Object.keys(holder.statuses) as StatusId[]) {
+        if (k === 'stunned' || tickOwner(b, holder, k) !== c.key) continue;
+        const left = (holder.statuses[k] ?? 0) - 1;
+        if (left > 0) holder.statuses[k] = left;
+        else {
+          delete holder.statuses[k];
+          if (holder.statusSrc) delete holder.statusSrc[k];
+        }
+      }
     }
   }
   checkEnd(b, s);
@@ -687,7 +713,7 @@ export function applyItem(c: Character, itemId: string, mult = 1): void {
 
 /** Debuff on an enemy: duration +1 with Calendar Invite. */
 function debuff(actor: Combatant, target: Combatant, st: StatusId, turns: number): void {
-  addStatus(target, st, turns + (actor.char && hasTalent(actor.char, 'calendarInvite') ? 1 : 0));
+  addStatus(target, st, turns + (actor.char && hasTalent(actor.char, 'calendarInvite') ? 1 : 0), actor);
 }
 /** Bard-style buff on allies: duration +1 with Bottomless Spritz. */
 function buff(actor: Combatant, target: Combatant, st: StatusId, turns: number): void {

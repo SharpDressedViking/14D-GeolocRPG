@@ -136,8 +136,9 @@ export const ITEMS: Record<string, ItemDef> = {
     kind: 'weapon',
     price: 60,
     soldAt: ['armorer'],
-    desc: 'Weapon, power 5',
+    desc: 'Opens at the worst possible moment.',
     power: 5,
+    scaling: { audacity: 'D', reflexes: 'D' },
   },
   keyring: {
     id: 'keyring',
@@ -146,8 +147,9 @@ export const ITEMS: Record<string, ItemDef> = {
     kind: 'weapon',
     price: 120,
     soldAt: ['armorer'],
-    desc: 'Weapon, power 9, max Caffeine -10',
+    desc: 'Max Caffeine -10.',
     power: 9,
+    scaling: { audacity: 'E' },
     maxMod: { caffeine: -10 },
   },
   highlighter: {

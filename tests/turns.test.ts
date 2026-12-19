@@ -85,3 +85,27 @@ describe('Skip the Queue', () => {
     expect(b.log.some((l) => l.includes('no extra turn'))).toBe(true);
   });
 });
+
+describe('VLOOKUP exposure', () => {
+  it('lasts for the caster\'s next 2 turns even against a much faster enemy', () => {
+    const s = newGame('T', 'wizard');
+    s.player.attrs.reflexes = 0;
+    s.player.cur.dignity = 9999;
+    s.player.cur.caffeine = 9999;
+    const b = startBattle(s, [{ id: 'pigeon', level: 20 }]); // enemy acts several times per wizard turn
+    const e = b.enemies[0];
+    e.hp = e.maxHp = 1e7;
+    let casts = 0;
+    const seen: boolean[] = [];
+    for (let i = 0; i < 200 && !b.outcome && seen.length < 3; i++) {
+      s.player.cur.dignity = 9999;
+      if (b.phase === 'input') {
+        if (casts > 0) seen.push((e.statuses.exposed ?? 0) > 0);
+        if (casts === 0) { act(b, s, { type: 'ability', id: 'vlookup', target: 'e0' }); casts++; }
+        else act(b, s, { type: 'attack', target: 'e0' });
+      } else stepAuto(b, s);
+    }
+    // Exposed at the start of the caster's next two turns, gone at the third.
+    expect(seen).toEqual([true, true, false]);
+  });
+});

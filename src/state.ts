@@ -4,7 +4,7 @@ import { newTutorial } from './guide';
 import { migrateGear } from './gear';
 import type { CampaignState, Character, ClassId, GameState } from './types';
 
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 /** Saves older than this are wiped on load (2026-12-14: progress reset after the XP curve change). */
 export const MIN_SAVE_VERSION = 2;
 const SAVE_KEY = 'urbanrpg.save';
@@ -58,7 +58,7 @@ export function newGame(name: string, classId: ClassId): GameState {
     lastSpawnAt: 0,
     zones: { day: '', cells: [], list: [] },
     log: [],
-    settings: { debug: false, simSpeed: 1, mapStyle: 'parchment', iconStyle: 'neon', iconBg: true },
+    settings: { debug: false, simSpeed: 1, mapStyle: 'night', iconStyle: 'neon', iconBg: true },
     lastPos: null,
     tips: ['welcome'], // the guided tutorial (src/guide.ts) covers it
     journal: newJournal(now),
@@ -154,6 +154,8 @@ function migrate(data: any): GameState {
   const base = newGame(data.player.name ?? 'Hero', data.player.classId ?? 'bard');
   const s: GameState = { ...base, ...data, version: SAVE_VERSION };
   s.settings = { ...base.settings, ...(data.settings ?? {}) };
+  // v10: Night is the default map style; saves still on the old default (Parchment) switch once.
+  if (v < 10 && s.settings.mapStyle === 'parchment') s.settings.mapStyle = 'night';
   s.walk = { ...base.walk, ...(data.walk ?? {}) };
   // v9: campaign and companions waiting at the Base.
   s.campaign = { ...newCampaign(), ...(data.campaign ?? {}) };

@@ -78,8 +78,8 @@ function node(app: App, c: Character, t: TalentDef, editable: boolean, refresh: 
   );
 }
 
-export function openTalents(app: App, c: Character, editable: boolean, cone: ClassId = c.classId): void {
-  const refresh = (next: ClassId = cone) => openTalents(app, c, editable, next);
+export function openTalents(app: App, c: Character, editable: boolean, cone: ClassId = c.classId, onBack?: () => void): void {
+  const refresh = (next: ClassId = cone) => openTalents(app, c, editable, next, onBack);
   const talents = coneTalents(cone);
   const rings = [1, 2, 3, 4].map((r) => talents.filter((t) => t.ring === r));
   const body = h(
@@ -91,5 +91,5 @@ export function openTalents(app: App, c: Character, editable: boolean, cone: Cla
     h('h3', { class: 'cone-title' }, `${CLASSES[cone].icon} ${CLASSES[cone].name}`, h('div', { class: 'muted small' }, costLabel(c.classId, cone))),
     rings.map((list, i) => h('div', { class: 'ring' }, h('div', { class: 'ring-label' }, `Ring ${i + 1}`), h('div', { class: 'ring-nodes' }, list.map((t) => node(app, c, t, editable, () => refresh()))))),
   );
-  openSheet(`🌳 Talents · ${c.name}`, body);
+  openSheet(`🌳 Talents · ${c.name}`, body, onBack);
 }

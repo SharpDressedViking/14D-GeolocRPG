@@ -216,7 +216,7 @@ h1, h2, h3 { margin: 0; }
 .combat-log { flex: 1; min-height: 60px; overflow-y: auto; background: rgba(0,0,0,0.3); border-radius: 10px; padding: 8px; font-size: 13px; color: var(--muted); }
 .combat-log .last { color: var(--text); }
 .controls { background: var(--panel); border-radius: var(--radius); padding: 10px; }
-.controls.waiting { text-align: center; color: var(--muted); }
+.controls.waiting .controls-head { color: var(--muted); }
 .controls-head { font-weight: 700; margin-bottom: 6px; }
 .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .action-grid .btn { margin: 0; }
