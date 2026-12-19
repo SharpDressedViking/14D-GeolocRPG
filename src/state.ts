@@ -1,9 +1,9 @@
 import { anyHas, autoSpend, clampToMax, hasTalent, createCharacter, defeatLossMult, ensureProgress, maxStats, RESOURCES } from './character';
 import { migrateJournal, newJournal } from './journal';
 import { migrateGear } from './gear';
-import type { Character, ClassId, GameState } from './types';
+import type { CampaignState, Character, ClassId, GameState } from './types';
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 /** Saves older than this are wiped on load (2026-12-14: progress reset after the XP curve change). */
 export const MIN_SAVE_VERSION = 2;
 const SAVE_KEY = 'urbanrpg.save';
@@ -14,6 +14,15 @@ export const HUMILIATION_MS = 15 * 60 * 1000;
 /** Dignity everyone gets back when Humiliation ends by waiting (resting at a tavern ends it sooner). */
 export const HUMILIATION_RECOVERY = 0.1;
 export const MAX_COMPANIONS = 2;
+/** Companions that can wait at the Base, on top of the party (user, 18/12). */
+export const COMPANION_DEPOT = 10;
+
+export function newCampaign(): CampaignState {
+  return {
+    act: 0, step: 0, started: false, progress: 0, visited: [], place: null, zone: null,
+    lastDoneDay: null, choices: {}, pendingChoice: null, unread: null, replies: {},
+  };
+}
 
 /** Party size limit: one more with the Bard's Life of the Party. */
 export function maxCompanions(s: GameState): number {
@@ -53,6 +62,8 @@ export function newGame(name: string, classId: ClassId): GameState {
     tips: [],
     journal: newJournal(now),
     base: null,
+    reserve: [],
+    campaign: newCampaign(),
   };
 }
 
@@ -142,6 +153,10 @@ function migrate(data: any): GameState {
   const s: GameState = { ...base, ...data, version: SAVE_VERSION };
   s.settings = { ...base.settings, ...(data.settings ?? {}) };
   s.walk = { ...base.walk, ...(data.walk ?? {}) };
+  // v9: campaign and companions waiting at the Base.
+  s.campaign = { ...newCampaign(), ...(data.campaign ?? {}) };
+  s.reserve = Array.isArray(data.reserve) ? data.reserve : [];
+  for (const c of s.reserve) ensureProgress(c);
   // v6: journal. Older saves keep their lifetime distance, the other counts start now.
   s.journal = migrateJournal(data.journal, s.walk.total);
   // Saves from before the tips: skip the welcome, the rest still shows when it first matters.

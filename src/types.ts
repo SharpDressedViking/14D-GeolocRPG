@@ -64,6 +64,8 @@ export interface Character {
   talentPoints: number;
   weapon: Gear | null;
   accessory: Gear | null;
+  /** Unique companion (e.g. a spared campaign boss): id in data/uniques.ts. Fixed progression, no build choice. */
+  unique?: string;
 }
 
 export type PlaceType =
@@ -154,6 +156,8 @@ export interface Zone {
   wave: number; // waves already cleared in the current run
   cleared: boolean;
   lost?: boolean; // walked away mid-run: closed until tomorrow
+  /** Campaign story zone (src/campaign.ts): not part of the daily list, its own waves and boss. */
+  story?: boolean;
 }
 
 export interface ZoneState {
@@ -201,4 +205,42 @@ export interface GameState {
   journal: Journal;
   /** Player-chosen Base, null until set up. */
   base: Base | null;
+  /** Companions waiting at the Base (max COMPANION_DEPOT), swapped with the party only there. */
+  reserve: Character[];
+  /** Main quest campaign progress (src/campaign.ts). */
+  campaign: CampaignState;
+}
+
+/** A fixed story place: a real place when one fits, otherwise a spot near the Base. */
+export interface StoryPlace {
+  lat: number;
+  lon: number;
+  name: string;
+  poiId?: string;
+}
+
+export interface CampaignState {
+  /** Current act (0-based) and step inside it. step = steps.length means the act is over. */
+  act: number;
+  step: number;
+  /** The current step was started (its intro read). */
+  started: boolean;
+  /** Counter for walk / defeat / errand steps. */
+  progress: number;
+  /** Errands: place types already visited. */
+  visited: string[];
+  /** Fixed place of the current step (visit / fight / zone), picked around the Base when it starts. */
+  place: StoryPlace | null;
+  /** Story zone of the current step, while it is active. */
+  zone: Zone | null;
+  /** Local day a step was last completed: one step per day. */
+  lastDoneDay: string | null;
+  /** End-of-act choices, by act index. */
+  choices: Record<number, 'spare' | 'item'>;
+  /** Act boss beaten, choice not made yet. */
+  pendingChoice: number | null;
+  /** Story lines not read yet (shown in a card). */
+  unread: { title: string; lines: string[] } | null;
+  /** Reply picked in the light dialogue, by key (flavour only). */
+  replies: Record<string, number>;
 }

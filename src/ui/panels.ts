@@ -16,10 +16,10 @@ import { SPAWN } from '../spawns';
 import { zoneTheme } from '../zones';
 import { canDrinkTapWater, rest, restAmounts, restCost, restTiers, TAP_WATER } from '../rest';
 import { resetTips } from '../tutorial';
-import { atBase, BASE, BASE_REST, canPlaceBase, deposit, moveCost, movedThisWeek, nextWeeklyReset, placeBase, storageFull, withdraw } from '../base';
+import { atBase, BASE, BASE_REST, canPlaceBase, deposit, moveCost, movedThisWeek, nextWeeklyReset, placeBase, storageFull, storeCompanion, swapCompanion, takeCompanion, withdraw } from '../base';
 import { generateQuestOffers, questBonusText, questStatus, turnInQuests } from '../quests';
 import {
-  addLog, deserialize, isHumiliated, MAX_ACTIVE_QUESTS, maxCompanions, onCooldown, partyDiscount, party, save, serialize, setCooldown, wipeSave,
+  addLog, COMPANION_DEPOT, deserialize, isHumiliated, MAX_ACTIVE_QUESTS, maxCompanions, onCooldown, partyDiscount, party, save, serialize, setCooldown, wipeSave,
 } from '../state';
 import type { AttrId, Attributes, Character, GameState, Gear, Poi, Quest, Spawn, TavernOffer, Zone } from '../types';
 import { chance, distance, formatDistance, formatDuration, pick, uid } from '../util';
@@ -29,6 +29,9 @@ import { TALENTS } from '../data/talents';
 import { bar, closeSheet, h, openSheet, toast } from './dom';
 import { MAP_STYLES } from './map';
 import { ICON_STYLES, setIconPrefs } from './pixelIcons';
+import { UNIQUES } from '../data/uniques';
+import { currentStep, stepText } from '../campaign';
+import { openStory, storyHudText } from './story';
 import { APK_URL, applyUpdateNow, checkForUpdate, update, updateLabel } from '../update';
 
 // ---------- shared bits ----------
@@ -37,12 +40,25 @@ function section(title: string, ...children: (Node | null | false)[]): HTMLEleme
   return h('section', { class: 'panel-section' }, h('h3', null, title), ...children);
 }
 
+/** Icon and class label: unique companions show their own. */
+export function charIcon(c: Character): string {
+  return (c.unique && UNIQUES[c.unique]?.icon) || CLASSES[c.classId].icon;
+}
+export function charClassName(c: Character): string {
+  return (c.unique && UNIQUES[c.unique]?.title) || CLASSES[c.classId].name;
+}
+
+/** First name for tight spots ("The Committee Chair" → "Committee"). */
+export function shortName(c: Character): string {
+  return c.name.replace(/^The /, '').split(' ')[0];
+}
+
 function memberLine(c: Character): HTMLElement {
   const m = maxStats(c);
   return h(
     'div',
     { class: 'member' },
-    h('div', { class: 'member-name' }, `${CLASSES[c.classId].icon} ${c.name}`, h('span', { class: 'lvl' }, ` Lv ${c.level} ${CLASSES[c.classId].name}`)),
+    h('div', { class: 'member-name' }, `${charIcon(c)} ${c.name}`, h('span', { class: 'lvl' }, ` Lv ${c.level} ${charClassName(c)}`), c.unique ? h('span', { class: 'unique-tag' }, ' unique') : null),
     h(
       'div',
       { class: 'member-bars' },
@@ -142,13 +158,23 @@ export function openZone(app: App, z: Zone): void {
   const s = app.s;
   const theme = zoneTheme(z);
   const dist = app.pos ? distance(app.pos, z) : Infinity;
-  const body = h(
-    'div',
-    { class: 'place' },
-    h('p', { class: 'muted' }, `Hostile Zone${z.place ? ` at ${z.place}` : ''} · today only`),
-    h('p', null, theme.intro),
-    h('p', { class: 'muted' }, `${ZONE_RULES.waves} fights in a row with no rest, the last one is the boss. Leave between fights and keep what you won, but the zone resets. Clear it for a chest.`),
-  );
+  const step = z.story ? currentStep(s) : undefined;
+  const waves = step?.waves ?? ZONE_RULES.waves;
+  const body = z.story
+    ? h(
+        'div',
+        { class: 'place' },
+        h('p', { class: 'muted' }, `📣 Story zone${z.place ? ` at ${z.place}` : ''} · ${step?.title ?? ''}`),
+        h('p', null, stepText(s)),
+        h('p', { class: 'muted' }, `${waves} fights in a row with no rest, the last one is the act boss. Leaving or losing resets the run; you can try again later, the step is not lost.`),
+      )
+    : h(
+        'div',
+        { class: 'place' },
+        h('p', { class: 'muted' }, `Hostile Zone${z.place ? ` at ${z.place}` : ''} · today only`),
+        h('p', null, theme.intro),
+        h('p', { class: 'muted' }, `${ZONE_RULES.waves} fights in a row with no rest, the last one is the boss. Leave between fights and keep what you won, but the zone resets. Clear it for a chest.`),
+      );
   const reopen = () => openZone(app, z);
   const cd = onCooldown(s, `zone:${z.id}`);
   if (z.cleared) {
@@ -165,10 +191,10 @@ export function openZone(app: App, z: Zone): void {
   } else {
     body.append(
       h('div', null, h('b', null, 'Your party'), party(s).map((c) => memberLine(c))),
-      h('button', { class: 'btn primary', onclick: () => app.startZoneWave(z) }, `⚔️ Go in (${ZONE_RULES.waves} waves)`),
+      h('button', { class: 'btn primary', onclick: () => app.startZoneWave(z) }, `⚔️ Go in (${waves} waves)`),
     );
   }
-  openSheet(`☠️ ${z.name}`, body);
+  openSheet(`${z.story ? '📣' : '☠️'} ${z.name}`, body);
 }
 
 function restSection(app: App, kind: string | undefined, poiId: string | undefined, reopen: () => void): HTMLElement {
@@ -502,10 +528,11 @@ export function openParty(app: App): void {
         memberLine(c),
         h('div', { class: 'muted' }, `${c.level >= MAX_LEVEL ? 'Max level' : `XP ${c.xp}/${xpToNext(c.level)}`} · ⚔️ Attack ${gearAttack(c)}`),
         h('ul', { class: 'abilities' }, abil),
-        h('button', { class: `btn small${c.talentPoints > 0 ? ' primary' : ''}`, onclick: () => openTalents(app, c, true) },
+        c.unique ? h('p', { class: 'muted' }, `Unique companion: fixed progression. ${uniqueNext(c)}`) : null,
+        c.unique ? null : h('button', { class: `btn small${c.talentPoints > 0 ? ' primary' : ''}`, onclick: () => openTalents(app, c, true) },
           c.talentPoints > 0 ? `🌳 Talents · ${c.talentPoints} point${c.talentPoints > 1 ? 's' : ''} to spend` : '🌳 Talents'),
         c.statPoints > 0 ? h('div', { class: 'stat-points' }, `${c.statPoints} stat point${c.statPoints > 1 ? 's' : ''} to spend`) : null,
-        i > 0 && (c.statPoints > 0 || c.talentPoints > 0)
+        i > 0 && !c.unique && (c.statPoints > 0 || c.talentPoints > 0)
           ? h('button', {
               class: 'btn ghost small',
               onclick: () => {
@@ -521,7 +548,7 @@ export function openParty(app: App): void {
           { class: 'stats-box', open: c.statPoints > 0 },
           h('summary', { class: 'muted' }, 'Stats'),
           statRows(c.attrs, {
-            start: CLASSES[c.classId].attrs,
+            start: c.unique ? UNIQUES[c.unique].attrs : CLASSES[c.classId].attrs,
             bonus: gearAttrBonus(c),
             explain: i === 0,
             onPlus: c.statPoints > 0 ? (id) => { spendPoint(c, id); app.changed(); openParty(app); } : undefined,
@@ -546,6 +573,14 @@ export function openParty(app: App): void {
     }),
   );
   openSheet('👥 Party', body);
+}
+
+/** Unique companions: what their fixed path brings next. */
+function uniqueNext(c: Character): string {
+  const u = UNIQUES[c.unique!];
+  const grow = Object.entries(u.growth).map(([k, v]) => `${STATS[k as AttrId].name} +${v}`).join(', ');
+  const next = u.abilities.find((a) => a.level > c.level);
+  return `Every level: ${grow}.${next ? ` ${ABILITIES[next.id].name} at level ${next.level}.` : ''}`;
 }
 
 function slotButton(app: App, c: Character, slot: 'weapon' | 'accessory'): HTMLElement {
@@ -717,9 +752,15 @@ export function openBag(app: App): void {
 
 export function openQuests(app: App): void {
   const s = app.s;
+  const story = storyHudText(app);
   const body = h(
     'div',
     null,
+    h('div', { class: 'quest-card story-card' },
+      h('b', null, '📣 Story: Out of Order'),
+      h('p', { class: 'muted' }, story ?? (currentStep(s) ? `Next: ${currentStep(s)!.title}` : 'To be continued.')),
+      h('button', { class: 'btn small', onclick: () => openStory(app) }, 'Open story'),
+    ),
     s.quests.length
       ? s.quests.map((q) =>
           h(
@@ -907,8 +948,32 @@ export function openBase(app: App): void {
     openSheet('🛋️ Base', body);
     return;
   }
-  body.append(restSection(app, BASE_REST, undefined, reopen), storageSection(app, reopen));
+  body.append(restSection(app, BASE_REST, undefined, reopen), companionSection(app, reopen), storageSection(app, reopen));
   openSheet('🛋️ Base', body);
+}
+
+/** Companions waiting at the Base (max COMPANION_DEPOT, on top of the party). The player always stays. */
+function companionSection(app: App, reopen: () => void): HTMLElement {
+  const s = app.s;
+  const room = s.companions.length < maxCompanions(s);
+  const partyRows = s.companions.map((c) =>
+    h('div', { class: 'recruit' }, memberLine(c),
+      h('button', { class: 'btn small', disabled: s.reserve.length >= COMPANION_DEPOT, onclick: () => storeCompanion(s, c) && reopen() }, 'Leave at the Base')),
+  );
+  const waitRows = s.reserve.map((c) =>
+    h('div', { class: 'recruit' }, memberLine(c),
+      room
+        ? h('button', { class: 'btn small', onclick: () => takeCompanion(s, c) && reopen() }, 'Join the party')
+        : h('div', { class: 'equip' }, ...s.companions.map((p) =>
+            h('button', { class: 'btn small', onclick: () => swapCompanion(s, p, c) && reopen() }, `Swap with ${shortName(p)}`))),
+    ),
+  );
+  return section(`Companions at the Base ${s.reserve.length}/${COMPANION_DEPOT}`,
+    s.reserve.length ? null : h('p', { class: 'muted' }, 'Nobody is waiting here. Leave companions here to swap them later.'),
+    ...waitRows,
+    s.companions.length ? h('p', { class: 'muted' }, 'In the party:') : null,
+    ...partyRows,
+  );
 }
 
 function storageSection(app: App, reopen: () => void): HTMLElement {

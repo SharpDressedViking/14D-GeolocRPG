@@ -1,0 +1,156 @@
+import type { App } from '../app';
+import { chooseEnding, currentAct, currentStep, startStep, stepProgress, stepText, storyFightReady, storyStatus } from '../campaign';
+import { ACTS, STORY_RANGE } from '../data/campaign';
+import { ITEMS } from '../data/items';
+import { UNIQUES } from '../data/uniques';
+import { ABILITIES } from '../data/talents';
+import { isHumiliated } from '../state';
+import { findZone } from '../zones';
+import { h, openSheet, toast } from './dom';
+import { openZone } from './panels';
+
+/** One short line for the HUD, or null when the story has nothing to say right now. */
+export function storyHudText(app: App): string | null {
+  const s = app.s;
+  if (s.campaign.unread) return '📣 Story: new lines to read';
+  const st = storyStatus(s);
+  const step = currentStep(s);
+  switch (st.kind) {
+    case 'choice': return '📣 Story: decide what happens to the boss';
+    case 'ready': return `📣 Story: ${step?.title ?? ''} is ready`;
+    case 'active': return `📣 ${step!.title}: ${stepProgress(s)}`;
+    default: return null;
+  }
+}
+
+/** The Story panel: where the campaign stands and what to do next. */
+export function openStory(app: App): void {
+  const s = app.s;
+  const c = s.campaign;
+  const act = currentAct(s);
+  const step = currentStep(s);
+  const st = storyStatus(s);
+  const body = h('div', { class: 'place story' });
+  const reopen = () => {
+    app.changed();
+    openStory(app);
+  };
+  body.append(h('p', { class: 'muted' }, 'Out of Order · main story. One step a day; the places are around your Base.'));
+  if (c.unread) body.append(h('button', { class: 'btn primary', onclick: () => openStoryCard(app) }, '📣 Read the new lines'));
+
+  switch (st.kind) {
+    case 'choice':
+      body.append(h('p', null, 'The boss is beaten. Their fate is in your hands.'), h('button', { class: 'btn primary', onclick: () => openStoryCard(app) }, 'Decide'));
+      break;
+    case 'end':
+      body.append(h('p', null, 'To be continued: the next act is still being written.'));
+      break;
+    case 'level':
+      body.append(h('h3', null, act!.title), h('p', null, `Opens at level ${st.level}. You are level ${s.player.level}.`));
+      break;
+    case 'tomorrow':
+      body.append(h('h3', null, act!.title), h('p', null, `Today's story step is done. Next: ${step!.title}, from tomorrow.`));
+      break;
+    case 'ready':
+      body.append(h('h3', null, act!.title));
+      if (c.step === 0) {
+        body.append(...act!.intro.map((l) => h('p', { class: 'story-line' }, l)));
+        body.append(...act!.introReplies.map((r, i) =>
+          h('button', {
+            class: 'btn story-reply',
+            onclick: () => {
+              startStep(s, { pos: app.pos, pois: app.pois }, i);
+              app.changed();
+              openSheet(`📣 ${act!.title}`, h('div', { class: 'place story' },
+                h('p', { class: 'story-line' }, r.answer),
+                h('h3', null, step!.title),
+                h('p', null, stepText(s)),
+                h('button', { class: 'btn primary', onclick: () => openStory(app) }, 'OK'),
+              ));
+            },
+          }, `“${r.text}”`),
+        ));
+      } else {
+        body.append(
+          h('p', null, h('b', null, `Next: ${step!.title}`)),
+          h('p', { class: 'muted' }, stepText(s)),
+          h('button', { class: 'btn primary', onclick: () => { startStep(s, { pos: app.pos, pois: app.pois }); reopen(); } }, 'Start'),
+        );
+      }
+      break;
+    case 'active': {
+      body.append(h('h3', null, `${act!.title} · ${c.step + 1}/${act!.steps.length}`), h('p', null, h('b', null, step!.title)), h('p', null, stepText(s)));
+      body.append(h('div', { class: 'quest-status' }, stepProgress(s, app.pos)));
+      const place = c.place;
+      if (step!.kind === 'fight' && place) {
+        if (storyFightReady(s, app.pos)) {
+          body.append(isHumiliated(s)
+            ? h('p', null, 'You are in no state to pick a fight. Recover your Dignity first.')
+            : h('button', { class: 'btn primary', onclick: () => app.startStoryFight() }, '⚔️ Confront them'));
+        } else if (app.pos) {
+          body.append(h('p', { class: 'muted' }, `Get within ${STORY_RANGE} m of the 📣 marker.`));
+        }
+      }
+      if (step!.kind === 'zone' && c.zone) {
+        const z = findZone(s, c.zone.id);
+        if (z) body.append(h('button', { class: 'btn', onclick: () => openZone(app, z) }, '📣 Open the story zone'));
+      }
+      if (place && s.settings.debug) {
+        body.append(h('button', { class: 'btn', onclick: () => {
+          app.moveTo(place.lat, place.lon, { teleport: true });
+          if (!s.campaign.unread) openStory(app); // arriving may have finished the step: its card is open then
+        } }, '🐞 Teleport there'));
+      }
+      break;
+    }
+  }
+  const done = Object.entries(c.choices).map(([i, ch]) => {
+    const a = ACTS[Number(i)];
+    return h('li', null, `${a.title}: ${ch === 'spare' ? `spared ${UNIQUES[a.spare.unique].name}` : `took ${ITEMS[a.item.id].name}`}`);
+  });
+  if (done.length) body.append(h('h3', null, 'Done'), h('ul', null, done));
+  openSheet('📣 Story', body);
+}
+
+/** Story lines not read yet; for a beaten act boss, the choice (it can't be skipped). */
+export function openStoryCard(app: App): void {
+  const s = app.s;
+  const c = s.campaign;
+  const u = c.unread;
+  const body = h('div', { class: 'place story' });
+  if (u) body.append(...u.lines.map((l) => h('p', { class: 'story-line' }, l)));
+  if (c.pendingChoice !== null) {
+    const act = ACTS[c.pendingChoice];
+    const uq = UNIQUES[act.spare.unique];
+    const it = ITEMS[act.item.id];
+    const pick = (ch: 'spare' | 'item') => {
+      const msgs = chooseEnding(s, ch);
+      for (const m of msgs.slice(1)) toast(m, 4000);
+      app.flush(true);
+      app.changed();
+      openStoryCard(app);
+    };
+    body.append(
+      h('div', { class: 'quest-card' },
+        h('b', null, act.spare.label),
+        h('p', { class: 'muted' }, `${uq.icon} ${uq.name} joins you: a unique companion with a fixed progression. ${uq.style} Abilities: ${uq.abilities.map((a) => `${ABILITIES[a.id].name}${a.level > 1 ? ` (Lv ${a.level})` : ''}`).join(', ')}.`),
+        h('p', { class: 'muted' }, `${it.name} is lost forever.`),
+        h('button', { class: 'btn primary', onclick: () => pick('spare') }, 'Spare them'),
+      ),
+      h('div', { class: 'quest-card' },
+        h('b', null, act.item.label),
+        h('p', { class: 'muted' }, `${it.icon} ${it.name} (One of a Kind weapon): ${it.desc}`),
+        h('p', { class: 'muted' }, `${uq.name} never joins you.`),
+        h('button', { class: 'btn primary', onclick: () => pick('item') }, 'Take it'),
+      ),
+    );
+    openSheet(`📣 ${u?.title ?? act.title}`, body);
+    return;
+  }
+  const close = () => {
+    c.unread = null;
+    app.changed();
+  };
+  body.append(h('button', { class: 'btn primary', onclick: () => { close(); openStory(app); } }, 'OK'));
+  openSheet(`📣 ${u?.title ?? 'Story'}`, body, close);
+}

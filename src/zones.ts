@@ -83,6 +83,15 @@ export function updateZones(
     s.zones = { day, cells: [], list: [] };
     changed = true;
   }
+  // A campaign story zone replaces the daily zone of its cell (src/campaign.ts).
+  const story = s.campaign?.zone;
+  if (story) {
+    const key = keyOf(cellOf(story));
+    if (!s.zones.cells.includes(key)) s.zones.cells.push(key);
+    const before = s.zones.list.length;
+    s.zones.list = s.zones.list.filter((x) => x.cleared || keyOf(cellOf(x)) !== key);
+    if (s.zones.list.length !== before) changed = true;
+  }
   if (poisReady) {
     const c = cellOf(at);
     for (let dr = -1; dr <= 1; dr++) {
@@ -159,5 +168,6 @@ export function openChest(s: GameState): string[] {
 }
 
 export function findZone(s: GameState, id: string): Zone | undefined {
+  if (s.campaign?.zone?.id === id) return s.campaign.zone;
   return s.zones.list.find((z) => z.id === id);
 }

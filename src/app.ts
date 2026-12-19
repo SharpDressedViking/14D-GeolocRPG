@@ -11,6 +11,8 @@ import { ensureRoads } from './roads';
 import { removeSpawn, SPAWN, updateSpawns, wanderSpawns } from './spawns';
 import type { GameState, Poi, Spawn, Zone } from './types';
 import { abandonZone, findZone, openChest, updateZones, zoneWave } from './zones';
+import { completeStep, ensurePlace, storyFightReady, storyFightSpecs, storyOnBattleWon, storyOnPosition, storyOnVisit, storyOnWalked, storyZoneWave, storyZoneWaves } from './campaign';
+import { openStory, openStoryCard } from './ui/story';
 import { $, closeSheet, toast } from './ui/dom';
 import { Gps, keepScreenOn, type Fix, type GpsStatus } from './ui/gps';
 import { GameMap } from './ui/map';
@@ -83,6 +85,7 @@ export class App {
     tick(this.s);
     // A run can't survive a reload (no resting between waves by closing the app).
     for (const z of this.s.zones.list) if (z.wave > 0 && !z.cleared) abandonZone(this.s, z);
+    if (this.s.campaign.zone && this.s.campaign.zone.wave > 0) abandonZone(this.s, this.s.campaign.zone);
     this.applyMode();
     window.setInterval(() => this.onTimer(), 1000);
     window.setInterval(() => this.flush(), 5000);
@@ -178,6 +181,9 @@ export class App {
     for (const m of [...(res.daily ?? []), ...(res.find ? [res.find] : []), ...walked]) {
       addLog(this.s, m);
       toast(m, 4000);
+    }
+    if (!humiliated && !this.battle) {
+      this.storyNews([...(res.counted > 0 ? storyOnWalked(this.s, res.counted) : []), ...storyOnPosition(this.s, f)]);
     }
     if (res.daily || res.find) navigator.vibrate?.(60);
     this.updateWorld();
@@ -288,6 +294,7 @@ export class App {
   }
 
   private baseInRange = false;
+  private storyInRange = false;
 
   updateRange(): void {
     if (!this.pos) return;
@@ -298,6 +305,11 @@ export class App {
     const entered = this.pois.filter((p) => now.has(p.id) && !this.inRange.has(p.id));
     const changed = entered.length > 0 || [...this.inRange].some((id) => !now.has(id));
     this.inRange = now;
+    const ready = storyFightReady(this.s, this.pos);
+    if (ready !== this.storyInRange) {
+      this.storyInRange = ready;
+      this.renderStory();
+    }
     const home = atBase(this.s, this.pos);
     if (home !== this.baseInRange) {
       this.baseInRange = home;
@@ -314,6 +326,7 @@ export class App {
         addLog(this.s, m);
         toast(m);
       }
+      this.storyNews(storyOnVisit(this.s, p));
     }
     if (changed) this.renderPois();
   }
@@ -344,6 +357,37 @@ export class App {
       this.dirty = true;
       this.renderZones();
     }
+    // A started story step fixes its place once places are known (around the Base).
+    if (ensurePlace(this.s, this.pos, this.pois, ready)) {
+      this.dirty = true;
+      this.renderStory();
+      this.renderZones();
+    }
+  }
+
+  /** Story progress messages; a finished step opens its card (outro, or the boss choice). */
+  storyNews(msgs: string[]): void {
+    for (const m of msgs) toast(m, 4000);
+    if (msgs.length) {
+      this.dirty = true;
+      this.renderStory();
+      this.renderZones();
+    }
+    if (msgs.length && this.s.campaign.unread && !this.battle) {
+      this.flush(true);
+      openStoryCard(this);
+    }
+  }
+
+  /** Tap on a story marker: the mini-boss fight when in reach, the story panel otherwise. */
+  private onStoryClick(): void {
+    if (this.battle) return;
+    if (storyFightReady(this.s, this.pos) && !isHumiliated(this.s)) this.startStoryFight();
+    else openStory(this);
+  }
+
+  startStoryFight(): void {
+    this.startEncounter(storyFightSpecs(this.s), { story: true });
   }
 
   spawnInRange(sp: Spawn): boolean {
@@ -365,7 +409,21 @@ export class App {
 
   /** Start (or continue) a run in a Hostile Zone. */
   startZoneWave(z: Zone): void {
+    if (z.story) {
+      this.startEncounter(storyZoneWave(this.s, z.wave), { hostile: true, zone: { id: z.id, wave: z.wave, waves: storyZoneWaves(this.s) } });
+      return;
+    }
     this.startEncounter(zoneWave(this.s, z, z.wave), { hostile: true, zone: { id: z.id, wave: z.wave, waves: ZONE_RULES.waves } });
+  }
+
+  /** Any win: zone progress, or the end of a story fight. */
+  private applyWin(b: Battle): void {
+    if (b.story && !b.extra) {
+      b.extra = completeStep(this.s);
+      this.flush(true);
+      return;
+    }
+    this.applyZoneWin(b);
   }
 
   /** After a zone wave is won: record progress, and open the chest after the last wave. */
@@ -377,8 +435,9 @@ export class App {
       z.cleared = true;
       this.s.journal.zonesCleared++;
       b.extra = [`☠️ ${z.name} cleared!`, ...openChest(this.s)];
-      for (const m of onBattleWon(this.s, [], true)) b.extra.push(m);
-      addLog(this.s, `Cleared Hostile Zone: ${z.name}.`);
+      if (z.story) b.extra.push(...completeStep(this.s));
+      else for (const m of onBattleWon(this.s, [], true)) b.extra.push(m);
+      addLog(this.s, `Cleared ${z.story ? 'story zone' : 'Hostile Zone'}: ${z.name}.`);
     } else {
       b.extra = [`Wave ${z.wave}/${b.zone!.waves} cleared. No time to rest.`];
     }
@@ -431,7 +490,7 @@ export class App {
     if (!this.battle) return;
     try {
       act(this.battle, this.s, a);
-      if (this.battle.outcome === 'win') this.applyZoneWin(this.battle);
+      if (this.battle.outcome === 'win') this.applyWin(this.battle);
     } catch (e) {
       toast((e as Error).message);
     }
@@ -445,7 +504,7 @@ export class App {
     this.autoTimer = window.setTimeout(() => {
       if (this.battle !== b) return;
       stepAuto(b, this.s);
-      if (b.outcome === 'win') this.applyZoneWin(b);
+      if (b.outcome === 'win') this.applyWin(b);
       this.renderCombat();
     }, 750);
   }
@@ -458,6 +517,7 @@ export class App {
     if (b.outcome === 'win') {
       const msgs = onBattleWon(this.s, b.rewards!.defeated);
       for (const m of msgs) addLog(this.s, m);
+      if (!b.story) for (const m of storyOnBattleWon(this.s)) addLog(this.s, m);
     }
     if (b.spawnId && b.outcome !== 'lose') removeSpawn(this.s, b.spawnId);
     const z = b.zone && findZone(this.s, b.zone.id);
@@ -473,10 +533,11 @@ export class App {
         return;
       }
       abandonZone(this.s, z);
-      if (b.walkedAway) z.lost = true;
+      if (b.walkedAway && !z.story) z.lost = true;
     }
     this.flush(true);
     this.renderAll();
+    if (this.s.campaign.unread) openStoryCard(this);
   }
 
   // ---------- rendering ----------
@@ -522,8 +583,16 @@ export class App {
   }
 
   renderZones(): void {
-    const cooling = new Set(this.s.zones.list.filter((z) => z.lost || onCooldown(this.s, `zone:${z.id}`)).map((z) => z.id));
-    this.map?.setZones(this.s.zones.list, cooling, (z) => openZone(this, z));
+    const list = this.s.campaign.zone ? [...this.s.zones.list, this.s.campaign.zone] : this.s.zones.list;
+    const cooling = new Set(list.filter((z) => z.lost || onCooldown(this.s, `zone:${z.id}`)).map((z) => z.id));
+    this.map?.setZones(list, cooling, (z) => openZone(this, z));
+  }
+
+  /** Marker of the current story place (visit and fight steps; story zones are drawn as zones). */
+  renderStory(): void {
+    const c = this.s.campaign;
+    const show = c.started && c.place && !c.zone ? c.place : null;
+    this.map?.setStory(show, storyFightReady(this.s, this.pos), () => this.onStoryClick());
   }
 
   renderAll(): void {
@@ -532,6 +601,7 @@ export class App {
     this.renderBase();
     this.renderSpawns();
     this.renderZones();
+    this.renderStory();
     this.renderCombat();
     renderDebug(this);
   }
@@ -544,6 +614,7 @@ export class App {
     this.renderBase();
     this.renderSpawns();
     this.renderZones();
+    this.renderStory();
   }
 
   private onTimer(): void {

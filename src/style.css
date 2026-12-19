@@ -336,3 +336,12 @@ body.px-bg img.px { width: 1.5em; height: 1.5em; vertical-align: -0.4em; }
 .gear-block .ilvl { font-size: 10px; }
 .shop-row.sold-out { opacity: 0.5; }
 .equipped { border: 1px dashed #44495f; border-radius: 10px; padding: 6px 8px; margin-bottom: 8px; }
+
+/* ---------- campaign (story) ---------- */
+.chip.chip-story { background: #e0a400; }
+.poi-marker.poi-story .poi-icon { border-color: #e0a400; box-shadow: 0 0 0 3px rgba(224,164,0,0.35); }
+.poi-marker.poi-story.in-range .poi-icon { border-color: var(--accent); }
+.story-line { font-style: italic; border-left: 3px solid #e0a400; padding-left: 8px; }
+.btn.story-reply { display: block; width: 100%; text-align: left; margin: 6px 0; }
+.quest-card.story-card { border-color: #e0a400; }
+.unique-tag { color: #ef3b36; font-size: 11px; font-weight: 700; }

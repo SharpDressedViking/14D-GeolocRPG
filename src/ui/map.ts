@@ -21,6 +21,7 @@ export class GameMap {
   private zoneLayer = L.layerGroup();
   private spawnLayer = L.layerGroup();
   private baseLayer = L.layerGroup();
+  private storyLayer = L.layerGroup();
   private follow = true;
 
   constructor(el: HTMLElement, onMapClick: (lat: number, lon: number) => void, onPoiClick: (p: Poi) => void) {
@@ -40,6 +41,7 @@ export class GameMap {
     this.baseLayer.addTo(this.map);
     this.poiLayer.addTo(this.map);
     this.spawnLayer.addTo(this.map);
+    this.storyLayer.addTo(this.map);
     this.map.on('click', (e: L.LeafletMouseEvent) => onMapClick(e.latlng.lat, e.latlng.lng));
     this.map.on('dragstart', () => (this.follow = false));
     // A view reset (big jump) repositions every marker: that must not glide.
@@ -159,7 +161,7 @@ export class GameMap {
       const done = z.cleared || cooling.has(z.id);
       L.circle([z.lat, z.lon], {
         radius: ZONE_RULES.radius,
-        color: done ? '#888' : '#d33',
+        color: done ? '#888' : z.story ? '#e0a400' : '#d33',
         weight: 2,
         dashArray: '6 4',
         fillOpacity: done ? 0.04 : 0.12,
@@ -168,7 +170,7 @@ export class GameMap {
       const m = L.marker([z.lat, z.lon], {
         icon: L.divIcon({
           className: `poi-marker poi-hostile${done ? ' cooling' : ''}`,
-          html: `<div class="poi-icon">${z.cleared ? '✅' : '☠️'}</div>`,
+          html: `<div class="poi-icon">${z.cleared ? '✅' : z.story ? '📣' : '☠️'}</div>`,
           iconSize: [34, 34],
           iconAnchor: [17, 17],
         }),
@@ -206,6 +208,26 @@ export class GameMap {
   }
 
   /** The player's Base: one marker, drawn under places and enemies. */
+  /** The current story place (campaign): a gold marker. */
+  setStory(place: { lat: number; lon: number } | null, inRange: boolean, onClick: () => void): void {
+    this.storyLayer.clearLayers();
+    if (!place) return;
+    const m = L.marker([place.lat, place.lon], {
+      icon: L.divIcon({
+        className: `poi-marker poi-story${inRange ? ' in-range' : ''}`,
+        html: '<div class="poi-icon">📣</div>',
+        iconSize: [34, 34],
+        iconAnchor: [17, 17],
+      }),
+      zIndexOffset: 500,
+    });
+    m.on('click', (e) => {
+      L.DomEvent.stopPropagation(e);
+      onClick();
+    });
+    m.addTo(this.storyLayer);
+  }
+
   setBase(base: Base | null, inRange: boolean, onClick: () => void): void {
     this.baseLayer.clearLayers();
     if (!base) return;
