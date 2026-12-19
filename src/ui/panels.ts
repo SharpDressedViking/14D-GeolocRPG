@@ -252,10 +252,12 @@ function tavernOffer(app: App, poi: Poi): TavernOffer {
   if (extra.freeCompanion && !offer.freeId) {
     // Of the class opposite the player's: it covers what the player lacks (user, 19/12).
     const c = randomCompanion(s.player.level, oppositeClass(s.player.classId));
-    offer.companions.unshift(c);
+    offer.companions = [c]; // the tutorial Tavern offers only this one (user, 19/12)
     offer.freeId = c.id;
+    offer.quests = []; // its job comes next
   }
-  if (extra.quest && !offer.quests.some((q) => q.tutorial)) offer.quests.unshift(extra.quest);
+  // ...and only the practice job on its board.
+  if (extra.quest && !offer.quests.some((q) => q.tutorial)) offer.quests = [extra.quest];
   return offer;
 }
 
@@ -311,7 +313,7 @@ function questBoard(app: App, poi: Poi, reopen: () => void): HTMLElement {
           ),
         ),
       )
-    : [h('p', { class: 'muted' }, 'No more jobs today. Come back later.')];
+    : [h('p', { class: 'muted' }, offer.freeId && s.companions.length === 0 ? 'A job will turn up once you have someone at your side.' : 'No more jobs today. Come back later.')];
   const intro = poi.kind ? QUEST_GIVERS[poi.kind]?.intro : undefined;
   return section('Quest board', ...(intro ? [h('p', { class: 'muted' }, intro)] : []), ...list);
 }
