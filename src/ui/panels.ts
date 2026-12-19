@@ -19,7 +19,7 @@ import { resetTips } from '../tutorial';
 import { atBase, BASE, BASE_REST, canPlaceBase, deposit, moveCost, movedThisWeek, nextWeeklyReset, placeBase, storageFull, storeCompanion, swapCompanion, takeCompanion, withdraw } from '../base';
 import { generateQuestOffers, questBonusText, questStatus, turnInQuests } from '../quests';
 import {
-  addLog, COMPANION_DEPOT, deserialize, isHumiliated, MAX_ACTIVE_QUESTS, maxCompanions, onCooldown, partyDiscount, party, save, serialize, setCooldown, wipeSave,
+  addLog, COMPANION_DEPOT, deserialize, isHumiliated, MAX_ACTIVE_QUESTS, maxCompanions, onCooldown, partyDiscount, party, save, serialize, setCooldown, replaceSave, wipeSave,
 } from '../state';
 import type { AttrId, Attributes, Character, GameState, Gear, Poi, Quest, Spawn, TavernOffer, Zone } from '../types';
 import { chance, distance, formatDistance, formatDuration, pick, uid } from '../util';
@@ -882,7 +882,7 @@ export function openMenu(app: App): void {
         onclick: () => {
           try {
             const ns = deserialize(importArea.value.trim());
-            save(ns);
+            replaceSave(ns);
             location.reload();
           } catch (e) {
             toast(`Import failed: ${(e as Error).message}`);

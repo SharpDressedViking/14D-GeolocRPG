@@ -169,7 +169,14 @@ function migrate(data: any): GameState {
   return s;
 }
 
+/**
+ * Set once the save has been wiped or replaced and the page is about to reload: the running
+ * game must not write its old state back (the reload fires visibilitychange → flush).
+ */
+let saveLocked = false;
+
 export function save(s: GameState): void {
+  if (saveLocked) return;
   try {
     localStorage.setItem(SAVE_KEY, serialize(s));
   } catch (e) {
@@ -201,5 +208,13 @@ export function load(): GameState | null {
 }
 
 export function wipeSave(): void {
+  saveLocked = true;
   localStorage.removeItem(SAVE_KEY);
+}
+
+/** Overwrite the save with another game (import) and stop the running one from saving over it. */
+export function replaceSave(s: GameState): void {
+  saveLocked = false;
+  save(s);
+  saveLocked = true;
 }
