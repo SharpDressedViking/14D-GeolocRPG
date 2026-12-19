@@ -25,7 +25,7 @@ import type { AttrId, Attributes, Character, GameState, Gear, Poi, Quest, Spawn,
 import { chance, distance, formatDistance, formatDuration, pick, uid } from '../util';
 import { statRows } from './classCard';
 import { openTalents } from './talents';
-import { TALENTS } from '../data/talents';
+import { oppositeClass, TALENTS } from '../data/talents';
 import { activeTrack, setTrack, STORY_TRACK } from '../tracking';
 import { bar, closeSheet, h, openSheet, setSheetReopen, toast } from './dom';
 import { MAP_STYLES } from './map';
@@ -250,7 +250,8 @@ function tavernOffer(app: App, poi: Poi): TavernOffer {
   // Tutorial at this Tavern: a free companion, then the practice quest.
   const extra = guideTavernExtras(s, poi.id);
   if (extra.freeCompanion && !offer.freeId) {
-    const c = randomCompanion(s.player.level);
+    // Of the class opposite the player's: it covers what the player lacks (user, 19/12).
+    const c = randomCompanion(s.player.level, oppositeClass(s.player.classId));
     offer.companions.unshift(c);
     offer.freeId = c.id;
   }

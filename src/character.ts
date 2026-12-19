@@ -177,8 +177,8 @@ export function createCharacter(name: string, classId: ClassId, level = 1): Char
   return c;
 }
 
-export function randomCompanion(aroundLevel: number): Character {
-  const classId = pick(Object.keys(CLASSES) as ClassId[]);
+export function randomCompanion(aroundLevel: number, forceClass?: ClassId): Character {
+  const classId = forceClass ?? pick(Object.keys(CLASSES) as ClassId[]);
   const level = Math.max(1, Math.min(MAX_LEVEL, aroundLevel + pick([-1, 0, 0, 1])));
   const c = createCharacter(`${pick(FIRST_NAMES)} ${pick(EPITHETS)}`, classId, level);
   autoSpend(c);
