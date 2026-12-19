@@ -209,6 +209,8 @@ export interface GameState {
   lastPos: { lat: number; lon: number } | null;
   /** First-play tips already seen (see src/tutorial.ts). */
   tips: string[];
+  /** Active mission for the map arrow: 'story' or a quest id (src/tracking.ts). */
+  tracked?: string | null;
   /** Lifetime numbers for the Journal screen. */
   journal: Journal;
   /** Player-chosen Base, null until set up. */
@@ -235,6 +237,8 @@ export interface TutorialState {
   questDone: boolean;
   shopVisited: boolean;
   unread: { title: string; text: string } | null;
+  /** One-time cards already shown inside a step (e.g. 'questTaken', 'questReady'). */
+  said?: string[];
 }
 
 /** A fixed story place: a real place when one fits, otherwise a spot near the Base. */

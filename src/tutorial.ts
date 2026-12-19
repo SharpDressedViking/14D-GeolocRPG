@@ -76,6 +76,8 @@ export const TIPS: (Tip & { when: (s: GameState, ctx: TipContext) => boolean })[
 
 /** The next tip to show now, if any. */
 export function nextTip(s: GameState, ctx: TipContext): Tip | null {
+  // The guided tutorial (src/guide.ts) explains things itself: tips wait until it ends.
+  if (s.tutorial && !s.tutorial.done) return null;
   const seen = new Set(s.tips);
   return TIPS.find((t) => !seen.has(t.id) && t.when(s, ctx)) ?? null;
 }

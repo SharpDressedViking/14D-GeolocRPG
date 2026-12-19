@@ -85,6 +85,7 @@ export function startStep(s: GameState, ctx: { pos: { lat: number; lon: number }
   c.place = null;
   c.zone = null;
   ensurePlace(s, ctx.pos, ctx.pois);
+  s.tracked = 'story'; // a started step becomes the active mission (src/tracking.ts)
   addLog(s, `📣 Story: ${currentStep(s)!.title}.`);
   return true;
 }

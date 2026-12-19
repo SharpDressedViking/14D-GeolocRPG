@@ -235,6 +235,73 @@ export class GameMap {
     m.addTo(this.storyLayer);
   }
 
+  private track: { lat: number; lon: number; label: string; icon: string } | null = null;
+  private trackFrom: { lat: number; lon: number } | null = null;
+  private trackRing: L.CircleMarker | null = null;
+  private trackEl: HTMLElement | null = null;
+
+  /**
+   * Active mission objective: a ring on it when it is on screen, otherwise an arrow at the screen edge pointing
+   * at it, with its icon and distance (user, 19/12).
+   */
+  setTarget(t: { lat: number; lon: number; label: string; icon: string } | null, from: { lat: number; lon: number } | null): void {
+    this.track = t;
+    this.trackFrom = from;
+    if (!this.trackEl) {
+      this.trackEl = document.createElement('div');
+      this.trackEl.className = 'track-arrow';
+      this.map.getContainer().appendChild(this.trackEl);
+      this.map.on('move zoom resize', () => this.drawTrack());
+    }
+    this.drawTrack();
+  }
+
+  private drawTrack(): void {
+    const el = this.trackEl!;
+    const t = this.track;
+    if (!t) {
+      el.style.display = 'none';
+      this.trackRing?.remove();
+      this.trackRing = null;
+      return;
+    }
+    if (!this.trackRing) {
+      this.trackRing = L.circleMarker([t.lat, t.lon], { radius: 24, className: 'track-ring', interactive: false });
+      this.trackRing.addTo(this.map);
+    } else this.trackRing.setLatLng([t.lat, t.lon]);
+    const size = this.map.getSize();
+    const pt = this.map.latLngToContainerPoint([t.lat, t.lon]);
+    // Screen parts covered by the HUD (top) and by the chips and tab bar (bottom).
+    const seen = { top: 85, bottom: 120, side: 12 };
+    const visible = pt.x >= seen.side && pt.x <= size.x - seen.side && pt.y >= seen.top && pt.y <= size.y - seen.bottom;
+    // The arrow and its label stay clear of those and of the screen edge.
+    const inset = { top: 150, bottom: 170, side: 64 };
+    if (visible) {
+      el.style.display = 'none';
+      return;
+    }
+    const cx = size.x / 2;
+    const cy = size.y / 2;
+    const dx = pt.x - cx;
+    const dy = pt.y - cy;
+    // Where the line from the centre to the target leaves the uncovered box.
+    const kx = dx > 0 ? (size.x - inset.side - cx) / dx : dx < 0 ? (inset.side - cx) / dx : Infinity;
+    const ky = dy > 0 ? (size.y - inset.bottom - cy) / dy : dy < 0 ? (inset.top - cy) / dy : Infinity;
+    const k = Math.min(kx, ky);
+    const x = cx + dx * k;
+    const y = cy + dy * k;
+    const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+    const from = this.trackFrom;
+    const dist = from ? this.map.distance([from.lat, from.lon], [t.lat, t.lon]) : 0;
+    const d = dist >= 1000 ? `${(dist / 1000).toFixed(1)} km` : `${Math.round(dist / 10) * 10} m`;
+    el.style.display = '';
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    el.title = t.label;
+    el.innerHTML = `<div class="track-pointer" style="transform: rotate(${deg}deg)"><span>➤</span></div>` +
+      `<div class="track-label"><span class="track-icon">${t.icon}</span>${d}</div>`;
+  }
+
   setBase(base: Base | null, inRange: boolean, onClick: () => void): void {
     this.baseLayer.clearLayers();
     if (!base) return;

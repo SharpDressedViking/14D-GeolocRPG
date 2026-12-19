@@ -156,9 +156,22 @@ export function guideTick(
           'Next, shopping: walk to the shop marked with ❗. Shops sell consumables and gear, and buy what you don\'t need.');
         return true;
       }
+      const said = (t.said ??= []);
       const q = s.quests.find((x) => x.tutorial && !x.done);
       if (q && !hasSpawn(t.spawnId)) {
         t.spawnId = staticSpawn(s, pos, GUIDE.questEnemyDist, [{ id: 'pigeon', level: Math.max(1, s.player.level - 1) }]).id;
+        if (!said.includes('questTaken')) {
+          said.push('questTaken');
+          card(s, '📜 Job accepted',
+            'Active quests are listed in 📜 Quests. This one asks for one win: an enemy is waiting about 50 m from you. ' +
+            'Walk within 40 m, tap it and beat it. Then come back here to collect the reward.');
+        }
+        return true;
+      }
+      if (s.quests.some((x) => x.tutorial && x.done) && !said.includes('questReady')) {
+        said.push('questReady');
+        card(s, '✅ Job done',
+          `Now hand it in: walk back to ${pois.find((p) => p.id === t.tavernId)?.name ?? placeName(s, t.tavernId)} (marked with ❗; any Tavern or Guild works) and tap "Hand in" in its panel.`);
         return true;
       }
       return false;
@@ -229,6 +242,8 @@ export function guideOnZoneCleared(s: GameState): void {
   const t = s.tutorial;
   t.zone = null;
   t.done = true;
+  // Its own cards covered these tips.
+  for (const id of ['welcome', 'zones']) if (!s.tips.includes(id)) s.tips.push(id);
   addLog(s, '🎓 Tutorial complete.');
   card(s, '🎓 Tutorial complete',
     'The streets are yours. Something is off in the neighbourhood, though: signs everywhere say OUT OF ORDER. ' +
@@ -263,6 +278,7 @@ export function guidePlaceIds(s: GameState): Set<string> {
   const out = new Set<string>();
   const step = guideStep(s);
   if (step === 'tavern' && t.tavernId) out.add(t.tavernId);
+  if (step === 'quest' && t.tavernId && s.quests.some((q) => q.tutorial && q.done)) out.add(t.tavernId);
   if (step === 'shop' && t.shopId && !t.shopVisited) out.add(t.shopId);
   return out;
 }

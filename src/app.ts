@@ -15,7 +15,8 @@ import { completeStep, ensurePlace, storyFightReady, storyFightSpecs, storyOnBat
 import { openStory, openStoryCard } from './ui/story';
 import { guideOnBattleWon, guideOnZoneCleared, guidePlaceIds, guideTick, guideZoneWave, GUIDE } from './guide';
 import { openGuideCard } from './ui/guide';
-import { $, closeSheet, sheetOpen, toast } from './ui/dom';
+import { trackTarget } from './tracking';
+import { $, closeSheet, reopenableSheet, sheetOpen, toast } from './ui/dom';
 import { Gps, keepScreenOn, type Fix, type GpsStatus } from './ui/gps';
 import { GameMap } from './ui/map';
 import { renderHud } from './ui/hud';
@@ -387,7 +388,11 @@ export class App {
       this.renderZones();
       this.renderHud();
     }
-    if (this.s.tutorial.unread && !this.battle && !sheetOpen()) openGuideCard(this);
+    if (!this.s.tutorial.unread || this.battle) return;
+    // A tutorial card never waits behind a place panel: it covers it, and "Got it" brings the place back.
+    const back = reopenableSheet();
+    if (!sheetOpen()) openGuideCard(this);
+    else if (back) openGuideCard(this, back);
   }
 
   /** After an action inside a place: a tutorial card that it triggered shows first, then the place again. */
@@ -596,6 +601,14 @@ export class App {
 
   renderHud(): void {
     renderHud(this);
+    this.renderTrack();
+  }
+
+  /** Arrow / ring for the active mission's objective (src/tracking.ts). */
+  renderTrack(): void {
+    if (!this.map) return;
+    const t = this.battle ? null : trackTarget(this.s, this.pos, this.allPois());
+    this.map.setTarget(t, this.pos);
   }
 
   renderPois(): void {
@@ -621,6 +634,7 @@ export class App {
 
   renderSpawns(): void {
     this.map?.setSpawns(this.s.spawns, this.spawnsInRange, (sp) => this.onSpawnClick(sp));
+    this.renderTrack();
   }
 
   renderZones(): void {

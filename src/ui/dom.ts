@@ -50,9 +50,21 @@ export function toast(msg: string, ms = 2800): void {
   toastTimer = window.setTimeout(() => el.classList.remove('show'), ms);
 }
 
+let sheetReopen: (() => void) | null = null;
+
+/** The open sheet can be rebuilt (places): a tutorial card may cover it, then bring it back. */
+export function setSheetReopen(fn: () => void): void {
+  sheetReopen = fn;
+}
+
+export function reopenableSheet(): (() => void) | null {
+  return sheetOpen() ? sheetReopen : null;
+}
+
 /** Show a bottom sheet with the given content. Returns a close function. */
 export function openSheet(title: string, content: Node, onClose?: () => void): () => void {
   const root = $('#sheet');
+  sheetReopen = null;
   const close = () => {
     root.classList.remove('open');
     root.replaceChildren();
