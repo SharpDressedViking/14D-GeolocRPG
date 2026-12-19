@@ -34,6 +34,7 @@ export type StoryStatus =
   | { kind: 'choice' } // act boss beaten: spare or take the item
   | { kind: 'ready' } // a step can be started now
   | { kind: 'active' } // a step is under way
+  | { kind: 'tutorial' } // Act I opens when the tutorial ends
   | { kind: 'level'; level: number } // next act needs this level
   | { kind: 'tomorrow' } // one step per day: already done one today
   | { kind: 'end' }; // nothing more written yet
@@ -44,6 +45,7 @@ export function storyStatus(s: GameState, now = Date.now()): StoryStatus {
   const act = currentAct(s);
   if (!act) return { kind: 'end' };
   if (c.started) return { kind: 'active' };
+  if (c.act === 0 && c.step === 0 && s.tutorial && !s.tutorial.done) return { kind: 'tutorial' };
   if (c.lastDoneDay === localDay(now)) return { kind: 'tomorrow' };
   if (c.step === 0 && s.player.level < act.minLevel) return { kind: 'level', level: act.minLevel };
   return { kind: 'ready' };

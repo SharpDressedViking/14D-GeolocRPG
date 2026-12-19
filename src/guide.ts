@@ -1,0 +1,268 @@
+import type { EnemySpec } from './combat';
+import { addLog } from './state';
+import type { GameState, PlaceType, Poi, Quest, Spawn, TutorialState, Zone } from './types';
+import { distance, offset, pick, rand, uid } from './util';
+
+/**
+ * Guided tutorial before Act I (user, 19/12): first fight, then places (Tavern: rest, a free companion,
+ * a side quest), a shop, and a practice Hostile Zone. Real places are used when they are close;
+ * otherwise tutorial places appear near the player and go away when their part is over.
+ * Act I opens when it ends. Old saves skip it.
+ */
+
+export type GuideStep = 'fight' | 'tavern' | 'recruit' | 'quest' | 'shop' | 'zone';
+export const GUIDE_STEPS: GuideStep[] = ['fight', 'tavern', 'recruit', 'quest', 'shop', 'zone'];
+
+export const GUIDE = {
+  firstEnemyDist: 60,
+  questEnemyDist: 50,
+  /** A real place this close is used; otherwise a tutorial place appears. */
+  realPlaceDist: 250,
+  fakePlaceDist: [80, 120] as [number, number],
+  zoneDist: 150,
+  zoneWaves: 2,
+  /** Retry delay of the practice zone after leaving or losing (real zones: 30 min). */
+  zoneRetryMs: 60_000,
+  quest: { coins: 30, xp: 25 },
+};
+
+const SHOP_TYPES: PlaceType[] = ['alchemist', 'emporium', 'armorer'];
+
+export function newTutorial(done = false): TutorialState {
+  return { step: 0, done, places: [], tavernId: null, shopId: null, spawnId: null, zone: null, questDone: false, shopVisited: false, unread: null };
+}
+
+export function guideStep(s: GameState): GuideStep | null {
+  return s.tutorial.done ? null : GUIDE_STEPS[s.tutorial.step] ?? null;
+}
+
+function placeName(s: GameState, id: string | null): string {
+  const p = id ? s.tutorial.places.find((x) => x.id === id) : undefined;
+  return p?.name ?? 'the place marked with ❗';
+}
+
+/** What to do now, one line (HUD chip and tutorial panel). */
+export function guideObjective(s: GameState, pois: Poi[] = []): string {
+  const t = s.tutorial;
+  const name = (id: string | null) => pois.find((p) => p.id === id)?.name ?? placeName(s, id);
+  switch (guideStep(s)) {
+    case 'fight': return 'Walk within 40 m of the enemy nearby and tap it.';
+    case 'tavern': return t.tavernId ? `Walk to ${name(t.tavernId)} (❗).` : 'Looking for a Tavern nearby…';
+    case 'recruit': return 'In the Tavern, recruit the companion under "Companions for hire".';
+    case 'quest': return s.quests.some((q) => q.tutorial && q.done)
+      ? 'Hand in the quest at a Tavern or Guild.'
+      : s.quests.some((q) => q.tutorial) ? 'Defeat an enemy for your quest.' : 'Accept the quest on the Tavern\'s board.';
+    case 'shop': return t.shopVisited ? 'Have a look, then walk on.' : t.shopId ? `Walk to ${name(t.shopId)} (❗).` : 'Looking for a shop nearby…';
+    case 'zone': return 'Clear the practice Hostile Zone ☠️ nearby.';
+    default: return '';
+  }
+}
+
+function card(s: GameState, title: string, text: string): void {
+  s.tutorial.unread = { title, text };
+}
+
+function advance(s: GameState): void {
+  s.tutorial.step += 1;
+  addLog(s, `🎓 Tutorial: ${guideStep(s) ?? 'done'}.`);
+}
+
+function staticSpawn(s: GameState, at: { lat: number; lon: number }, dist: number, enemies: EnemySpec[]): Spawn {
+  const a = rand() * 2 * Math.PI;
+  const p = offset(at, dist * Math.cos(a), dist * Math.sin(a));
+  const sp: Spawn = { id: uid('tut'), ...p, enemies, expires: Number.MAX_SAFE_INTEGER, tutorial: true };
+  s.spawns.push(sp);
+  return sp;
+}
+
+function fakePlace(s: GameState, at: { lat: number; lon: number }, type: PlaceType, name: string, kind: string): Poi {
+  const [lo, hi] = GUIDE.fakePlaceDist;
+  const d = lo + rand() * (hi - lo);
+  const a = rand() * 2 * Math.PI;
+  const p: Poi = { id: uid('tutplace'), name, type, kind, ...offset(at, d * Math.cos(a), d * Math.sin(a)), fake: true };
+  s.tutorial.places.push(p);
+  return p;
+}
+
+function nearestReal(pois: Poi[], at: { lat: number; lon: number }, types: PlaceType[]): Poi | undefined {
+  return pois
+    .filter((p) => types.includes(p.type) && distance(at, p) <= GUIDE.realPlaceDist)
+    .sort((a, b) => distance(at, a) - distance(at, b))[0];
+}
+
+function removePlace(s: GameState, id: string | null): void {
+  if (!id) return;
+  const had = s.tutorial.places.length;
+  s.tutorial.places = s.tutorial.places.filter((p) => p.id !== id);
+  if (s.tutorial.places.length !== had) addLog(s, '🎓 The tutorial place packs up and leaves.');
+}
+
+/**
+ * Keeps the tutorial going: sets up what the current step needs (enemy, places, zone) and checks the
+ * steps that finish by themselves. Returns true when something changed. Cards go to `tutorial.unread`.
+ */
+export function guideTick(
+  s: GameState,
+  pos: { lat: number; lon: number } | null,
+  pois: Poi[],
+  inRange: Set<string>,
+  poisReady: boolean,
+): boolean {
+  const t = s.tutorial;
+  if (t.done || !pos) return false;
+  const hasSpawn = (id: string | null) => !!id && s.spawns.some((sp) => sp.id === id);
+  switch (guideStep(s)) {
+    case 'fight':
+      if (hasSpawn(t.spawnId)) return false;
+      t.spawnId = staticSpawn(s, pos, GUIDE.firstEnemyDist, [{ id: 'pigeon', level: 1 }]).id;
+      if (!t.unread) {
+        card(s, '🗺️ Welcome to the streets',
+          'Everything here is real: you move by walking. An enemy is waiting about 60 m from you, and it won\'t run away. ' +
+          'Walk within 40 m and tap it to fight. Dignity 🎩 is your health; Caffeine ☕ and Patience 🧘 pay for abilities.');
+      }
+      return true;
+    case 'tavern': {
+      if (!t.tavernId) {
+        if (!poisReady) return false;
+        const real = nearestReal(pois, pos, ['tavern']);
+        t.tavernId = (real ?? fakePlace(s, pos, 'tavern', 'The Practice Pub', 'Pub')).id;
+        return true;
+      }
+      if (inRange.has(t.tavernId)) {
+        advance(s);
+        card(s, '🍺 A Tavern',
+          'Real bars and restaurants are Taverns. Rest here to get Dignity, Caffeine and Patience back: it costs coins ' +
+          '(broke? there\'s always tap water). Taverns also have jobs and people looking for work. ' +
+          'Someone here wants to join you, free this once: recruit them under "Companions for hire".');
+        return true;
+      }
+      return false;
+    }
+    case 'recruit':
+      if (s.companions.length > 0) {
+        advance(s);
+        card(s, '👥 Your first companion',
+          'Companions fight beside you and level up with you; spend their points in Party. ' +
+          'Now take a job: accept the quest on the Tavern\'s board, defeat an enemy, then hand the quest in at a Tavern or Guild.');
+        return true;
+      }
+      return false;
+    case 'quest': {
+      if (t.questDone) {
+        if (t.places.some((p) => p.id === t.tavernId)) removePlace(s, t.tavernId);
+        advance(s);
+        card(s, '📜 Quests',
+          'Quests pay coins and XP, and once in a while they promise gear or a companion. Up to 3 at a time. ' +
+          'Next, shopping: walk to the shop marked with ❗. Shops sell consumables and gear, and buy what you don\'t need.');
+        return true;
+      }
+      const q = s.quests.find((x) => x.tutorial && !x.done);
+      if (q && !hasSpawn(t.spawnId)) {
+        t.spawnId = staticSpawn(s, pos, GUIDE.questEnemyDist, [{ id: 'pigeon', level: Math.max(1, s.player.level - 1) }]).id;
+        return true;
+      }
+      return false;
+    }
+    case 'shop': {
+      if (!t.shopId) {
+        if (!poisReady) return false;
+        const real = nearestReal(pois, pos, SHOP_TYPES);
+        t.shopId = (real ?? fakePlace(s, pos, 'emporium', 'Practice Mini Market', 'Convenience store')).id;
+        return true;
+      }
+      if (!t.shopVisited && inRange.has(t.shopId)) {
+        t.shopVisited = true;
+        card(s, '🛒 Shops',
+          'Pharmacies sell medicine, mini markets snacks and drinks, Armorers weapons and accessories (new stock every day). ' +
+          'You can sell spare equipment here too. Have a look, then walk on.');
+        return true;
+      }
+      if (t.shopVisited && !inRange.has(t.shopId)) {
+        removePlace(s, t.shopId);
+        advance(s);
+        t.zone = makeZone(pos);
+        card(s, '☠️ Hostile Zones',
+          'Last lesson. A few Hostile Zones appear every day, hidden until you walk within 200 m: fights in a row with no rest, ' +
+          'a boss, then a chest. A practice zone is set up about 150 m away, easier than the real ones (2 waves). Heal up first.');
+        return true;
+      }
+      return false;
+    }
+    case 'zone':
+      if (!t.zone) {
+        t.zone = makeZone(pos);
+        return true;
+      }
+      return false;
+    default:
+      return false;
+  }
+}
+
+function makeZone(pos: { lat: number; lon: number }): Zone {
+  const a = rand() * 2 * Math.PI;
+  const p = offset(pos, GUIDE.zoneDist * Math.cos(a), GUIDE.zoneDist * Math.sin(a));
+  return { id: 'tutorial-zone', name: 'Practice Zone: The Pigeon Plaza', theme: 'park', place: undefined, ...p, found: true, wave: 0, cleared: false, tutorial: true };
+}
+
+/** Practice zone waves: one regular enemy, then a lone, low-level zone boss. */
+export function guideZoneWave(s: GameState, wave: number): EnemySpec[] {
+  const lvl = Math.max(1, s.player.level - 1);
+  if (wave < GUIDE.zoneWaves - 1) return [{ id: pick(['pigeon', 'scooter', 'leafBlower']), level: lvl }];
+  return [{ id: 'pigeonDon', level: 1 }];
+}
+
+/** A won fight: the first one ends step one. */
+export function guideOnBattleWon(s: GameState, spawnId?: string): void {
+  const t = s.tutorial;
+  if (guideStep(s) === 'fight' && spawnId && spawnId === t.spawnId) {
+    t.spawnId = null;
+    advance(s);
+    card(s, '⚔️ First win!',
+      'Fights give XP and coins. Enemies keep roaming the map: tap them when you are within 40 m. ' +
+      'Real places become game places when you stand next to them. Walk to the Tavern marked with ❗.');
+  }
+}
+
+/** The practice zone was cleared: tutorial over, Act I opens. */
+export function guideOnZoneCleared(s: GameState): void {
+  const t = s.tutorial;
+  t.zone = null;
+  t.done = true;
+  addLog(s, '🎓 Tutorial complete.');
+  card(s, '🎓 Tutorial complete',
+    'The streets are yours. Something is off in the neighbourhood, though: signs everywhere say OUT OF ORDER. ' +
+    'The main story is open: 📜 Quests → Story (one step a day).');
+}
+
+/** Tavern offer patches while the tutorial is at that Tavern: a free companion, then the practice quest. */
+export function guideTavernExtras(s: GameState, poiId: string): { freeCompanion: boolean; quest: Quest | null } {
+  const step = guideStep(s);
+  if (!step || poiId !== s.tutorial.tavernId) return { freeCompanion: false, quest: null };
+  const freeCompanion = (step === 'tavern' || step === 'recruit') && s.companions.length === 0;
+  const wantQuest = step === 'quest' && !s.tutorial.questDone && !s.quests.some((q) => q.tutorial);
+  const quest: Quest | null = wantQuest
+    ? {
+        id: uid('q'), kind: 'bounty', title: 'Practice Job', done: false, tutorial: true,
+        text: 'A pigeon keeps stealing croissants from the terrace. Defeat 1 enemy, then come back.',
+        rewardCoins: GUIDE.quest.coins, rewardXp: GUIDE.quest.xp, count: 1, progress: 0,
+      }
+    : null;
+  return { freeCompanion, quest };
+}
+
+/** Skip the rest of the tutorial (tutorial places and enemies go away). */
+export function skipGuide(s: GameState): void {
+  s.spawns = s.spawns.filter((sp) => !sp.tutorial);
+  s.tutorial = newTutorial(true);
+  addLog(s, '🎓 Tutorial skipped.');
+}
+
+export function guidePlaceIds(s: GameState): Set<string> {
+  const t = s.tutorial;
+  const out = new Set<string>();
+  const step = guideStep(s);
+  if (step === 'tavern' && t.tavernId) out.add(t.tavernId);
+  if (step === 'shop' && t.shopId && !t.shopVisited) out.add(t.shopId);
+  return out;
+}

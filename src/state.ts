@@ -1,5 +1,6 @@
 import { anyHas, autoSpend, clampToMax, hasTalent, createCharacter, defeatLossMult, ensureProgress, maxStats, RESOURCES } from './character';
 import { migrateJournal, newJournal } from './journal';
+import { newTutorial } from './guide';
 import { migrateGear } from './gear';
 import type { CampaignState, Character, ClassId, GameState } from './types';
 
@@ -59,11 +60,12 @@ export function newGame(name: string, classId: ClassId): GameState {
     log: [],
     settings: { debug: false, simSpeed: 1, mapStyle: 'parchment', iconStyle: 'neon', iconBg: true },
     lastPos: null,
-    tips: [],
+    tips: ['welcome'], // the guided tutorial (src/guide.ts) covers it
     journal: newJournal(now),
     base: null,
     reserve: [],
     campaign: newCampaign(),
+    tutorial: newTutorial(),
   };
 }
 
@@ -156,6 +158,8 @@ function migrate(data: any): GameState {
   // v9: campaign and companions waiting at the Base.
   s.campaign = { ...newCampaign(), ...(data.campaign ?? {}) };
   s.reserve = Array.isArray(data.reserve) ? data.reserve : [];
+  // Saves from before the guided tutorial skip it.
+  s.tutorial = data.tutorial ? { ...newTutorial(), ...data.tutorial } : newTutorial(true);
   for (const c of s.reserve) ensureProgress(c);
   // v6: journal. Older saves keep their lifetime distance, the other counts start now.
   s.journal = migrateJournal(data.journal, s.walk.total);

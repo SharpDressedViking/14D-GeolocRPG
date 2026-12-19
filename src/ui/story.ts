@@ -45,6 +45,9 @@ export function openStory(app: App): void {
     case 'end':
       body.append(h('p', null, 'To be continued: the next act is still being written.'));
       break;
+    case 'tutorial':
+      body.append(h('h3', null, act!.title), h('p', null, 'Opens when you finish the tutorial (🎓 button at the bottom).'));
+      break;
     case 'level':
       body.append(h('h3', null, act!.title), h('p', null, `Opens at level ${st.level}. You are level ${s.player.level}.`));
       break;

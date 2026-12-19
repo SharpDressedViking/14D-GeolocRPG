@@ -31,6 +31,7 @@ const POIS: Poi[] = [
 
 function game(level = 2): GameState {
   const s = newGame('T', 'barbarian');
+  s.tutorial.done = true;
   while (s.player.level < level) gainXp(s.player, xpToNext(s.player.level));
   placeBase(s, HOME, DAY1 - 5 * DAY);
   return s;
@@ -50,9 +51,9 @@ function finishStep(s: GameState, now: number): void {
 }
 
 describe('campaign', () => {
-  it('Act I has 6 steps, opens at level 2, unique bosses', () => {
+  it('Act I has 6 steps, opens after the tutorial, unique bosses', () => {
     expect(ACTS[0].steps).toHaveLength(6);
-    expect(ACTS[0].minLevel).toBe(2);
+    expect(ACTS[0].minLevel).toBe(1);
     for (const id of ['signGuy', 'committeeChair']) {
       expect(ENEMIES[id].story).toBe(true);
       expect(REGULAR_ENEMY_IDS).not.toContain(id);
@@ -60,9 +61,10 @@ describe('campaign', () => {
     }
   });
 
-  it('needs the act level, then one step per day', () => {
+  it('needs the tutorial done, then one step per day', () => {
     const low = game(1);
-    expect(storyStatus(low, DAY1).kind).toBe('level');
+    low.tutorial.done = false;
+    expect(storyStatus(low, DAY1).kind).toBe('tutorial');
     const s = game(2);
     expect(storyStatus(s, DAY1).kind).toBe('ready');
     expect(startStep(s, ctx, 1, DAY1)).toBe(true);

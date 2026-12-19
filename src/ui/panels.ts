@@ -32,6 +32,7 @@ import { ICON_STYLES, setIconPrefs } from './pixelIcons';
 import { UNIQUES } from '../data/uniques';
 import { currentStep, stepText } from '../campaign';
 import { openStory, storyHudText } from './story';
+import { guideTavernExtras } from '../guide';
 import { APK_URL, applyUpdateNow, checkForUpdate, update, updateLabel } from '../update';
 
 // ---------- shared bits ----------
@@ -86,7 +87,7 @@ export function openPlace(app: App, poi: Poi): void {
   const body = h('div', { class: 'place' }, h('p', { class: 'muted' }, `${def.name}${poi.kind ? ` (${poi.kind})` : ''} · ${def.desc}`));
   const reopen = () => {
     app.changed();
-    openPlace(app, poi);
+    if (!app.guideFromPlace(() => { if (app.allPois().some((x) => x.id === poi.id)) openPlace(app, poi); })) openPlace(app, poi);
   };
 
   if (!inRange) {
@@ -141,7 +142,7 @@ export function openSpawn(app: App, sp: Spawn): void {
     { class: 'place' },
     h('p', { class: 'muted' }, lead.line),
     h('ul', null, sp.enemies.map((e) => h('li', null, `${ENEMIES[e.id].icon} ${ENEMIES[e.id].name} Lv${e.level}`))),
-    h('p', { class: 'muted' }, `Leaves in ${formatDuration(sp.expires - Date.now())}.`),
+    sp.tutorial ? h('p', { class: 'muted' }, 'It will wait for you.') : h('p', { class: 'muted' }, `Leaves in ${formatDuration(sp.expires - Date.now())}.`),
   );
   if (isHumiliated(s)) body.append(h('p', null, 'You are in no state to pick a fight. Recover your Dignity first.'));
   else if (dist > SPAWN.tapRange) body.append(h('p', null, `You are ${formatDistance(dist)} away. Get within ${SPAWN.tapRange} m and tap it to fight.`));
@@ -241,6 +242,14 @@ function tavernOffer(app: App, poi: Poi): TavernOffer {
     // forget expired offers
     for (const [k, o] of Object.entries(s.tavernOffers)) if (o.expires < now) delete s.tavernOffers[k];
   }
+  // Tutorial at this Tavern: a free companion, then the practice quest.
+  const extra = guideTavernExtras(s, poi.id);
+  if (extra.freeCompanion && !offer.freeId) {
+    const c = randomCompanion(s.player.level);
+    offer.companions.unshift(c);
+    offer.freeId = c.id;
+  }
+  if (extra.quest && !offer.quests.some((q) => q.tutorial)) offer.quests.unshift(extra.quest);
   return offer;
 }
 
@@ -306,7 +315,7 @@ function recruitSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
   const full = s.companions.length >= maxCompanions(s);
   const list = offer.companions.length
     ? offer.companions.map((c) => {
-        const cost = recruitCost(c, s.player, partyDiscount(s, 'tavern'));
+        const cost = offer.freeId === c.id ? 0 : recruitCost(c, s.player, partyDiscount(s, 'tavern'));
         return h(
           'div',
           { class: 'recruit' },
@@ -326,7 +335,7 @@ function recruitSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
                 reopen();
               },
             },
-            full ? 'Party full' : `Recruit for 🪙 ${cost}`,
+            full ? 'Party full' : cost === 0 ? 'Recruit (free this once)' : `Recruit for 🪙 ${cost}`,
           ),
         );
       })

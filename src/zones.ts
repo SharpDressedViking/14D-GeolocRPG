@@ -146,7 +146,7 @@ export function zoneBossFor(t: ZoneTheme, level: number): string {
 /** Ends the current run without clearing: progress resets and the zone needs a while to fill up again. */
 export function abandonZone(s: GameState, z: Zone, now = Date.now()): void {
   z.wave = 0;
-  setCooldown(s, `zone:${z.id}`, ZONE_RULES.retryMs, now);
+  setCooldown(s, `zone:${z.id}`, z.tutorial ? 60_000 : ZONE_RULES.retryMs, now);
 }
 
 /** Opens the chest of a cleared zone: applies rewards and returns the lines to show. */
@@ -169,5 +169,6 @@ export function openChest(s: GameState): string[] {
 
 export function findZone(s: GameState, id: string): Zone | undefined {
   if (s.campaign?.zone?.id === id) return s.campaign.zone;
+  if (s.tutorial?.zone?.id === id) return s.tutorial.zone;
   return s.zones.list.find((z) => z.id === id);
 }

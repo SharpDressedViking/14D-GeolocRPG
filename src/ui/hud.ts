@@ -8,6 +8,7 @@ import { WALK, nextDailyGoal } from '../walk';
 import { $, bar, h } from './dom';
 import { charIcon, openPlace, shortName } from './panels';
 import { openStory, openStoryCard, storyHudText } from './story';
+import { guideChipText, openGuide } from './guide';
 
 const GPS_TEXT: Record<string, string> = {
   off: '',
@@ -93,8 +94,8 @@ export function renderHud(app: App): void {
 
   // nearby places in range
   const near = $('#nearby');
-  const inRange = app.pois.filter((p) => app.inRange.has(p.id));
-  const story = storyLine(app);
+  const inRange = app.allPois().filter((p) => app.inRange.has(p.id));
+  const story = guideLine(app) ?? storyLine(app);
   const key = inRange.map((p) => p.id).join(',') + '|' + (story?.textContent ?? '');
   if (near.dataset.key === key) return;
   near.dataset.key = key;
@@ -110,6 +111,11 @@ export function renderHud(app: App): void {
     near.replaceChildren();
     near.classList.add('hidden');
   }
+}
+
+function guideLine(app: App): HTMLElement | null {
+  const text = guideChipText(app);
+  return text ? h('button', { class: 'chip chip-story', onclick: () => openGuide(app) }, text) : null;
 }
 
 /** Story nudge under the walk bar: only when there is something to do or read. */

@@ -65,7 +65,7 @@ export const STEP_REWARD = { coinsBase: 15, coinsPerLevel: 5, xpPerLevel: 12 };
 export const ACTS: StoryAct[] = [
   {
     title: 'Act I · The Street Committee',
-    minLevel: 2,
+    minLevel: 1, // opens when the tutorial ends (user, 19/12)
     intro: [
       'Tuesday, 7:42. The coffee machine at the corner bar says OUT OF ORDER. So does the bus stop. So, apparently, does the bus driver.',
       'Your phone buzzes. A message in the neighbourhood group: "Due to the Great Disservice, everything is out of order until further notice. Do not reply to this message."',

@@ -112,6 +112,8 @@ export interface Quest {
   visited?: string[];
   /** Rare extra reward, rolled when the quest is offered (shown on the board). */
   bonus?: QuestBonus;
+  /** The tutorial's practice quest (src/guide.ts). */
+  tutorial?: boolean;
   done: boolean;
 }
 
@@ -122,6 +124,8 @@ export interface TavernOffer {
   expires: number;
   companions: Character[];
   quests: Quest[];
+  /** Tutorial: this companion joins for free. */
+  freeId?: string;
 }
 
 export interface WalkState {
@@ -142,6 +146,8 @@ export interface Spawn {
   enemies: { id: string; level: number }[];
   expires: number; // ms timestamp
   dir?: number; // wander heading in radians (0 = north)
+  /** Tutorial enemy (src/guide.ts): stays put and never expires. */
+  tutorial?: boolean;
 }
 
 /** A daily Hostile Zone: a mini-dungeon of waves ending with a boss and a chest. */
@@ -158,6 +164,8 @@ export interface Zone {
   lost?: boolean; // walked away mid-run: closed until tomorrow
   /** Campaign story zone (src/campaign.ts): not part of the daily list, its own waves and boss. */
   story?: boolean;
+  /** Tutorial practice zone (src/guide.ts). */
+  tutorial?: boolean;
 }
 
 export interface ZoneState {
@@ -209,6 +217,24 @@ export interface GameState {
   reserve: Character[];
   /** Main quest campaign progress (src/campaign.ts). */
   campaign: CampaignState;
+  /** Guided tutorial before Act I (src/guide.ts). */
+  tutorial: TutorialState;
+}
+
+export interface TutorialState {
+  /** Index in GUIDE_STEPS. */
+  step: number;
+  done: boolean;
+  /** Tutorial places shown on the map while their part lasts. */
+  places: Poi[];
+  tavernId: string | null;
+  shopId: string | null;
+  /** The tutorial enemy currently waiting on the map. */
+  spawnId: string | null;
+  zone: Zone | null;
+  questDone: boolean;
+  shopVisited: boolean;
+  unread: { title: string; text: string } | null;
 }
 
 /** A fixed story place: a real place when one fits, otherwise a spot near the Base. */
