@@ -93,3 +93,15 @@ describe('guided tutorial', () => {
     expect(storyStatus(s).kind).toBe('ready');
   });
 });
+
+describe('tutorial companion', () => {
+  it('is of the class across the hexagon', async () => {
+    const { oppositeClass } = await import('../src/data/talents');
+    const { randomCompanion } = await import('../src/character');
+    expect(oppositeClass('barbarian')).toBe('bard');
+    expect(oppositeClass('rogue')).toBe('wizard');
+    expect(oppositeClass('cleric')).toBe('warrior');
+    expect(oppositeClass('bard')).toBe('barbarian');
+    expect(randomCompanion(3, oppositeClass('wizard')).classId).toBe('rogue');
+  });
+});

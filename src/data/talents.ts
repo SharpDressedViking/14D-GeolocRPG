@@ -35,6 +35,11 @@ export interface TalentDef {
 /** Hexagon order, clockwise. Each class has two neighbours and one opposite. */
 export const HEX: ClassId[] = ['barbarian', 'rogue', 'cleric', 'bard', 'wizard', 'warrior'];
 
+/** The class across the hexagon (the tutorial's free companion is of this class: user, 19/12). */
+export function oppositeClass(c: ClassId): ClassId {
+  return HEX[(HEX.indexOf(c) + 3) % HEX.length];
+}
+
 export function hexDistance(a: ClassId, b: ClassId): number {
   const d = Math.abs(HEX.indexOf(a) - HEX.indexOf(b));
   return Math.min(d, 6 - d);
