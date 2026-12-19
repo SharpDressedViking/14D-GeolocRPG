@@ -74,8 +74,15 @@ export class GameMap {
       this.range.addTo(this.map);
       this.map.setView([lat, lon], this.locked ? MAP_ZOOM : Math.max(this.map.getZoom(), 16));
     } else if (this.follow || this.locked) {
-      if (snap) this.map.setView([lat, lon], this.map.getZoom(), { animate: false });
-      else this.map.panTo([lat, lon], { animate: true });
+      // A jump bigger than the screen (debug off -> real GPS, long GPS gap) must reset the view:
+      // an animated pan across kilometres leaves the tile pane millions of px away and the
+      // phone draws it as a black blot (no tiles load until the next reset).
+      // (`animate: false` alone is no better: Leaflet still shifts the pane instead of resetting.)
+      const size = this.map.getSize();
+      const far = !size.contains(this.map.latLngToContainerPoint([lat, lon]).subtract(size.divideBy(2)));
+      if (far) this.map.setView([lat, lon], this.map.getZoom(), { reset: true } as L.ZoomPanOptions); // `reset` is real Leaflet API, missing from the typings
+      else if (snap) this.map.setView([lat, lon], this.map.getZoom(), { animate: false });
+      else this.map.panTo([lat, lon]);
     }
   }
 

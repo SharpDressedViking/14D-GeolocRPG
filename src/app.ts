@@ -116,6 +116,9 @@ export class App {
         this.gpsSince = Date.now();
         this.realFix = null;
       }
+      // The first real fix after debug is a jump from the simulated spot: no walk, no pan animation.
+      this.resumeWalk = true;
+      this.snapNext = true;
       this.gps.start();
       if (this.s.lastPos && !this.pos) {
         // Show the last known position while waiting for a fix, without counting distance.
