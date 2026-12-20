@@ -570,7 +570,6 @@ export function openParty(app: App): void {
           statRows(c.attrs, {
             start: c.unique ? UNIQUES[c.unique].attrs : CLASSES[c.classId].attrs,
             bonus: gearAttrBonus(c),
-            explain: i === 0,
             onPlus: c.statPoints > 0 ? (id) => { spendPoint(c, id); app.changed(); openParty(app); } : undefined,
           }),
         ),
