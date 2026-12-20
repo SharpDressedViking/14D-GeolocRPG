@@ -211,6 +211,8 @@ export interface GameState {
   tips: string[];
   /** Active mission for the map arrow: 'story' or a quest id (src/tracking.ts). */
   tracked?: string | null;
+  /** Quests completed whose reward popup the player hasn't closed yet (src/ui/questReward.ts). */
+  rewardCards?: QuestRewardCard[];
   /** Lifetime numbers for the Journal screen. */
   journal: Journal;
   /** Player-chosen Base, null until set up. */
@@ -273,4 +275,20 @@ export interface CampaignState {
   unread: { title: string; lines: string[] } | null;
   /** Reply picked in the light dialogue, by key (flavour only). */
   replies: Record<string, number>;
+}
+
+/** What a completed quest paid out, for the popup the player closes (user, 20/12). */
+export interface QuestRewardCard {
+  title: string;
+  /** e.g. "Delivered to Bar Sport!" */
+  headline: string;
+  icon: string;
+  coins: number;
+  xp: number;
+  /** Bonus gear or companion line, if any. */
+  bonus?: string;
+  /** "X reached level N!" lines. */
+  levelUps: string[];
+  /** Guild hand-in bonus label, e.g. "+10% coins on hand-in". */
+  guild?: string;
 }

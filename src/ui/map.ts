@@ -271,11 +271,11 @@ export class GameMap {
     } else this.trackRing.setLatLng([t.lat, t.lon]);
     const size = this.map.getSize();
     const pt = this.map.latLngToContainerPoint([t.lat, t.lon]);
-    // Screen parts covered by the HUD (top) and by the chips and tab bar (bottom).
-    const seen = { top: 85, bottom: 120, side: 12 };
+    // Screen parts covered by the HUD and the objective tracker (top) and by the chips and tab bar (bottom).
+    const seen = { top: 160, bottom: 120, side: 12 };
     const visible = pt.x >= seen.side && pt.x <= size.x - seen.side && pt.y >= seen.top && pt.y <= size.y - seen.bottom;
     // The arrow and its label stay clear of those and of the screen edge.
-    const inset = { top: 150, bottom: 170, side: 64 };
+    const inset = { top: 200, bottom: 170, side: 64 };
     if (visible) {
       el.style.display = 'none';
       return;

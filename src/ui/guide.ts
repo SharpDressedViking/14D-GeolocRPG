@@ -1,5 +1,5 @@
 import type { App } from '../app';
-import { GUIDE_STEPS, guideObjective, guideStep, skipGuide } from '../guide';
+import { GUIDE_STEPS, guideObjective, skipGuide } from '../guide';
 import { closeSheet, h, openSheet, toast } from './dom';
 
 /** The waiting tutorial card (one at a time, read once). */
@@ -17,12 +17,6 @@ export function openGuideCard(app: App, back?: () => void): void {
     next ? h('p', { class: 'quest-status' }, `🎓 ${next}`) : null,
     h('button', { class: 'btn primary', onclick: () => { closeSheet(); close(); back?.(); } }, 'Got it'),
   ), close);
-}
-
-/** HUD chip text while the tutorial runs. */
-export function guideChipText(app: App): string | null {
-  if (!guideStep(app.s)) return null;
-  return `🎓 ${app.s.tutorial.step + 1}/${GUIDE_STEPS.length} · ${guideObjective(app.s, app.pois)}`;
 }
 
 let skipArmed = 0;

@@ -27,6 +27,7 @@ import { statRows } from './classCard';
 import { openTalents } from './talents';
 import { oppositeClass, TALENTS } from '../data/talents';
 import { activeTrack, setTrack, STORY_TRACK } from '../tracking';
+import { openRewardCard } from './questReward';
 import { bar, closeSheet, h, openSheet, setSheetReopen, toast } from './dom';
 import { MAP_STYLES } from './map';
 import { ICON_STYLES, setIconPrefs } from './pixelIcons';
@@ -274,8 +275,9 @@ function handInSection(app: App, reopen: () => void, at?: Poi): HTMLElement {
         onclick: () => {
           const msgs = turnInQuests(s, at);
           for (const m of msgs) addLog(s, m);
-          toast(msgs.filter((m) => m.startsWith('Quest reward') || m.startsWith('Bonus') || m.includes('level')).join(' ') || 'Done.');
-          reopen();
+          app.flush(true);
+          // The reward popup first; closing it brings the place back (or the tutorial card).
+          openRewardCard(app, reopen);
         },
       },
       `📜 Hand in ${ready.length} completed quest${ready.length > 1 ? 's' : ''}`,

@@ -15,7 +15,9 @@ import { completeStep, ensurePlace, storyFightReady, storyFightSpecs, storyOnBat
 import { openStory, openStoryCard } from './ui/story';
 import { guideOnBattleWon, guideOnZoneCleared, guidePlaceIds, guideTick, guideZoneWave, GUIDE } from './guide';
 import { openGuideCard } from './ui/guide';
+import { hasRewardCard, openRewardCard } from './ui/questReward';
 import { trackTarget } from './tracking';
+import { renderTracker } from './ui/tracker';
 import { $, closeSheet, reopenableSheet, sheetOpen, toast } from './ui/dom';
 import { Gps, keepScreenOn, type Fix, type GpsStatus } from './ui/gps';
 import { GameMap } from './ui/map';
@@ -100,6 +102,8 @@ export class App {
     window.addEventListener('online', () => this.setOnline(true));
     keepScreenOn();
     this.renderAll();
+    // A quest reward popup not closed before the app was closed.
+    if (hasRewardCard(this)) openRewardCard(this);
   }
 
   // ---------- mode: real GPS vs debug simulation ----------
@@ -334,10 +338,12 @@ export class App {
     for (const p of entered) {
       if (!p.fake) notePlace(this.s, p.id);
       const msgs = onVisit(this.s, p);
-      for (const m of msgs) {
-        addLog(this.s, m);
-        toast(m);
-      }
+      for (const m of msgs) addLog(this.s, m);
+      // A delivery handed in on the spot gets the reward popup instead of toasts.
+      if (hasRewardCard(this) && !this.battle) {
+        this.flush(true);
+        openRewardCard(this, reopenableSheet() ?? undefined);
+      } else for (const m of msgs) toast(m);
       this.storyNews(storyOnVisit(this.s, p));
     }
     if (changed) this.renderPois();
@@ -583,6 +589,7 @@ export class App {
     this.renderAll();
     if (this.s.campaign.unread) openStoryCard(this);
     else if (this.s.tutorial.unread) this.guide();
+    else if (hasRewardCard(this)) openRewardCard(this);
   }
 
   // ---------- rendering ----------
@@ -609,6 +616,7 @@ export class App {
     if (!this.map) return;
     const t = this.battle ? null : trackTarget(this.s, this.pos, this.allPois());
     this.map.setTarget(t, this.pos);
+    renderTracker(this);
   }
 
   renderPois(): void {

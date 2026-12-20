@@ -248,16 +248,30 @@ export function onWalked(s: GameState, metres: number): string[] {
   return msgs;
 }
 
-function complete(s: GameState, q: Quest, headline: string, mult = { coins: 1, xp: 1 }): string[] {
+function complete(s: GameState, q: Quest, headline: string, mult: { coins: number; xp: number; label?: string } = { coins: 1, xp: 1 }): string[] {
   const coins = Math.round(q.rewardCoins * mult.coins * questCoinMult(s.player));
   const xp = Math.round(q.rewardXp * mult.xp);
   const msgs = [headline, `Quest reward: +${coins} coins, +${xp} XP.`];
   s.coins += coins;
   noteCoins(s, coins);
   s.journal.questsDone++;
-  for (const c of party(s)) if (c.cur.dignity > 0) msgs.push(...gainXp(c, xp));
-  if (q.bonus) msgs.push(grantBonus(s, q.bonus));
+  const levelUps: string[] = [];
+  for (const c of party(s)) if (c.cur.dignity > 0) levelUps.push(...gainXp(c, xp));
+  msgs.push(...levelUps);
+  const bonus = q.bonus ? grantBonus(s, q.bonus) : undefined;
+  if (bonus) msgs.push(bonus);
   q.done = true;
+  // The popup the player has to close (user, 20/12).
+  (s.rewardCards ??= []).push({
+    title: q.title,
+    headline,
+    icon: q.tutorial ? '🎓' : '📜',
+    coins,
+    xp,
+    bonus: bonus?.replace(/^Bonus: /, ''),
+    levelUps,
+    guild: mult.label,
+  });
   return msgs;
 }
 

@@ -8,7 +8,9 @@ import { WALK, nextDailyGoal } from '../walk';
 import { $, bar, h } from './dom';
 import { charIcon, openPlace, shortName } from './panels';
 import { openStory, openStoryCard, storyHudText } from './story';
-import { guideChipText, openGuide } from './guide';
+import { guideStep } from '../guide';
+import { storyStatus } from '../campaign';
+import { activeTrack, STORY_TRACK } from '../tracking';
 
 const GPS_TEXT: Record<string, string> = {
   off: '',
@@ -95,7 +97,8 @@ export function renderHud(app: App): void {
   // nearby places in range
   const near = $('#nearby');
   const inRange = app.allPois().filter((p) => app.inRange.has(p.id));
-  const story = guideLine(app) ?? storyLine(app);
+  // The tutorial objective and an active story step are in the tracker at the top (src/ui/tracker.ts).
+  const story = storyLine(app);
   const key = inRange.map((p) => p.id).join(',') + '|' + (story?.textContent ?? '');
   if (near.dataset.key === key) return;
   near.dataset.key = key;
@@ -113,16 +116,13 @@ export function renderHud(app: App): void {
   }
 }
 
-function guideLine(app: App): HTMLElement | null {
-  const text = guideChipText(app);
-  return text ? h('button', { class: 'chip chip-story', onclick: () => openGuide(app) }, text) : null;
-}
-
 /** Story nudge under the walk bar: only when there is something to do or read. */
 function storyLine(app: App): HTMLElement | null {
+  const s = app.s;
+  if (guideStep(s)) return null;
+  if (!s.campaign.unread && storyStatus(s).kind === 'active' && activeTrack(s) === STORY_TRACK) return null;
   const text = storyHudText(app);
   if (!text) return null;
-  const s = app.s;
   const card = !!s.campaign.unread || s.campaign.pendingChoice !== null;
   return h('button', { class: 'chip chip-story', onclick: () => (card ? openStoryCard(app) : openStory(app)) }, text);
 }

@@ -112,6 +112,19 @@ h1, h2, h3 { margin: 0; }
 .hud-walk span { position: relative; }
 .hud-party { display: flex; gap: 8px; margin-top: 6px; font-size: 11px; }
 .hud-party .mini { flex: 1; display: flex; gap: 4px; align-items: center; }
+#tracker { position: absolute; top: calc(112px + var(--safe-top)); left: 10px; right: 10px; z-index: 499; display: flex; align-items: center; gap: 8px;
+  background: rgba(20,22,30,0.92); border: 1px solid #ffcc33; border-radius: 10px; padding: 5px 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.4); cursor: pointer; }
+#tracker.hidden { display: none; }
+.tracker-main { flex: 1; min-width: 0; }
+.tracker-title { color: #ffcc33; font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tracker-text { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tracker-dist { color: #ffcc33; font-weight: 700; font-size: 13px; white-space: nowrap; }
+#game.has-tracker #banners { top: calc(162px + var(--safe-top)); }
+.reward-card { border: 1px solid #ffcc33; }
+.reward-row { display: flex; gap: 8px; margin: 8px 0 4px; }
+.reward-pill { background: rgba(255,204,51,0.15); color: #ffcc33; border-radius: 12px; padding: 4px 10px; font-weight: 700; }
+.reward-bonus { color: #ffcc33; font-weight: 600; }
+.reward-level { color: var(--good); font-weight: 600; }
 #banners { position: absolute; top: calc(112px + var(--safe-top)); left: 10px; right: 10px; z-index: 499; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
 .banner { background: rgba(38,41,56,0.95); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
 .banner.humiliated { background: #6b2a3a; }
