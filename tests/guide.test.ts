@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { GUIDE, guideOnBattleWon, guideOnZoneCleared, guideStep, guideTavernExtras, guideTick, guideZoneWave, skipGuide } from '../src/guide';
+import { GUIDE, guideOnBaseSetUp, guideOnBattleWon, guideOnZoneCleared, guideStep, guideTavernExtras, guideTick, guideZoneWave, skipGuide } from '../src/guide';
 import { createCharacter } from '../src/character';
+import { placeBase } from '../src/base';
 import { storyStatus } from '../src/campaign';
 import { turnInQuests } from '../src/quests';
 import { updateSpawns } from '../src/spawns';
@@ -74,6 +75,11 @@ describe('guided tutorial', () => {
     expect(distance(HOME, z)).toBeCloseTo(GUIDE.zoneDist, 0);
     expect(guideZoneWave(s, 1)).toEqual([{ id: 'pigeonDon', level: 1 }]);
     guideOnZoneCleared(s);
+    expect(guideStep(s)).toBe('base'); // last step: set up the Base
+    expect(s.tutorial.done).toBe(false);
+    expect(storyStatus(s).kind).toBe('tutorial');
+    placeBase(s, HOME);
+    guideOnBaseSetUp(s);
     expect(s.tutorial.done).toBe(true);
     expect(storyStatus(s).kind).toBe('ready');
   });

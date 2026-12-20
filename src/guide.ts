@@ -10,8 +10,9 @@ import { distance, offset, pick, rand, uid } from './util';
  * Act I opens when it ends. Old saves skip it.
  */
 
-export type GuideStep = 'fight' | 'tavern' | 'recruit' | 'quest' | 'shop' | 'zone';
-export const GUIDE_STEPS: GuideStep[] = ['fight', 'tavern', 'recruit', 'quest', 'shop', 'zone'];
+export type GuideStep = 'fight' | 'tavern' | 'recruit' | 'quest' | 'shop' | 'zone' | 'base';
+/** 'base' (user, 20/12): the tutorial ends when the Base is set up, so Act I's places are around it. */
+export const GUIDE_STEPS: GuideStep[] = ['fight', 'tavern', 'recruit', 'quest', 'shop', 'zone', 'base'];
 
 export const GUIDE = {
   firstEnemyDist: 60,
@@ -54,6 +55,7 @@ export function guideObjective(s: GameState, pois: Poi[] = []): string {
       : s.quests.some((q) => q.tutorial) ? 'Defeat an enemy for your quest.' : 'Accept the quest on the Tavern\'s board.';
     case 'shop': return t.shopVisited ? 'Look at what the shop sells, then walk away from it to go on.' : t.shopId ? `Walk to ${name(t.shopId)} (❗).` : 'Looking for a shop nearby…';
     case 'zone': return 'Clear the practice Hostile Zone ☠️ nearby.';
+    case 'base': return 'At home (or where you spend most time): ☰ Menu → Base → "Set up Base here".';
     default: return '';
   }
 }
@@ -77,7 +79,7 @@ export function guidePlaceHint(s: GameState, poiId: string): string | null {
     }
   }
   if (poiId === t.shopId && step === 'shop') {
-    return 'Have a look at what this shop sells (you can also sell spare equipment). Then just walk away from the shop: the last lesson starts when you leave.';
+    return 'Have a look at what this shop sells (you can also sell spare equipment). Then just walk away from the shop: the next lesson starts when you leave.';
   }
   return null;
 }
@@ -228,7 +230,7 @@ export function guideTick(
         advance(s);
         t.zone = makeZone(pos);
         card(s, '☠️ Hostile Zones',
-          'Last lesson. A few Hostile Zones appear every day, hidden until you walk within 200 m: fights in a row with no rest, ' +
+          'Next lesson. A few Hostile Zones appear every day, hidden until you walk within 200 m: fights in a row with no rest, ' +
           'a boss, then a chest. A practice zone is set up about 150 m away, easier than the real ones (2 waves). Heal up first.');
         return true;
       }
@@ -237,6 +239,12 @@ export function guideTick(
     case 'zone':
       if (!t.zone) {
         t.zone = makeZone(pos);
+        return true;
+      }
+      return false;
+    case 'base':
+      if (s.base) {
+        finishGuide(s);
         return true;
       }
       return false;
@@ -270,8 +278,20 @@ export function guideOnBattleWon(s: GameState, spawnId?: string): void {
   }
 }
 
-/** The practice zone was cleared: tutorial over, Act I opens. */
+/** The practice zone was cleared: last step, the Base (or the end, if there is one already). */
 export function guideOnZoneCleared(s: GameState): void {
+  const t = s.tutorial;
+  t.zone = null;
+  if (guideStep(s) === 'zone') advance(s);
+  if (s.base) return finishGuide(s);
+  card(s, '🛋️ Last step: your Base',
+    'Every hero needs a home. Your Base is where you rest for much less than at a Tavern, store up to 100 pieces of equipment ' +
+    'and keep the companions you are not using. The main story happens within 1 km of it, so put it at home or wherever you spend most time. ' +
+    'When you are there: ☰ Menu → Base → "Set up Base here" (free the first time). You can move it once a week for a small fee.');
+}
+
+/** Tutorial over: Act I opens. */
+function finishGuide(s: GameState): void {
   const t = s.tutorial;
   t.zone = null;
   t.done = true;
@@ -281,15 +301,17 @@ export function guideOnZoneCleared(s: GameState): void {
   card(s, '🎓 Tutorial complete',
     'The streets are yours. Something is off in the neighbourhood, though: signs everywhere say OUT OF ORDER. ' +
     'The main story is open: 📜 Quests → Story (two steps a day).');
-  if (!s.base) {
-    card(s, '🛋️ One more thing: your Base',
-      'Pick a home for your hero: when you are at home (or wherever you spend most time), open ☰ Menu → Base and tap "Set up Base here". ' +
-      'It is free the first time. The story\'s places are chosen within 1 km of your Base, so set it up before you go far with the story.');
-  }
 }
 
 /** First Base set up: what it is for (shown as a card, also after the tutorial). */
 export function guideOnBaseSetUp(s: GameState): void {
+  if (guideStep(s) === 'base') {
+    card(s, '🛋️ Base set up',
+      'Welcome home. Tap the 🛋️ marker when you are here to rest cheaply, store equipment or swap companions. ' +
+      'You can move it once a week (resets Sunday night) for a small fee: the story\'s places move with it.');
+    finishGuide(s);
+    return;
+  }
   card(s, '🛋️ Your Base',
     'Rest here for much less than at a Tavern. Store up to 100 pieces of equipment, safe from everything, and keep companions you are not using. ' +
     'You can move the Base once a week (resets Sunday night) for a small fee: the story\'s places move with it.');
