@@ -69,7 +69,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     style: 'Debuffs, distractions and party buffs.',
     playstyle: 'Talks enemies into losing their turn, hypes the party for more damage and finishes off targets with emotional damage. Also gets the best prices in town.',
     strengths: 'Stuns, party buffs, cheap shopping and companions.',
-    weaknesses: 'Hopeless with fists, low Caffeine.',
+    weaknesses: 'Hopeless with fists, little Caffeine for the loud tricks.',
   },
   wizard: {
     id: 'wizard',
@@ -78,9 +78,9 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     attrs: a(3, 1, 5, 10, 4, 7),
     role: 'Mental damage caster',
     style: 'Technical, passive-aggressive damage.',
-    playstyle: 'Casts spreadsheet magic: damage that ignores defence, emails that leave enemies Embarrassed and a Reply All that hits everyone. Abilities are cheap, but Caffeine runs out.',
+    playstyle: 'Casts spreadsheet magic: damage that ignores defence, emails that leave enemies Embarrassed and a Reply All that hits everyone. Abilities run on Patience and are cheap, but even Patience runs out.',
     strengths: 'Highest ability damage, hits all enemies, cheap abilities.',
-    weaknesses: 'Slowest of all, small Caffeine pool.',
+    weaknesses: 'Slowest of all, frail.',
   },
   warrior: {
     id: 'warrior',

@@ -633,9 +633,9 @@ export function abilityCost(c: Character, abilityId: string): { caffeine: number
   const def = ABILITIES[abilityId];
   let m = costMult(c);
   if (hasTalent(c, 'touchGrass') && c.cur.dignity < maxStats(c).dignity * 0.25) m *= 0.5;
-  const caffMult = def.type === 'mental' && hasTalent(c, 'keyboardShortcuts') ? 0.85 : 1;
-  const f = (v: number | undefined, k = 1) => (v ? Math.max(1, Math.round(v * m * k)) : 0);
-  return { caffeine: f(def.cost.caffeine, caffMult), patience: f(def.cost.patience) };
+  if (def.type === 'mental' && hasTalent(c, 'keyboardShortcuts')) m *= 0.85;
+  const f = (v: number | undefined) => (v ? Math.max(1, Math.round(v * m)) : 0);
+  return { caffeine: f(def.cost.caffeine), patience: f(def.cost.patience) };
 }
 
 export function canAfford(c: Character, abilityId: string): boolean {
