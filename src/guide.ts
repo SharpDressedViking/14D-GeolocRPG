@@ -281,6 +281,18 @@ export function guideOnZoneCleared(s: GameState): void {
   card(s, '🎓 Tutorial complete',
     'The streets are yours. Something is off in the neighbourhood, though: signs everywhere say OUT OF ORDER. ' +
     'The main story is open: 📜 Quests → Story (two steps a day).');
+  if (!s.base) {
+    card(s, '🛋️ One more thing: your Base',
+      'Pick a home for your hero: when you are at home (or wherever you spend most time), open ☰ Menu → Base and tap "Set up Base here". ' +
+      'It is free the first time. The story\'s places are chosen within 1 km of your Base, so set it up before you go far with the story.');
+  }
+}
+
+/** First Base set up: what it is for (shown as a card, also after the tutorial). */
+export function guideOnBaseSetUp(s: GameState): void {
+  card(s, '🛋️ Your Base',
+    'Rest here for much less than at a Tavern. Store up to 100 pieces of equipment, safe from everything, and keep companions you are not using. ' +
+    'You can move the Base once a week (resets Sunday night) for a small fee: the story\'s places move with it.');
 }
 
 /** Tavern offer patches while the tutorial is at that Tavern: a free companion, then the practice quest. */

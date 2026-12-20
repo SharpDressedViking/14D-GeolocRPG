@@ -35,7 +35,7 @@ import { ICON_STYLES, setIconPrefs } from './pixelIcons';
 import { UNIQUES } from '../data/uniques';
 import { currentStep, stepText } from '../campaign';
 import { openStory, storyHudText } from './story';
-import { GUIDE, guideObjective, guidePlaceHint, guideTavernExtras } from '../guide';
+import { GUIDE, guideObjective, guideOnBaseSetUp, guidePlaceHint, guideTavernExtras } from '../guide';
 import { APK_URL, applyUpdateNow, checkForUpdate, update, updateLabel } from '../update';
 
 // ---------- shared bits ----------
@@ -951,11 +951,16 @@ function baseMenuSection(app: App): HTMLElement {
   const place = () => {
     if (!here) return toast('Waiting for your position.');
     if (s.base && !confirmTwice('move-base')) return toast(`Tap again to move your Base here for ${moveCost(s)} coins.`);
+    const first = !s.base;
     const r = placeBase(s, here);
     if (!r.ok) return toast(r.reason);
     toast(r.cost ? `Base moved here (−🪙 ${r.cost}). Your storage came along.` : '🛋️ Base set up here!');
     app.changed();
-    openMenu(app);
+    if (!first) return openMenu(app);
+    guideOnBaseSetUp(s);
+    closeSheet();
+    app.renderAll();
+    app.guide();
   };
   if (!s.base) {
     return section('Base',
