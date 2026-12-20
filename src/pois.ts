@@ -4,7 +4,7 @@ import { distance, offset } from './util';
 
 export const POI_RADIUS = 500;
 export const REFETCH_DISTANCE = 250;
-const CACHE_KEY = 'urbanrpg.poiCache.v4'; // v4: more shop kinds for Armorers/Alchemists, fewer taverns
+const CACHE_KEY = 'urbanrpg.poiCache.v5'; // v5: places thinned by spacing over the whole area, no per-type count cap
 const CACHE_TTL = 24 * 60 * 60 * 1000;
 /** Stale cache is still used as a fallback when Overpass is unreachable. */
 const STALE_TTL = 14 * 24 * 60 * 60 * 1000;
@@ -27,9 +27,6 @@ const BACKOFF_KEY = 'urbanrpg.poiBackoff';
 const BACKOFF_MS = [60_000, 2 * 60_000, 5 * 60_000, 10 * 60_000, 15 * 60_000];
 const REQUEST_TIMEOUT = 20000;
 /** Max places kept per type (nearest first), so busy areas stay readable. */
-const PER_TYPE_CAP: Record<PlaceType, number> = {
-  tavern: 6, alchemist: 6, emporium: 8, armorer: 6, guild: 5, travel: 8, hostile: 6,
-};
 
 interface Cache {
   center: { lat: number; lon: number };
@@ -77,13 +74,19 @@ export function parseOverpass(json: any, center: { lat: number; lon: number }): 
     }
     out.push({ id: `${el.type}/${el.id}`, name, type, kind: kindFromTags(tags), lat, lon });
   }
-  return capPerType(dedupeNearby(out, center), center);
+  return dedupeNearby(out, center);
 }
 
 /** Two places of the same type closer than this are merged into one (e.g. three bars on one corner). */
 export const SAME_TYPE_MIN_GAP = 50;
-/** Taverns are everywhere in real cities (every bar, café, restaurant): keep them further apart. */
-export const MIN_GAP_BY_TYPE: Partial<Record<PlaceType, number>> = { tavern: 120 };
+/**
+ * Minimum distance between two places of the same type. Real cities have a bar, a café and a shop on every
+ * corner: spacing keeps the map readable with the same density everywhere (user, 20/12: a count cap per type
+ * kept only the places nearest to where they were loaded, leaving streets further away with bus stops only).
+ */
+export const MIN_GAP_BY_TYPE: Partial<Record<PlaceType, number>> = {
+  tavern: 120, emporium: 100, alchemist: 100, armorer: 100, guild: 120, travel: 100, hostile: 150,
+};
 
 /**
  * Keeps at most one place of each type within SAME_TYPE_MIN_GAP metres.
@@ -102,18 +105,6 @@ export function dedupeNearby(pois: Poi[], center: { lat: number; lon: number }):
     kept.push(p);
   }
   return kept;
-}
-
-function capPerType(pois: Poi[], center: { lat: number; lon: number }): Poi[] {
-  const sorted = pois
-    .map((p) => ({ p, d: distance(center, p) }))
-    .sort((a, b) => a.d - b.d)
-    .map((x) => x.p);
-  const counts: Partial<Record<PlaceType, number>> = {};
-  return sorted.filter((p) => {
-    counts[p.type] = (counts[p.type] ?? 0) + 1;
-    return counts[p.type]! <= PER_TYPE_CAP[p.type];
-  });
 }
 
 function readCache(): Cache | null {

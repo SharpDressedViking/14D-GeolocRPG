@@ -14,7 +14,7 @@ import { abandonZone, findZone, openChest, updateZones, zoneWave } from './zones
 import { completeStep, ensurePlace, storyFightReady, storyFightSpecs, storyOnBattleWon, storyOnPosition, storyOnVisit, storyOnWalked, storyZoneWave, storyZoneWaves } from './campaign';
 import { openStory, openStoryCard } from './ui/story';
 import { guideOnBattleWon, guideOnZoneCleared, guidePlaceIds, guideTick, guideZoneWave, GUIDE } from './guide';
-import { openGuideCard } from './ui/guide';
+import { guideCardOpen, openGuideCard } from './ui/guide';
 import { hasRewardCard, openRewardCard } from './ui/questReward';
 import { trackTarget } from './tracking';
 import { renderTracker } from './ui/tracker';
@@ -395,10 +395,10 @@ export class App {
       this.renderHud();
     }
     if (!this.s.tutorial.unread || this.battle) return;
-    // A tutorial card never waits behind a place panel: it covers it, and "Got it" brings the place back.
-    const back = reopenableSheet();
-    if (!sheetOpen()) openGuideCard(this);
-    else if (back) openGuideCard(this, back);
+    // A tutorial card never waits behind another panel (user, 19-20/12): it covers it, and "Got it" brings a
+    // place back. Only a quest reward or a story card, which must be read too, go first.
+    if (sheetOpen() && (guideCardOpen() || hasRewardCard(this) || this.s.campaign.unread)) return;
+    openGuideCard(this, reopenableSheet() ?? undefined);
   }
 
   /** After an action inside a place: a tutorial card that it triggered shows first, then the place again. */

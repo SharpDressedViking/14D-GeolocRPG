@@ -35,7 +35,7 @@ import { ICON_STYLES, setIconPrefs } from './pixelIcons';
 import { UNIQUES } from '../data/uniques';
 import { currentStep, stepText } from '../campaign';
 import { openStory, storyHudText } from './story';
-import { guideObjective, guideTavernExtras } from '../guide';
+import { GUIDE, guideObjective, guideTavernExtras } from '../guide';
 import { APK_URL, applyUpdateNow, checkForUpdate, update, updateLabel } from '../update';
 
 // ---------- shared bits ----------
@@ -167,7 +167,7 @@ export function openZone(app: App, z: Zone): void {
   const theme = zoneTheme(z);
   const dist = app.pos ? distance(app.pos, z) : Infinity;
   const step = z.story ? currentStep(s) : undefined;
-  const waves = step?.waves ?? ZONE_RULES.waves;
+  const waves = z.tutorial ? GUIDE.zoneWaves : step?.waves ?? ZONE_RULES.waves;
   const body = z.story
     ? h(
         'div',
@@ -181,7 +181,9 @@ export function openZone(app: App, z: Zone): void {
         { class: 'place' },
         h('p', { class: 'muted' }, `Hostile Zone${z.place ? ` at ${z.place}` : ''} · today only`),
         h('p', null, theme.intro),
-        h('p', { class: 'muted' }, `${ZONE_RULES.waves} fights in a row with no rest, the last one is the boss. Leave between fights and keep what you won, but the zone resets. Clear it for a chest.`),
+        h('p', { class: 'muted' }, z.tutorial
+          ? `Practice zone: ${waves} fights in a row with no rest, the last one is the boss. Leaving or losing resets it; you can try again after a minute.`
+          : `${waves} fights in a row with no rest, the last one is the boss. Leave between fights and keep what you won, but the zone resets. Clear it for a chest.`),
       );
   const reopen = () => openZone(app, z);
   const cd = onCooldown(s, `zone:${z.id}`);

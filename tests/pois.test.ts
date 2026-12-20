@@ -39,3 +39,21 @@ describe('same-type places close together', () => {
     for (const a of pois) for (const b of pois) if (a !== b && a.type === b.type) expect(distance(a, b)).toBeGreaterThanOrEqual(SAME_TYPE_MIN_GAP);
   });
 });
+
+describe('places spread over the whole area', () => {
+  const C = { lat: 45.4643, lon: 9.1901 };
+  it('keeps far bars too: no count cap nearest to where places were loaded', () => {
+    const elements = [];
+    let id = 1;
+    for (let n = -450; n <= 450; n += 150) {
+      for (let e = -450; e <= 450; e += 150) {
+        if (Math.hypot(n, e) > 480) continue;
+        const o = offset(C, n, e);
+        elements.push({ type: 'node', id: id++, lat: o.lat, lon: o.lon, tags: { amenity: 'bar', name: `Bar ${id}` } });
+      }
+    }
+    const taverns = parseOverpass({ elements }, C).filter((p) => p.type === 'tavern');
+    expect(taverns.length).toBe(elements.length);
+    expect(Math.max(...taverns.map((p) => distance(C, p)))).toBeGreaterThan(400);
+  });
+});

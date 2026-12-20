@@ -239,6 +239,10 @@ export interface TutorialState {
   questDone: boolean;
   shopVisited: boolean;
   unread: { title: string; text: string } | null;
+  /** Cards waiting behind `unread` (several can come at once, none is dropped). */
+  queue?: { title: string; text: string }[];
+  /** The last card shown: the tutorial panel (tap on the tracker) shows it again. */
+  last?: { title: string; text: string } | null;
   /** One-time cards already shown inside a step (e.g. 'questTaken', 'questReady'). */
   said?: string[];
 }

@@ -104,4 +104,19 @@ describe('tutorial companion', () => {
     expect(oppositeClass('bard')).toBe('barbarian');
     expect(randomCompanion(3, oppositeClass('wizard')).classId).toBe('rogue');
   });
+
+  it('queues cards instead of dropping one that was not read yet', async () => {
+    const { guideCardRead } = await import('../src/guide');
+    const s = newGame('T', 'bard');
+    guideTick(s, HOME, [], none, true); // welcome card
+    const sp = s.spawns.find((x) => x.tutorial)!;
+    guideOnBattleWon(s, sp.id); // first win, while the welcome card is still unread
+    expect(s.tutorial.unread?.title).toContain('Welcome');
+    guideCardRead(s);
+    expect(s.tutorial.unread?.title).toContain('First win');
+    guideCardRead(s);
+    expect(s.tutorial.unread).toBeNull();
+    expect(s.tutorial.last?.title).toContain('First win');
+  });
 });
+

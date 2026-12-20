@@ -52,14 +52,24 @@ export function guideObjective(s: GameState, pois: Poi[] = []): string {
     case 'quest': return s.quests.some((q) => q.tutorial && q.done)
       ? 'Hand in the quest at a Tavern or Guild.'
       : s.quests.some((q) => q.tutorial) ? 'Defeat an enemy for your quest.' : 'Accept the quest on the Tavern\'s board.';
-    case 'shop': return t.shopVisited ? 'Have a look, then walk on.' : t.shopId ? `Walk to ${name(t.shopId)} (❗).` : 'Looking for a shop nearby…';
+    case 'shop': return t.shopVisited ? 'Look at what the shop sells, then walk away from it to go on.' : t.shopId ? `Walk to ${name(t.shopId)} (❗).` : 'Looking for a shop nearby…';
     case 'zone': return 'Clear the practice Hostile Zone ☠️ nearby.';
     default: return '';
   }
 }
 
+/** Queue a card: it never replaces one that has not been read yet. */
 function card(s: GameState, title: string, text: string): void {
-  s.tutorial.unread = { title, text };
+  const t = s.tutorial;
+  if (!t.unread) t.unread = { title, text };
+  else (t.queue ??= []).push({ title, text });
+}
+
+/** The card was read: the next queued one (if any) is up. */
+export function guideCardRead(s: GameState): void {
+  const t = s.tutorial;
+  if (t.unread) t.last = t.unread;
+  t.unread = t.queue?.shift() ?? null;
 }
 
 function advance(s: GameState): void {
