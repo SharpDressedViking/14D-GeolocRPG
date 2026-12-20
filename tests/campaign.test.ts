@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   chooseEnding, completeStep, currentStep, pickStoryPlace, startStep, storyFightReady, storyFightSpecs,
-  storyOnBattleWon, storyOnVisit, storyOnWalked, storyStatus, storyZoneWave,
+  resetStoryDay, stepsDoneToday, storyOnBattleWon, storyOnVisit, storyOnWalked, storyStatus, storyZoneWave,
 } from '../src/campaign';
 import { placeBase, storeCompanion, swapCompanion, takeCompanion } from '../src/base';
 import { autoSpend, createCharacter, gainXp, maxStats, xpToNext } from '../src/character';
 import { startBattle } from '../src/combat';
 import { ACTS } from '../src/data/campaign';
+import { localDay } from '../src/walk';
 import { ENEMIES, REGULAR_ENEMY_IDS, ZONE_BOSS_IDS } from '../src/data/enemies';
 import { makeGear } from '../src/gear';
 import { COMPANION_DEPOT, deserialize, newGame, serialize } from '../src/state';
@@ -61,7 +62,7 @@ describe('campaign', () => {
     }
   });
 
-  it('needs the tutorial done, then one step per day', () => {
+  it('needs the tutorial done, then two steps per day', () => {
     const low = game(1);
     low.tutorial.done = false;
     expect(storyStatus(low, DAY1).kind).toBe('tutorial');
@@ -73,6 +74,13 @@ describe('campaign', () => {
     finishStep(s, DAY1);
     expect(s.campaign.step).toBe(1);
     expect(s.campaign.unread?.lines.length).toBeGreaterThan(1);
+    expect(s.campaign.unread?.lines.join(' ')).not.toContain(ACTS[0].pause[0]);
+    // second step the same day is fine, then the in-story pause
+    expect(storyStatus(s, DAY1 + 1800_000).kind).toBe('ready');
+    expect(startStep(s, ctx, undefined, DAY1 + 1800_000)).toBe(true);
+    finishStep(s, DAY1 + 1800_000);
+    expect(s.campaign.step).toBe(2);
+    expect(s.campaign.unread?.lines).toContain(ACTS[0].pause[0]);
     expect(storyStatus(s, DAY1 + 3600_000).kind).toBe('tomorrow');
     expect(startStep(s, ctx, undefined, DAY1 + 3600_000)).toBe(false);
     expect(storyStatus(s, DAY1 + DAY).kind).toBe('ready');
@@ -249,5 +257,16 @@ describe('campaign', () => {
     console.log(`Sign Guy solo L5 win ${(sign * 100).toFixed(0)}% · Chair + 2 escorts, party of 3 at L7, fresh: win ${(chair * 100).toFixed(0)}%`);
     expect(sign).toBeGreaterThan(0.3);
     expect(chair).toBeGreaterThan(0.3);
+  });
+});
+
+describe('story day counter', () => {
+  it('old saves (no count) mean one step done; reset clears it', () => {
+    const s = newGame('T', 'barbarian');
+    s.campaign.lastDoneDay = localDay(Date.now());
+    delete s.campaign.doneToday;
+    expect(stepsDoneToday(s)).toBe(1);
+    resetStoryDay(s);
+    expect(stepsDoneToday(s)).toBe(0);
   });
 });

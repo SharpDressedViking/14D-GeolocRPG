@@ -1,6 +1,6 @@
 import type { App } from '../app';
 import { chooseEnding, currentAct, currentStep, startStep, stepProgress, stepText, storyFightReady, storyStatus } from '../campaign';
-import { ACTS, STORY_RANGE } from '../data/campaign';
+import { ACTS, STEPS_PER_DAY, STORY_RANGE } from '../data/campaign';
 import { ITEMS } from '../data/items';
 import { UNIQUES } from '../data/uniques';
 import { ABILITIES } from '../data/talents';
@@ -35,7 +35,7 @@ export function openStory(app: App): void {
     app.changed();
     openStory(app);
   };
-  body.append(h('p', { class: 'muted' }, 'Out of Order · main story. One step a day; the places are around your Base.'));
+  body.append(h('p', { class: 'muted' }, `Out of Order · main story. ${STEPS_PER_DAY} steps a day; the places are around your Base.`));
   if (c.unread) body.append(h('button', { class: 'btn primary', onclick: () => openStoryCard(app) }, '📣 Read the new lines'));
 
   switch (st.kind) {
@@ -52,7 +52,7 @@ export function openStory(app: App): void {
       body.append(h('h3', null, act!.title), h('p', null, `Opens at level ${st.level}. You are level ${s.player.level}.`));
       break;
     case 'tomorrow':
-      body.append(h('h3', null, act!.title), h('p', null, `Today's story step is done. Next: ${step!.title}, from tomorrow.`));
+      body.append(h('h3', null, act!.title), ...act!.pause.map((l) => h('p', { class: 'story-line' }, l)), h('p', null, `Next: ${step!.title}, from tomorrow.`));
       break;
     case 'ready':
       body.append(h('h3', null, act!.title));

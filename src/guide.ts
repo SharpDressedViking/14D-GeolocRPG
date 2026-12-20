@@ -257,7 +257,7 @@ export function guideOnZoneCleared(s: GameState): void {
   addLog(s, '🎓 Tutorial complete.');
   card(s, '🎓 Tutorial complete',
     'The streets are yours. Something is off in the neighbourhood, though: signs everywhere say OUT OF ORDER. ' +
-    'The main story is open: 📜 Quests → Story (one step a day).');
+    'The main story is open: 📜 Quests → Story (two steps a day).');
 }
 
 /** Tavern offer patches while the tutorial is at that Tavern: a free companion, then the practice quest. */
