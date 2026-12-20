@@ -30,6 +30,7 @@ describe('base', () => {
     expect(placeBase(s, there, fri + 1000)).toEqual({ ok: true, cost: moveCost(s) });
     expect(s.coins).toBe(100 - moveCost(s));
     expect(s.base!.lat).toBeCloseTo(there.lat);
+    s.coins = 1000;
     expect(canPlaceBase(s, at(2026, 12, 20, 23, 58)).ok).toBe(false);
     expect(canPlaceBase(s, at(2026, 12, 20, 23, 59)).ok).toBe(true);
     s.coins = 0;

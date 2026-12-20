@@ -1,4 +1,5 @@
 import { createUnique, gainXp } from './character';
+import { income } from './data/economy';
 import type { EnemySpec } from './combat';
 import { ACTS, STEP_REWARD, STORY_RADIUS, STORY_RANGE, type StoryAct, type StoryStep } from './data/campaign';
 import { MAX_LEVEL } from './data/classes';
@@ -242,7 +243,7 @@ export function completeStep(s: GameState, now = Date.now()): string[] {
   const step = currentStep(s);
   if (!act || !step || !c.started) return [];
   const lvl = s.player.level;
-  const coins = STEP_REWARD.coinsBase + STEP_REWARD.coinsPerLevel * lvl;
+  const coins = income(STEP_REWARD.coinsBase + STEP_REWARD.coinsPerLevel * lvl);
   const xp = STEP_REWARD.xpPerLevel * lvl;
   s.coins += coins;
   noteCoins(s, coins);

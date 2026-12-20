@@ -1,4 +1,5 @@
 import type { App } from '../app';
+import { cost, income } from '../data/economy';
 import { applyItem } from '../combat';
 import { accessoryBonus, autoSpend, clampToMax, gearAttack, gearAttrBonus, maxStats, priceMult, randomCompanion, recruitCost, spendPoint, unlockedAbilities, xpToNext, RESOURCES } from '../character';
 import { ABILITIES, CLASSES, MAX_LEVEL } from '../data/classes';
@@ -370,7 +371,7 @@ function shopSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
   const items = shopStock(poi.type, poi.kind, seed).map((x) => {
     const gear = isGearItem(x.item.id) ? armorerGear(seed, x.item.id, s.player.level) : undefined;
     const mult = gear ? RARITIES[gear.rarity].price : 1;
-    return { ...x, gear, list: Math.round(x.item.price * mult), price: Math.max(1, Math.round(x.price * mult * pm)) };
+    return { ...x, gear, list: cost(x.item.price * mult), price: Math.max(1, Math.round(x.price * mult * pm)) };
   });
   if (!items.length) return section('Shop', h('p', { class: 'muted' }, 'Nothing for sale.'));
   return section(
@@ -423,7 +424,7 @@ function sellSection(app: App, reopen: () => void): HTMLElement {
   const greys = s.gear.filter((g) => g.rarity === 'knockoff');
   const greyValue = greys.reduce((a, g) => a + gearSellPrice(g), 0);
   return section(
-    'Sell (50%)',
+    'Sell',
     greys.length
       ? h('button', {
           class: 'btn small',
@@ -440,7 +441,7 @@ function sellSection(app: App, reopen: () => void): HTMLElement {
       { class: 'shop' },
       owned.map(([id, n]) => {
         const it = ITEMS[id];
-        const price = Math.floor(it.price / 2);
+        const price = income(it.price / 2);
         return h(
           'div',
           { class: 'shop-row' },

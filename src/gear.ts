@@ -1,4 +1,5 @@
 import { AFFIXES, AFFIX_IDS, ARMORER_BRAND_MIN_LEVEL, ARMORER_ODDS, DROP_ODDS, GEAR_BAG_MAX, KNOCKOFF, RARITIES, type AffixId, type Rarity } from './data/gear';
+import { income } from './data/economy';
 import { MAX_LEVEL } from './data/classes';
 import { GEAR_IDS, ITEMS, type ItemDef } from './data/items';
 import type { Character, GameState, Gear } from './types';
@@ -126,8 +127,9 @@ export function gearLabel(g: Gear): string {
 export function gearPrice(g: Gear): number {
   return Math.max(1, Math.round(gearDef(g).price * RARITIES[g.rarity].price));
 }
+/** Half the list price, after the income multiplier. */
 export function gearSellPrice(g: Gear): number {
-  return Math.floor(gearPrice(g) / 2);
+  return income(gearPrice(g) / 2);
 }
 
 // ---------- bag ----------

@@ -1,4 +1,5 @@
 import { noteCoins } from './journal';
+import { income } from './data/economy';
 import { anyHas, attackPower, costMult, critChance, damageTakenMult, defense, dodgeChance, fleeBonus, gainXp, gearHas, gearMult, hasTalent, initiative, maxStats, resistChance, scaleMult, socialBonus } from './character';
 import { ABILITIES, MAX_LEVEL } from './data/classes';
 import { ENEMIES, enemiesForLevel, enemyScale, type EnemyMove } from './data/enemies';
@@ -583,7 +584,7 @@ function grantRewards(b: Battle, s: GameState): Rewards {
   for (const e of b.enemies) {
     const def = ENEMIES[e.enemyId!];
     xp += Math.round(def.xp * (1 + 0.5 * (e.level - 1)));
-    coins += randInt(5, 15) * e.level * (def.boss ? 3 : 1);
+    coins += income(randInt(5, 15) * e.level * (def.boss ? 3 : 1));
   }
   // Bigger parties meet bigger groups: share the XP a bit so companions don't double the pace.
   xp = Math.round(xp / Math.sqrt(b.party.length));
@@ -784,7 +785,7 @@ function useAbility(b: Battle, s: GameState, actor: Combatant, ch: Character, id
     // ----- Rogue
     case 'unexpectedItem': {
       hit(b, actor, t, 0.8, sc);
-      const coins = randInt(2, 5) * Math.max(1, t.level);
+      const coins = income(randInt(2, 5) * Math.max(1, t.level));
       s.coins += coins;
       say(b, `${actor.name} pockets ${coins} coins. Nobody saw anything.`);
       if (hasTalent(ch, 'fiveFinger') && chance(0.08)) {

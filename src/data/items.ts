@@ -1,4 +1,5 @@
 import type { AttrId, PlaceType, ResourceId, Stats } from '../types';
+import { cost } from './economy';
 import { SHOP_PROFILES } from './subtypes';
 
 export type ItemKind = 'consumable' | 'weapon' | 'accessory';
@@ -228,6 +229,6 @@ export function shopStock(type: PlaceType, kind?: string, seed = ''): { item: It
   }
   return ids.map((id) => ITEMS[id]).filter(Boolean).map((item) => ({
     item,
-    price: Math.max(1, Math.round(item.price * (prof?.priceMult ?? 1) * (prof?.specials?.[item.id] ?? 1))),
+    price: cost(item.price * (prof?.priceMult ?? 1) * (prof?.specials?.[item.id] ?? 1)),
   }));
 }

@@ -5,8 +5,8 @@ import { PLACES } from '../data/places';
 import { ZONE_RULES } from '../data/zones';
 import type { Base, MapStyle, Poi, Spawn, Zone } from '../types';
 
-/** Fixed zoom outside debug mode: about 145 m across on a phone (quarter steps need zoomSnap 0.25). */
-export const MAP_ZOOM = 18.25;
+/** Fixed zoom outside debug mode: about 205 m across on a phone (quarter steps need zoomSnap 0.25). Was 18.25 (~145 m) until 20/12. */
+export const MAP_ZOOM = 17.75;
 export const MAP_STYLES: { id: MapStyle; name: string }[] = [
   { id: 'night', name: '🌙 Night' },
   { id: 'parchment', name: '📜 Parchment' },

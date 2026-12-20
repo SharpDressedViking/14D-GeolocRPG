@@ -1,4 +1,5 @@
 import { grantItem } from './gear';
+import { income } from './data/economy';
 import { noteCoins, noteWalk } from './journal';
 import { gainXp, maxStats } from './character';
 import { DAILY_GOALS, FINDS, type FindDef } from './data/finds';
@@ -98,9 +99,10 @@ export function addDailyDistance(s: GameState, metres: number, time: number): st
   while (w.goalsClaimed < DAILY_GOALS.length && w.today >= DAILY_GOALS[w.goalsClaimed].metres) {
     const g = DAILY_GOALS[w.goalsClaimed];
     w.goalsClaimed++;
-    s.coins += g.coins;
-    noteCoins(s, g.coins);
-    let reward = `🪙 +${g.coins}, ⭐ +${g.xp} XP`;
+    const gc = income(g.coins);
+    s.coins += gc;
+    noteCoins(s, gc);
+    let reward = `🪙 +${gc}, ⭐ +${g.xp} XP`;
     if (g.item) {
       reward += `, ${grantItem(s, g.item)}`;
     }
@@ -130,7 +132,7 @@ export function applyFind(s: GameState, f: FindDef): string {
   s.journal.finds++;
   let reward = '';
   if (f.coins) {
-    const n = randInt(f.coins[0], f.coins[1]);
+    const n = income(randInt(f.coins[0], f.coins[1]));
     s.coins += n;
     noteCoins(s, n);
     reward = `🪙 +${n}`;

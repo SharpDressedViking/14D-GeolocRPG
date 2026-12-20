@@ -1,4 +1,5 @@
 import { CLASSES, MAX_LEVEL, RESOURCE_BASE, RESOURCE_PER_LEVEL, STAT_POINTS_PER_LEVEL, TALENT_EVERY } from './data/classes';
+import { cost } from './data/economy';
 import { GRADE, ITEMS, FIST_POWER, type GearEffect } from './data/items';
 import { AFFIXES, KNOCKOFF } from './data/gear';
 import { charAffix, effectMult } from './gear';
@@ -211,7 +212,7 @@ export function gainXp(c: Character, amount: number): string[] {
 }
 
 export function recruitCost(c: Character, buyer?: Character, discount = 0): number {
-  return Math.round(50 * c.level * (buyer ? priceMult(buyer) : 1) * (1 - discount));
+  return cost(50 * c.level * (buyer ? priceMult(buyer) : 1) * (1 - discount));
 }
 
 // ---------- stat points ----------

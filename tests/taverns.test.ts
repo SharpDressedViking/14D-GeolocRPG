@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { cost } from '../src/data/economy';
 import { canDrinkTapWater, rest, restTiers } from '../src/rest';
 import { newGame } from '../src/state';
 import { makeQuest, rollQuestBonus, turnInQuests } from '../src/quests';
@@ -25,7 +26,7 @@ describe('tavern variety', () => {
     const s = newGame('T', 'bard');
     let id = '';
     for (let i = 0; !id; i++) if (restTiers('Pub', `n${i}`).map((t) => t.id).join() === 'full') id = `n${i}`;
-    s.coins = 6; // enough for a Half Pint elsewhere, not for the full rest
+    s.coins = cost(5); // enough for a Half Pint elsewhere, not for the full rest
     expect(rest(s, 'Pub', 'quick', id)).toBe(false);
     expect(canDrinkTapWater(s, 'Pub', id)).toBe(true);
     expect(canDrinkTapWater(s, 'Pub')).toBe(false);

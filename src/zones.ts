@@ -1,4 +1,5 @@
 import { dropGear, grantItem } from './gear';
+import { income } from './data/economy';
 import { noteCoins } from './journal';
 import { gainXp } from './character';
 import type { EnemySpec } from './combat';
@@ -152,7 +153,7 @@ export function abandonZone(s: GameState, z: Zone, now = Date.now()): void {
 /** Opens the chest of a cleared zone: applies rewards and returns the lines to show. */
 export function openChest(s: GameState): string[] {
   const lvl = s.player.level;
-  const coins = ZONE_CHEST.coinsBase + ZONE_CHEST.coinsPerLevel * lvl + randInt(0, 10);
+  const coins = income(ZONE_CHEST.coinsBase + ZONE_CHEST.coinsPerLevel * lvl + randInt(0, 10));
   const xp = ZONE_CHEST.xpPerLevel * lvl;
   const items: string[] = [];
   for (let i = 0; i < ZONE_CHEST.consumables; i++) items.push(pick(CONSUMABLE_IDS));

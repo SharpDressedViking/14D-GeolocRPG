@@ -1,4 +1,5 @@
 import { noteCoins } from './journal';
+import { income } from './data/economy';
 import { ENEMIES, enemiesForLevel } from './data/enemies';
 import { PLACES } from './data/places';
 import { QUEST_TEXTS, QUEST_TITLES } from './data/text';
@@ -21,7 +22,7 @@ function fill(t: string, v: Record<string, string | number>): string {
 function rewardFor(metres: number, level: number): { coins: number; xp: number } {
   // 50-150 coins scaled by distance (0-1000 m), XP alongside.
   const f = Math.max(0, Math.min(1, metres / 1000));
-  return { coins: Math.round(50 + 100 * f), xp: Math.round((30 + 50 * f) * (1 + 0.5 * (level - 1))) };
+  return { coins: income(50 + 100 * f), xp: Math.round((30 + 50 * f) * (1 + 0.5 * (level - 1))) };
 }
 
 /** Generate a quest of the given kind, or null if there aren't enough suitable places. */
@@ -148,7 +149,7 @@ function grantBonus(s: GameState, b: QuestBonus): string {
     s.companions.push(c);
     return `Bonus: ${b.name} (${CLASSES[b.classId].name}) joined the party!`;
   }
-  const fee = Math.round(recruitCost(c) / 2);
+  const fee = income(recruitCost(c) / 2);
   s.coins += fee;
   noteCoins(s, fee);
   return `Bonus: ${b.name} wanted to join, but your party is full. They left a finder's fee: +${fee} coins.`;

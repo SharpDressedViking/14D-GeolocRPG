@@ -382,3 +382,9 @@ body.px-bg img.px { width: 1.5em; height: 1.5em; vertical-align: -0.4em; }
 .track-icon img, .track-icon { width: 14px; height: 14px; font-size: 12px; line-height: 14px; }
 .track-badge { color: #ffcc33; font-weight: 600; font-size: 13px; align-self: center; }
 .quest-card.active-track { border: 1px solid #ffcc33; }
+/* The action panel keeps one height in every state (actions, lists, targeting, enemy turn), so the log above never moves. */
+#combat .controls { flex: 0 0 auto; height: 236px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; }
+#combat .controls .list-wrap { max-height: none; flex: 1 1 auto; min-height: 0; }
+#combat .controls > .btn.ghost { margin-top: auto; }
+#combat .controls.result { overflow-y: auto; }
+#combat .action-grid { flex: 1 1 auto; grid-auto-rows: 1fr; }

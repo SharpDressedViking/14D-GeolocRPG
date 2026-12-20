@@ -1,4 +1,5 @@
 import { describe, expect, it, beforeEach } from 'vitest';
+import { cost } from '../src/data/economy';
 import { act, alive, rollEncounter, startBattle, stepAuto, walkAway, type Battle } from '../src/combat';
 import { canDrinkTapWater, rest, restTiers } from '../src/rest';
 import { createCharacter, gainXp, maxStats, unlockedAbilities } from './helpers';
@@ -172,7 +173,7 @@ describe('combat', () => {
     s.coins = 100;
     expect(canDrinkTapWater(s, 'Pub')).toBe(false);
     expect(rest(s, 'Pub', 'mid')).toBe(true);
-    expect(s.coins).toBe(100 - 24);
+    expect(s.coins).toBe(100 - cost(24));
     expect(s.humiliatedUntil).toBeNull();
     expect(s.player.cur.dignity).toBeGreaterThan(0);
     for (const kind of ['Café', 'Bar', 'Pub', 'Restaurant', 'Ice cream', undefined]) {

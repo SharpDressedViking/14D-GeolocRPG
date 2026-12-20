@@ -1,4 +1,5 @@
 import { maxStats, RESOURCES } from './character';
+import { cost } from './data/economy';
 import { restProfile, REST_MENU_ODDS, type RestTier } from './data/places';
 import { rollCascade, seededRng } from './gear';
 export type { RestTier };
@@ -23,7 +24,7 @@ export function restTiers(kind: string | undefined, poiId?: string): RestTier[] 
 export const TAP_WATER = { id: 'water', name: 'Tap Water', dignity: 0.1 };
 
 export function restCost(s: GameState, t: RestTier): number {
-  return Math.round(t.costPerLevel * s.player.level * (1 - partyDiscount(s, 'tavern')));
+  return cost(t.costPerLevel * s.player.level * (1 - partyDiscount(s, 'tavern')));
 }
 
 /** Fraction of max restored per resource for a tier. */

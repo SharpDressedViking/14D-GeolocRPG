@@ -1,4 +1,5 @@
 import { BASE_REST_KIND } from './data/places';
+import { cost } from './data/economy';
 import { storyOnBaseMoved } from './campaign';
 import { addLog, COMPANION_DEPOT, maxCompanions } from './state';
 import type { Character, GameState, Gear } from './types';
@@ -31,7 +32,7 @@ export function nextWeeklyReset(now = Date.now()): number {
 }
 
 export function moveCost(s: GameState): number {
-  return BASE.moveCostPerLevel * s.player.level;
+  return cost(BASE.moveCostPerLevel * s.player.level);
 }
 
 /** Already moved since the last Sunday 23:59? Setting up the first time doesn't count. */
