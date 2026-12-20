@@ -1,7 +1,7 @@
 import { createUnique, gainXp } from './character';
 import { income } from './data/economy';
 import type { EnemySpec } from './combat';
-import { ACTS, STEP_REWARD, STORY_RADIUS, STORY_RANGE, type StoryAct, type StoryStep } from './data/campaign';
+import { ACTS, STEP_REWARD, STEPS_PER_DAY, STORY_RADIUS, STORY_RANGE, type StoryAct, type StoryStep } from './data/campaign';
 import { MAX_LEVEL } from './data/classes';
 import { enemiesForLevel } from './data/enemies';
 import type { AffixId } from './data/gear';
@@ -18,8 +18,9 @@ import { cellOf } from './zones';
 
 /**
  * Main quest campaign "Out of Order": data in data/campaign.ts.
- * Flow per step: available (level for a new act, and no step done today) → started (intro read,
- * place fixed around the Base) → done (outro, small reward, next step from tomorrow).
+ * Flow per step: available (level for a new act, and fewer than STEPS_PER_DAY done today) → started
+ * (intro read, place fixed around the Base) → done (outro, small reward). After the day's last step
+ * the act's `pause` lines say why the story waits for tomorrow.
  * The last step of an act is a story zone; then the player spares the boss or takes their item.
  */
 
@@ -37,8 +38,20 @@ export type StoryStatus =
   | { kind: 'active' } // a step is under way
   | { kind: 'tutorial' } // Act I opens when the tutorial ends
   | { kind: 'level'; level: number } // next act needs this level
-  | { kind: 'tomorrow' } // one step per day: already done one today
+  | { kind: 'tomorrow' } // already done STEPS_PER_DAY steps today
   | { kind: 'end' }; // nothing more written yet
+
+/** Story steps completed today (local day). */
+export function stepsDoneToday(s: GameState, now = Date.now()): number {
+  const c = s.campaign;
+  return c.lastDoneDay === localDay(now) ? (c.doneToday ?? 1) : 0;
+}
+
+/** Debug: the day's story steps are available again. */
+export function resetStoryDay(s: GameState): void {
+  s.campaign.lastDoneDay = null;
+  s.campaign.doneToday = 0;
+}
 
 export function storyStatus(s: GameState, now = Date.now()): StoryStatus {
   const c = s.campaign;
@@ -47,7 +60,7 @@ export function storyStatus(s: GameState, now = Date.now()): StoryStatus {
   if (!act) return { kind: 'end' };
   if (c.started) return { kind: 'active' };
   if (c.act === 0 && c.step === 0 && s.tutorial && !s.tutorial.done) return { kind: 'tutorial' };
-  if (c.lastDoneDay === localDay(now)) return { kind: 'tomorrow' };
+  if (stepsDoneToday(s, now) >= STEPS_PER_DAY) return { kind: 'tomorrow' };
   if (c.step === 0 && s.player.level < act.minLevel) return { kind: 'level', level: act.minLevel };
   return { kind: 'ready' };
 }
@@ -250,6 +263,8 @@ export function completeStep(s: GameState, now = Date.now()): string[] {
   const msgs = [`📣 Story step done: ${step.title}. +${coins} coins, +${xp} XP.`];
   for (const ch of party(s)) msgs.push(...gainXp(ch, xp));
   const last = c.step === act.steps.length - 1;
+  const today = stepsDoneToday(s, now) + 1;
+  c.doneToday = today;
   c.lastDoneDay = localDay(now);
   c.started = false;
   c.progress = 0;
@@ -261,7 +276,13 @@ export function completeStep(s: GameState, now = Date.now()): string[] {
     c.pendingChoice = c.act;
     c.unread = { title: step.title, lines: act.bossLines };
   } else {
-    c.unread = { title: `✔ ${step.title}`, lines: [...step.outro, `Next: ${act.steps[c.step].title}. One story step a day: come back tomorrow.`] };
+    const next = act.steps[c.step].title;
+    c.unread = {
+      title: `✔ ${step.title}`,
+      lines: today >= STEPS_PER_DAY
+        ? [...step.outro, ...act.pause, `Next: ${next}, from tomorrow.`]
+        : [...step.outro, `Next: ${next}. You can take it on today.`],
+    };
   }
   addLog(s, msgs[0]);
   return msgs;

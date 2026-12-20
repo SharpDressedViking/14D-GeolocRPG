@@ -21,7 +21,7 @@ export const COMPANION_DEPOT = 10;
 export function newCampaign(): CampaignState {
   return {
     act: 0, step: 0, started: false, progress: 0, visited: [], place: null, zone: null,
-    lastDoneDay: null, choices: {}, pendingChoice: null, unread: null, replies: {},
+    lastDoneDay: null, doneToday: 0, choices: {}, pendingChoice: null, unread: null, replies: {},
   };
 }
 

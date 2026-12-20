@@ -265,8 +265,10 @@ export interface CampaignState {
   place: StoryPlace | null;
   /** Story zone of the current step, while it is active. */
   zone: Zone | null;
-  /** Local day a step was last completed: one step per day. */
+  /** Local day a step was last completed (STEPS_PER_DAY a day). */
   lastDoneDay: string | null;
+  /** Steps completed on lastDoneDay (older saves: missing = 1). */
+  doneToday?: number;
   /** End-of-act choices, by act index. */
   choices: Record<number, 'spare' | 'item'>;
   /** Act boss beaten, choice not made yet. */

@@ -1,5 +1,7 @@
 import type { App } from '../app';
 import { gainXp } from '../character';
+import { resetStoryDay } from '../campaign';
+import { STEPS_PER_DAY } from '../data/campaign';
 import { rollEncounter } from '../combat';
 import { respawnAll } from '../spawns';
 import { GEAR_IDS } from '../data/items';
@@ -108,11 +110,11 @@ export function renderDebug(app: App): void {
         }
         app.changed();
       }),
-      btn('📣 Story day', () => {
-        // Lifts the one-step-per-day limit (testing the campaign without waiting for midnight).
-        s.campaign.lastDoneDay = null;
+      btn('📣 Reset story day', () => {
+        // Zeroes today's story step counter (testing the campaign without waiting for midnight).
+        resetStoryDay(s);
         app.changed();
-        toast('Story: next step available now.');
+        toast(`Story: day counter reset, ${STEPS_PER_DAY} steps available.`);
       }),
       btn('😖 Unhumiliate', () => {
         if (s.humiliatedUntil) s.humiliatedUntil = Date.now();

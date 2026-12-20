@@ -2,8 +2,8 @@ import type { PlaceType } from '../types';
 
 /**
  * Main quest campaign "Out of Order" (design doc "Campagna principale", decided 18-19/12).
- * 4 acts (one per enemy tier) x 6 steps. An act opens at its minimum level, and only one step
- * can be completed per day. Story places are picked around the player's Base.
+ * 4 acts (one per enemy tier) x 6 steps. An act opens at its minimum level, and only
+ * STEPS_PER_DAY steps can be completed per day (the act's `pause` lines explain why, in the story). Story places are picked around the player's Base.
  * Only Act I is written so far.
  */
 
@@ -53,6 +53,8 @@ export interface StoryAct {
   item: { id: string; affixes: string[]; label: string; answer: string };
   /** XP for each party member when the act ends. */
   xpPerLevel: number;
+  /** Why the story has to wait for tomorrow, once the day's steps are done (in-story reason). */
+  pause: string[];
 }
 
 /** Story places are picked within this distance of the Base (or of the player, without a Base). */
@@ -61,6 +63,8 @@ export const STORY_RADIUS = 1000;
 export const STORY_RANGE = 35;
 /** Small reward for every step: coins + XP per player level. */
 export const STEP_REWARD = { coinsBase: 15, coinsPerLevel: 5, xpPerLevel: 12 };
+/** Story steps that can be completed in one local day (was 1; user 20/12: two). */
+export const STEPS_PER_DAY = 2;
 
 export const ACTS: StoryAct[] = [
   {
@@ -154,5 +158,9 @@ export const ACTS: StoryAct[] = [
       answer: 'You pocket the desk bell. Without it, the Committee will never come to order again.',
     },
     xpPerLevel: 40,
+    pause: [
+      'The trail goes cold. Every clue on the street was printed this morning, and you have followed them all.',
+      'The Committee only prints at night. Tomorrow morning a fresh batch of OUT OF ORDER signs will be out, still warm: then you can pick up the trail again.',
+    ],
   },
 ];
