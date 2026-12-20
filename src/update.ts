@@ -22,7 +22,7 @@ const PENDING_KEY = 'urbanrpg.update.pending'; // { id, version } of a downloade
 const CHECK_EVERY_MS = 60 * 60 * 1000;
 const SEEN_KEY = 'urbanrpg.update.seen'; // bundle id of the last version that showed the "updated" toast
 /** One line on what the latest web update brings, shown once after the app switched to it. */
-const WHATS_NEW = 'an arrow at the edge of the map now points to the next objective of your active mission (choose it in 📜 Quests; new quests and story steps become active by themselves). The tutorial explains every step in a card'
+const WHATS_NEW = 'the main story now allows two steps a day (the story tells you why it has to wait for tomorrow)'
 
 interface VersionInfo { web: string; native: string; sha256?: string }
 export type UpdateStatus = 'off' | 'idle' | 'checking' | 'latest' | 'downloading' | 'ready' | 'apk' | 'error';
