@@ -35,7 +35,7 @@ import { ICON_STYLES, setIconPrefs } from './pixelIcons';
 import { UNIQUES } from '../data/uniques';
 import { currentStep, stepText } from '../campaign';
 import { openStory, storyHudText } from './story';
-import { GUIDE, guideObjective, guideTavernExtras } from '../guide';
+import { GUIDE, guideObjective, guidePlaceHint, guideTavernExtras } from '../guide';
 import { APK_URL, applyUpdateNow, checkForUpdate, update, updateLabel } from '../update';
 
 // ---------- shared bits ----------
@@ -111,6 +111,9 @@ export function openPlace(app: App, poi: Poi): void {
     return;
   }
 
+  // The tutorial's place says itself what to do here, even if its popup was closed in a hurry (user, 20/12).
+  const hint = guidePlaceHint(s, poi.id);
+  if (hint) body.append(h('div', { class: 'quest-card story-card active-track' }, h('b', null, '🎓 Tutorial: what to do here'), h('p', null, hint)));
   switch (poi.type) {
     case 'tavern':
       body.append(restSection(app, poi.kind, poi.id, reopen), handInSection(app, reopen, poi), questBoard(app, poi, reopen), recruitSection(app, poi, reopen), shopSection(app, poi, reopen));

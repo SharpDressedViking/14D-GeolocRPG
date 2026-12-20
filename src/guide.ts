@@ -59,6 +59,29 @@ export function guideObjective(s: GameState, pois: Poi[] = []): string {
 }
 
 /** Queue a card: it never replaces one that has not been read yet. */
+/** Inside the tutorial's own place: what to do there now, or null. */
+export function guidePlaceHint(s: GameState, poiId: string): string | null {
+  const t = s.tutorial;
+  const step = guideStep(s);
+  if (!step) return null;
+  if (poiId === t.tavernId) {
+    if (step === 'tavern' || step === 'recruit') {
+      return s.companions.length ? null : 'Someone here wants to join you, free this once. Scroll down to "Companions for hire" and tap Recruit. ' +
+        'Resting (top of this panel) gives back Dignity, Caffeine and Patience for coins.';
+    }
+    if (step === 'quest') {
+      const q = s.quests.find((x) => x.tutorial);
+      if (!q) return 'Take a job: accept the "Practice Job" on the quest board below.';
+      if (!q.done) return 'Job taken. Close this panel, walk to the enemy marked on the map (about 50 m away), tap it within 40 m and win. Then come back.';
+      return 'Job done: tap "Hand in" below to collect the reward.';
+    }
+  }
+  if (poiId === t.shopId && step === 'shop') {
+    return 'Have a look at what this shop sells (you can also sell spare equipment). Then just walk away from the shop: the last lesson starts when you leave.';
+  }
+  return null;
+}
+
 function card(s: GameState, title: string, text: string): void {
   const t = s.tutorial;
   if (!t.unread) t.unread = { title, text };
