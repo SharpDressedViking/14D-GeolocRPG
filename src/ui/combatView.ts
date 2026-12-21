@@ -171,6 +171,25 @@ function setMenu(app: App, m: Menu): void {
   app.renderCombat();
 }
 
+/**
+ * Keep the combat log scrolled to its newest line. Setting scrollTop once right after render is not enough:
+ * the pixel icon swap (a MutationObserver, runs later) and line wrapping make the lines taller afterwards,
+ * which left the last line half hidden. So re-pin whenever the lines change size (until the next render).
+ */
+let logObserver: ResizeObserver | null = null;
+function pinLogToBottom(log: HTMLElement, lines: HTMLElement): void {
+  const pin = () => { log.scrollTop = log.scrollHeight; };
+  pin();
+  logObserver?.disconnect();
+  if (typeof ResizeObserver === 'undefined') {
+    requestAnimationFrame(pin);
+    return;
+  }
+  logObserver = new ResizeObserver(pin);
+  logObserver.observe(lines);
+  logObserver.observe(log);
+}
+
 export function renderCombat(app: App, el: HTMLElement, b: Battle): void {
   const actor = current(b);
   const turnKey = String(b.turnNo);
@@ -182,7 +201,8 @@ export function renderCombat(app: App, el: HTMLElement, b: Battle): void {
 
   const enemies = h('div', { class: 'side enemies' }, enemyOrder(b.enemies).map((e) => card(app, b, e, targeting === 'enemy' && alive(e))));
   const partyEl = h('div', { class: 'side party' }, b.party.map((c) => card(app, b, c, targeting === 'party' && alive(c))));
-  const log = h('div', { class: 'combat-log' }, b.log.slice(-12).map((l, i, arr) => h('div', { class: i === arr.length - 1 ? 'last' : '' }, l)));
+  const logLines = h('div', { class: 'combat-log-lines' }, b.log.slice(-12).map((l, i, arr) => h('div', { class: i === arr.length - 1 ? 'last' : '' }, l)));
+  const log = h('div', { class: 'combat-log' }, logLines);
 
   let controls: HTMLElement;
   if (b.phase === 'over') {
@@ -202,8 +222,7 @@ export function renderCombat(app: App, el: HTMLElement, b: Battle): void {
     partyEl,
     controls,
   );
-  const logEl = el.querySelector('.combat-log');
-  if (logEl) logEl.scrollTop = logEl.scrollHeight;
+  pinLogToBottom(log, logLines);
   // Keep an open status legend across re-renders, with fresh turn counts; close it when nothing is left to show.
   lastBattle = b;
   if (legendFor) {
