@@ -11,7 +11,7 @@ import { UNIQUES } from './data/uniques';
 import { makeGear } from './gear';
 import { noteCoins } from './journal';
 import { addLog, COMPANION_DEPOT, maxCompanions, party } from './state';
-import type { GameState, PlaceType, Poi, StoryPlace, Zone } from './types';
+import type { GameState, PlaceType, Poi, StoryCard, StoryPlace, Zone } from './types';
 import { distance, formatDistance, offset, pick, rand } from './util';
 import { localDay } from './walk';
 import { cellOf } from './zones';
@@ -114,13 +114,27 @@ export function startStep(s: GameState, ctx: { pos: { lat: number; lon: number }
  */
 export function autoStartStory(s: GameState, ctx: { pos: { lat: number; lon: number } | null; pois: Poi[] }, now = Date.now()): boolean {
   const c = s.campaign;
+  // Not while a story card is still to be read (user, 21/12: the next step started under the outro and
+  // its first place replaced the card being read). It starts once the player closes it.
+  if (c.unread || c.queue?.length) return false;
   if (c.step === 0 || storyStatus(s, now).kind !== 'ready') return false;
   if (!startStep(s, ctx, undefined, now)) return false;
-  const step = currentStep(s)!;
-  const objective = stepText(s);
-  if (c.unread && !c.unread.note) c.unread.lines.push(objective);
-  else c.unread = { title: step.title, lines: [...(c.unread?.lines ?? []), objective], note: true };
+  c.unread = { title: currentStep(s)!.title, lines: [stepText(s)], note: true };
   return true;
+}
+
+/** Adds a story card: it waits behind the one being read, if any. */
+export function pushStoryCard(s: GameState, card: StoryCard): void {
+  const c = s.campaign;
+  if (c.unread) (c.queue ??= []).push(card);
+  else c.unread = card;
+}
+
+/** The card being read was closed: the next waiting one, if any, becomes the current one. */
+export function nextStoryCard(s: GameState): StoryCard | null {
+  const c = s.campaign;
+  c.unread = c.queue?.shift() ?? null;
+  return c.unread;
 }
 
 /** Why the story waits for tomorrow: the reason of the day's last step (each step has its own). */
@@ -333,11 +347,12 @@ export function storyOnVisit(s: GameState, poi: Poi, now = Date.now()): string[]
     const heard = step.askLines?.[poi.type];
     if (c.visited.length >= step.count!) {
       const msgs = completeStep(s, now);
-      if (heard && c.unread) c.unread.lines.unshift(heard);
+      const card = c.queue?.length ? c.queue[c.queue.length - 1] : c.unread;
+      if (heard && card) card.lines.unshift(heard);
       return msgs;
     }
     // What they say there, in a popup (user, 21/12: the counter alone said nothing).
-    if (heard) c.unread = { title: `${step.title} · ${c.visited.length}/${step.count}`, lines: [`${poi.name}:`, heard], note: true };
+    if (heard) pushStoryCard(s, { title: `${step.title} · ${c.visited.length}/${step.count}`, lines: [`${poi.name}:`, heard], note: true });
     return [`📣 ${step.title}: ${c.visited.length}/${step.count} (${PLACES[poi.type].name}).`];
   }
   return [];
@@ -431,15 +446,15 @@ export function completeStep(s: GameState, now = Date.now()): string[] {
   c.step += 1;
   if (last) {
     c.pendingChoice = c.act;
-    c.unread = { title: step.title, lines: act.bossLines };
+    c.unread = { title: step.title, lines: act.bossLines }; // shown with the choice, which can't wait
   } else {
     const next = act.steps[c.step].title;
-    c.unread = {
+    pushStoryCard(s, {
       title: `✔ ${step.title}`,
       lines: today >= STEPS_PER_DAY
         ? [...step.outro, ...(step.pause ?? act.pause), `Next: ${next}, from tomorrow.`]
         : [...step.outro, `Next: ${next}.`],
-    };
+    });
   }
   addLog(s, msgs[0]);
   return msgs;

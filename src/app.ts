@@ -377,11 +377,7 @@ export class App {
       this.renderZones();
     }
     // Story steps after the first start by themselves (also on a new day), with a card for the objective.
-    if (!this.battle && !isHumiliated(this.s) && autoStartStory(this.s, { pos: this.pos, pois: this.pois })) {
-      this.storyPlaceMoved();
-      this.renderHud();
-      this.showStoryCard();
-    }
+    this.storyAutoStart();
     // A started story step fixes its place once places are known (around the Base), then checks it
     // is near a street or path once the ways there are loaded.
     if (ensurePlace(this.s, this.pos, this.pois, ready) || (ready && checkStoryPlace(this.s, this.pos, this.pois))) {
@@ -415,6 +411,20 @@ export class App {
     return true;
   }
 
+  /**
+   * Starts the next story step when it may (not while a story card is unread): its objective card opens,
+   * and places the player is already standing at count for it right away (cards queue behind it).
+   */
+  storyAutoStart(): boolean {
+    if (this.battle || isHumiliated(this.s) || !autoStartStory(this.s, { pos: this.pos, pois: this.pois })) return false;
+    const here = this.allPois().filter((p) => this.inRange.has(p.id));
+    for (const p of here) for (const m of storyOnVisit(this.s, p)) toast(m, 4000);
+    this.storyPlaceMoved();
+    this.renderHud();
+    this.showStoryCard();
+    return true;
+  }
+
   /** The story place or step changed: redraw its marker / zone and save. */
   storyPlaceMoved(): void {
     this.dirty = true;
@@ -434,8 +444,6 @@ export class App {
   storyNews(msgs: string[]): void {
     for (const m of msgs) toast(m, 4000);
     if (!msgs.length) return;
-    // The next step starts by itself when the day allows it: its objective joins the outro card.
-    if (!this.battle) autoStartStory(this.s, { pos: this.pos, pois: this.pois });
     this.storyPlaceMoved();
     this.showStoryCard();
   }
@@ -602,7 +610,6 @@ export class App {
       abandonZone(this.s, z);
       if (b.walkedAway && !z.story && !z.tutorial) z.lost = true;
     }
-    if (b.outcome === 'win') autoStartStory(this.s, { pos: this.pos, pois: this.pois });
     this.flush(true);
     this.renderAll();
     if (this.s.campaign.unread) openStoryCard(this);

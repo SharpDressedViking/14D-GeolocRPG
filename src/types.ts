@@ -250,6 +250,13 @@ export interface TutorialState {
 }
 
 /** A fixed story place: a real place when one fits, otherwise a spot near the Base. */
+/** A story popup: lines to read. `note`: a line along the way, OK just closes it. */
+export interface StoryCard {
+  title: string;
+  lines: string[];
+  note?: boolean;
+}
+
 export interface StoryPlace {
   lat: number;
   lon: number;
@@ -282,7 +289,9 @@ export interface CampaignState {
   /** Act boss beaten, choice not made yet. */
   pendingChoice: number | null;
   /** Story lines not read yet (shown in a card). `note`: a line along the way, OK just closes it. */
-  unread: { title: string; lines: string[]; note?: boolean } | null;
+  unread: StoryCard | null;
+  /** Cards waiting behind `unread`: none replaces another (user, 21/12). */
+  queue?: StoryCard[];
   /** Local day the current step's place was last reported "not reachable" (once a day per objective). */
   rerollDay?: string | null;
   /** Places of the current step reported "not reachable", never picked again for it. */

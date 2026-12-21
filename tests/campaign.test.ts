@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  autoStartStory, checkStoryPlace, chooseEnding, completeStep, pauseLines, reportPlaceUnreachable, canReportPlace, currentStep, pickStoryPlace, startStep, storyFightReady, storyFightSpecs,
+  autoStartStory, checkStoryPlace, nextStoryCard, chooseEnding, completeStep, pauseLines, reportPlaceUnreachable, canReportPlace, currentStep, pickStoryPlace, startStep, storyFightReady, storyFightSpecs,
   resetStoryDay, stepsDoneToday, storyOnBattleWon, storyOnVisit, storyOnWalked, storyStatus, storyZoneWave,
 } from '../src/campaign';
 import { placeBase, storeCompanion, swapCompanion, takeCompanion } from '../src/base';
@@ -42,6 +42,8 @@ const ctx = { pos: HOME, pois: POIS };
 
 /** Plays the current step to its end (whatever its kind). */
 function finishStep(s: GameState, now: number): void {
+  s.campaign.unread = null; // the player read the previous cards
+  s.campaign.queue = [];
   const step = currentStep(s)!;
   switch (step.kind) {
     case 'visit': storyOnVisit(s, POIS.find((p) => p.id === s.campaign.place!.poiId)!, now); break;
@@ -81,7 +83,7 @@ describe('campaign', () => {
     expect(startStep(s, ctx, undefined, DAY1 + 1800_000)).toBe(true);
     finishStep(s, DAY1 + 1800_000);
     expect(s.campaign.step).toBe(2);
-    expect(s.campaign.unread?.lines).toContain(ACTS[0].steps[1].pause![0]); // the step's own reason
+    expect(s.campaign.queue!.at(-1)!.lines).toContain(ACTS[0].steps[1].pause![0]); // the step's own reason, last card
     expect(storyStatus(s, DAY1 + 3600_000).kind).toBe('tomorrow');
     expect(startStep(s, ctx, undefined, DAY1 + 3600_000)).toBe(false);
     expect(storyStatus(s, DAY1 + DAY).kind).toBe('ready');
@@ -292,12 +294,15 @@ describe('story day counter', () => {
     startStep(s, ctx, 0, DAY1);
     finishStep(s, DAY1);
     s.tracked = null;
+    expect(autoStartStory(s, ctx, DAY1)).toBe(false); // waits until the outro card is closed
+    s.campaign.unread = null;
     expect(autoStartStory(s, ctx, DAY1)).toBe(true);
     expect(s.campaign.started).toBe(true);
     expect(s.tracked).toBe('story');
     expect(s.campaign.unread!.lines.at(-1)).toContain('different kinds of places');
     finishStep(s, DAY1);
     s.campaign.unread = null;
+    s.campaign.queue = [];
     expect(autoStartStory(s, ctx, DAY1 + 3600_000)).toBe(false); // daily limit
     expect(autoStartStory(s, ctx, DAY1 + DAY)).toBe(true); // next day
     expect(s.campaign.unread!.note).toBe(true);
@@ -315,9 +320,17 @@ describe('story day counter', () => {
     expect(s.campaign.unread!.note).toBe(true);
     expect(s.campaign.unread!.lines).toContain(ACTS[0].steps[1].askLines!.guild);
     storyOnVisit(s, POIS[3], DAY1);
+    // the second place's card waits behind the first: nothing is replaced
+    expect(s.campaign.unread!.lines).toContain(ACTS[0].steps[1].askLines!.guild);
+    expect(s.campaign.queue![0].lines).toContain(ACTS[0].steps[1].askLines!.tavern);
     storyOnVisit(s, POIS[4], DAY1);
     expect(s.campaign.step).toBe(2);
-    expect(s.campaign.unread!.lines[0]).toBe(ACTS[0].steps[1].askLines!.travel);
+    expect(s.campaign.queue!.at(-1)!.lines[0]).toBe(ACTS[0].steps[1].askLines!.travel);
+    expect(nextStoryCard(s)!.lines).toContain(ACTS[0].steps[1].askLines!.tavern);
+    expect(autoStartStory(s, ctx, DAY1 + DAY)).toBe(false); // cards still to read
+    nextStoryCard(s);
+    nextStoryCard(s);
+    expect(s.campaign.unread).toBeNull();
   });
 
   it('story places avoid spots away from streets, and can be reported once a day', () => {

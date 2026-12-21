@@ -1,5 +1,5 @@
 import type { App } from '../app';
-import { canReportPlace, chooseEnding, currentAct, currentStep, pauseLines, reportPlaceUnreachable, startStep, stepProgress, stepText, storyFightReady, storyStatus } from '../campaign';
+import { canReportPlace, chooseEnding, nextStoryCard, currentAct, currentStep, pauseLines, reportPlaceUnreachable, startStep, stepProgress, stepText, storyFightReady, storyStatus } from '../campaign';
 import { ACTS, STEPS_PER_DAY, STORY_RANGE } from '../data/campaign';
 import { ITEMS } from '../data/items';
 import { UNIQUES } from '../data/uniques';
@@ -162,12 +162,17 @@ export function openStoryCard(app: App): void {
     openSheet(`📣 ${u?.title ?? act.title}`, body, undefined, { modal: true });
     return;
   }
+  // Closing it shows the next waiting card, or starts the next step (which waited for this card to be read).
   const close = () => {
-    c.unread = null;
+    nextStoryCard(s);
     app.changed();
   };
+  const then = (fallback: () => void) => {
+    if (s.campaign.unread) openStoryCard(app);
+    else if (!app.storyAutoStart()) fallback();
+  };
   const note = !!u?.note;
-  body.append(h('button', { class: 'btn primary', onclick: () => { close(); if (note) closeSheet(); else openStory(app); } }, 'OK'));
+  body.append(h('button', { class: 'btn primary', onclick: () => { close(); then(() => (note ? closeSheet() : openStory(app))); } }, 'OK'));
   navigator.vibrate?.(60);
-  openSheet(`📣 ${u?.title ?? 'Story'}`, body, close, { modal: true });
+  openSheet(`📣 ${u?.title ?? 'Story'}`, body, () => { close(); then(() => {}); }, { modal: true });
 }
