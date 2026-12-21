@@ -288,9 +288,9 @@
 
 # Zone bosses
 < The Pigeon Godfather
-> Il Padrino dei Piccioni
+> Don CorPiccione
 < Pigeon Godfathers
-> Padrini dei Piccioni
+> Don CorPiccione
 < Squadron Bombardment
 > Bombardamento di Squadriglia
 < An Offer You Can't Refuse
