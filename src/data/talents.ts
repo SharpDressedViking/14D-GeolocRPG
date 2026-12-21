@@ -2,7 +2,8 @@ import type { AttrId, ClassId } from '../types';
 
 /**
  * Talent cones (design doc "Progressione dei personaggi").
- * Each class has a cone of 10 talents in rings of 1/2/3/4. A talent needs its parent.
+ * Each class has a cone of 10 talents in rings of 1/2/3/4. A ring opens once any one talent
+ * of the ring before it (same cone) is learned; `parent` is only the drawn link, not a requirement.
  * Actives are abilities usable in combat; passives are always on.
  */
 

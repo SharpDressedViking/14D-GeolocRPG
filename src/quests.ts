@@ -4,7 +4,7 @@ import { ENEMIES, enemiesForLevel } from './data/enemies';
 import { PLACES } from './data/places';
 import { QUEST_TEXTS, QUEST_TITLES } from './data/text';
 import { DELIVERY_CARGO, GUILD_BONUS, QUEST_GIVERS } from './data/subtypes';
-import { autoSpend, createCharacter, gainXp, questCoinMult, recruitCost } from './character';
+import { autoSpend, baseShareXp, createCharacter, gainXp, questCoinMult, recruitCost } from './character';
 import { CLASSES } from './data/classes';
 import { DROP_ODDS } from './data/gear';
 import { EPITHETS, FIRST_NAMES } from './data/text';
@@ -289,6 +289,7 @@ function complete(s: GameState, q: Quest, headline: string, mult: { coins: numbe
   s.journal.questsDone++;
   const levelUps: string[] = [];
   for (const c of party(s)) if (c.cur.dignity > 0) levelUps.push(...gainXp(c, xp));
+  if (s.player.cur.dignity > 0) levelUps.push(...baseShareXp(s, xp));
   msgs.push(...levelUps);
   const bonus = q.bonus ? grantBonus(s, q.bonus) : undefined;
   if (bonus) msgs.push(bonus);

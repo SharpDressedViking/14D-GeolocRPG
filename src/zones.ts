@@ -1,7 +1,7 @@
 import { dropGear, grantItem } from './gear';
 import { income } from './data/economy';
 import { noteCoins } from './journal';
-import { gainXp } from './character';
+import { baseShareXp, gainXp } from './character';
 import type { EnemySpec } from './combat';
 import { MAX_LEVEL } from './data/classes';
 import { CONSUMABLE_IDS } from './data/items';
@@ -164,6 +164,7 @@ export function openChest(s: GameState): string[] {
   if (chance(ZONE_CHEST.equipmentChance)) loot.push(dropGear(s, 'boss', ZONE_CHEST.equipment));
   const lines = [`🎁 Chest: +${coins} coins, +${xp} XP`, loot.join(', ')];
   for (const c of party(s)) if (c.cur.dignity > 0) lines.push(...gainXp(c, xp).map((m) => `⭐ ${m}`));
+  if (s.player.cur.dignity > 0) lines.push(...baseShareXp(s, xp));
   addLog(s, lines[0]);
   return lines;
 }

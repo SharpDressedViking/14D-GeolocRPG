@@ -7,7 +7,7 @@ import { STAT, STAT_IDS, STAT_PIVOT } from './data/stats';
 import { ABILITIES, coneCost, coneRoot, hexDistance, TALENTS, type TalentDef } from './data/talents';
 import { EPITHETS, FIRST_NAMES } from './data/text';
 import { UNIQUES } from './data/uniques';
-import type { AttrId, Attributes, Character, ClassId, ResourceId, Stats } from './types';
+import type { AttrId, Attributes, Character, ClassId, GameState, ResourceId, Stats } from './types';
 import { pick, uid } from './util';
 
 export const RESOURCES: ResourceId[] = ['dignity', 'caffeine', 'patience'];
@@ -207,8 +207,23 @@ export function gainXp(c: Character, amount: number): string[] {
       msgs.push(`${c.name} reached level ${c.level}! +${STAT_POINTS_PER_LEVEL} stat points${talent ? ', +1 talent point' : ''}.`);
     }
   }
+  if (msgs.length) {
+    // A level-up is a full heal: every resource back to max.
+    c.cur = { ...maxStats(c) };
+    msgs.push(`${c.name} is fully restored.`);
+  }
   if (c.level >= MAX_LEVEL) c.xp = 0;
   return msgs;
+}
+
+/** Companions waiting at the Base earn this share of the XP the player earns. */
+export const BASE_XP_SHARE = 0.15;
+
+/** Gives the companions at the Base their share of `playerXp`. Returns level-up messages. */
+export function baseShareXp(s: GameState, playerXp: number): string[] {
+  const xp = Math.round(playerXp * BASE_XP_SHARE);
+  if (xp <= 0) return [];
+  return s.reserve.flatMap((c) => gainXp(c, xp).map((m) => `🏠 ${m}`));
 }
 
 export function recruitCost(c: Character, buyer?: Character, discount = 0): number {
@@ -301,9 +316,14 @@ export function canLearn(c: Character, id: string): LearnCheck {
   const cost = talentCost(c, t);
   if (hasTalent(c, id)) return { ok: false, cost, reason: 'Learned' };
   if (cost === null) return { ok: false, cost, reason: 'Opposite class: forbidden' };
-  if (t.parent && !hasTalent(c, t.parent)) return { ok: false, cost, reason: `Needs ${TALENTS[t.parent].name}` };
+  if (t.ring > 1 && !ringOpen(c, t.cone, t.ring)) return { ok: false, cost, reason: `Needs a Ring ${t.ring - 1} talent` };
   if (c.talentPoints < cost) return { ok: false, cost, reason: `Needs ${cost} point${cost > 1 ? 's' : ''}` };
   return { ok: true, cost };
+}
+
+/** A ring opens once any one talent of the ring before it (same cone) is learned. */
+export function ringOpen(c: Character, cone: ClassId, ring: number): boolean {
+  return ring <= 1 || c.talents.some((id) => TALENTS[id]?.cone === cone && TALENTS[id].ring === ring - 1);
 }
 
 export function learnTalent(c: Character, id: string): boolean {

@@ -1,7 +1,7 @@
 import { grantItem } from './gear';
 import { income } from './data/economy';
 import { noteCoins, noteWalk } from './journal';
-import { gainXp, maxStats } from './character';
+import { baseShareXp, gainXp, maxStats } from './character';
 import { DAILY_GOALS, FINDS, type FindDef } from './data/finds';
 import { party } from './state';
 import type { GameState } from './types';
@@ -108,6 +108,7 @@ export function addDailyDistance(s: GameState, metres: number, time: number): st
     }
     msgs.push(`🚶 Daily walk: ${formatDistance(g.metres)} today! ${reward}`);
     for (const c of party(s)) msgs.push(...gainXp(c, g.xp));
+    msgs.push(...baseShareXp(s, g.xp));
   }
   return msgs;
 }

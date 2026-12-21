@@ -257,6 +257,8 @@
 > {0} sale al livello {1}!{2}
 < {0} reached level {1}! +{2} stat points{3}.
 > {0} sale al livello {1}! +{2} punti statistica{3}.
+< {0} is fully restored.
+> {0} è di nuovo in piena forma.
 < , +1 talent point
 > , +1 punto talento
 < New: {0}.

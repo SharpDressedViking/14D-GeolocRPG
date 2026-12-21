@@ -90,6 +90,42 @@ export function openSheet(title: string, content: Node, onClose?: () => void, op
   return close;
 }
 
+/**
+ * Open a sheet on top of the current one (character sheet over the party, gear list over the
+ * character). The sheet below stays where it was; closing this one shows it again.
+ * With no sheet open it behaves like openSheet.
+ */
+export function pushSheet(title: string, content: Node, onClose?: () => void): () => void {
+  const root = $('#sheet');
+  if (!root.classList.contains('open')) {
+    root.replaceChildren();
+    sheetReopen = null;
+  }
+  const stacked = root.querySelector('.sheet-panel') !== null;
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    backdrop.remove();
+    panel.remove();
+    if (!root.querySelector('.sheet-panel')) {
+      root.classList.remove('open');
+      root.replaceChildren();
+    }
+    onClose?.();
+  };
+  const backdrop = h('div', { class: 'sheet-backdrop', onclick: close });
+  const panel = h(
+    'div',
+    { class: `sheet-panel${stacked ? ' stacked' : ''}` },
+    h('div', { class: 'sheet-head' }, h('h2', null, title), h('button', { class: 'icon-btn', onclick: close, 'aria-label': 'Close' }, '✕')),
+    h('div', { class: 'sheet-body' }, content),
+  );
+  root.append(backdrop, panel);
+  root.classList.add('open');
+  return close;
+}
+
 export function closeSheet(): void {
   const root = $('#sheet');
   root.classList.remove('open');

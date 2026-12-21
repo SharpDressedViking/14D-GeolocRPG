@@ -1,5 +1,5 @@
 import type { App } from '../app';
-import { gainXp } from '../character';
+import { baseShareXp, gainXp } from '../character';
 import { resetStoryDay } from '../campaign';
 import { STEPS_PER_DAY } from '../data/campaign';
 import { rollEncounter } from '../combat';
@@ -104,7 +104,7 @@ export function renderDebug(app: App): void {
         app.changed();
       }),
       btn('⭐ +50 XP', () => {
-        for (const c of party(s)) for (const m of gainXp(c, 50)) {
+        for (const m of [...party(s).flatMap((c) => gainXp(c, 50)), ...baseShareXp(s, 50)]) {
           addLog(s, m);
           toast(m);
         }

@@ -167,6 +167,18 @@
 > Congeda
 < 👥 Party
 > 👥 Gruppo
+< Tap a character for stats, talents and equipment.
+> Tocca un personaggio per statistiche, talenti ed equipaggiamento.
+< At the Base {0}/{1}
+> Alla Base {0}/{1}
+< ✨ {0} stat points
+> ✨ {0} punti statistica
+< ✨ {0} stat point
+> ✨ {0} punto statistica
+< 🌳 {0} talent points
+> 🌳 {0} punti talento
+< 🌳 {0} talent point
+> 🌳 {0} punto talento
 < Every level: {0}. {1} at level {2}.
 > A ogni livello: {0}. {1} al livello {2}.
 < Every level: {0}.

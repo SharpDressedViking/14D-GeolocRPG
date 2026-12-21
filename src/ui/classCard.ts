@@ -114,7 +114,7 @@ export function classDetail(id: ClassId): HTMLElement {
       );
     })(),
     h('h3', null, 'Talent cone'),
-    h('p', { class: 'muted small' }, `1 talent point every ${TALENT_EVERY} levels. Each talent needs the one before it. ⚡ ability · 🔸 passive.`),
+    h('p', { class: 'muted small' }, `1 talent point every ${TALENT_EVERY} levels. Each ring opens with any one talent of the ring before it. ⚡ ability · 🔸 passive.`),
     h(
       'div',
       { class: 'cd-cone' },

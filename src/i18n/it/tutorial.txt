@@ -119,8 +119,8 @@
 > Cammina per davvero. I nemici girano per la mappa: avvicinati entro 40 m e toccali per combattere. I luoghi veri diventano Taverne, negozi e Gilde quando ci sei accanto. La Dignità è la tua salute, Caffeina e Pazienza pagano le abilità.
 < Stat points
 > Punti statistica
-< Each level gives 2 stat points. Spend them in Party → Stats. Your class hits hardest with its top stat, but every stat helps: Thick Skin means more Dignity, Commuter Reflexes means acting first and dodging, Small Talk means better prices.
-> Ogni livello dà 2 punti statistica. Spendili in Gruppo → Statistiche. La tua classe colpisce più forte con la sua statistica migliore, ma ogni statistica aiuta: Pelo sullo Stomaco vuol dire più Dignità, Riflessi da Pendolare agire per primi e schivare, Chiacchiera prezzi migliori.
+< Each level gives 2 stat points. Spend them in Party: tap a character. Your class hits hardest with its top stat, but every stat helps: Thick Skin means more Dignity, Commuter Reflexes means acting first and dodging, Small Talk means better prices.
+> Ogni livello dà 2 punti statistica. Spendili in Gruppo: tocca un personaggio. La tua classe colpisce più forte con la sua statistica migliore, ma ogni statistica aiuta: Pelo sullo Stomaco vuol dire più Dignità, Riflessi da Pendolare agire per primi e schivare, Chiacchiera prezzi migliori.
 < Open Party
 > Apri Gruppo
 < Your first talent point
