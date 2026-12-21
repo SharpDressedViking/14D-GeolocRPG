@@ -1,3 +1,4 @@
+import { getLang } from '../i18n';
 import type { App } from '../app';
 import { currentStep, stepProgress } from '../campaign';
 import { GUIDE_STEPS, guideObjective } from '../guide';
@@ -32,7 +33,7 @@ export function renderTracker(app: App): void {
   const info = app.battle ? null : trackerInfo(app);
   const t = info && app.pos ? trackTarget(app.s, app.pos, app.allPois()) : null;
   const dist = t && app.pos ? formatDistance(Math.round(distance(app.pos, t) / 10) * 10) : '';
-  const key = info ? `${info.title}|${info.text}|${dist}` : '';
+  const key = info ? `${getLang()}|${info.title}|${info.text}|${dist}` : '';
   $('#game').classList.toggle('has-tracker', !!info);
   if (el.dataset.key === key) return;
   el.dataset.key = key;

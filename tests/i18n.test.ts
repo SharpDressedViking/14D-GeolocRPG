@@ -39,3 +39,15 @@ describe('i18n', () => {
     expect(missing).toEqual([]);
   });
 });
+
+describe('i18n tracker lines', () => {
+  afterAll(() => useLang('en'));
+  it('translates objective lines', () => {
+    useLang('it');
+    expect(tr('📣 Ask the Clerk')).toBe('📣 Chiedi all\'Impiegata');
+    expect(tr('Go to Bar Sport · 120 m away')).toBe('Vai presso Bar Sport · a 120 m');
+    expect(tr('📜 Pest Control')).toBe('📜 Disinfestazione');
+    expect(tr('2/4 Veteran Pigeons defeated')).toBe('Piccioni Veterani: 2/4 KO');
+    expect(tr('1.20 km / 3.00 km walked')).toBe('1.20 km / 3.00 km percorsi');
+  });
+});

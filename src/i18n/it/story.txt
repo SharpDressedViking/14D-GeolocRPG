@@ -170,3 +170,5 @@
 > {0} non si unirà mai a te.
 < Take it
 > Prendilo
+< {0} · {1} away
+> {0} · a {1}

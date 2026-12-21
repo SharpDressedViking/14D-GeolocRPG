@@ -1,3 +1,4 @@
+import { getLang } from '../i18n';
 import type { App } from '../app';
 import { maxStats, xpToNext } from '../character';
 import { CLASSES, MAX_LEVEL } from '../data/classes';
@@ -99,7 +100,7 @@ export function renderHud(app: App): void {
   const inRange = app.allPois().filter((p) => app.inRange.has(p.id));
   // The tutorial objective and an active story step are in the tracker at the top (src/ui/tracker.ts).
   const story = storyLine(app);
-  const key = inRange.map((p) => p.id).join(',') + '|' + (story?.textContent ?? '');
+  const key = getLang() + '|' + inRange.map((p) => p.id).join(',') + '|' + (story?.textContent ?? '');
   if (near.dataset.key === key) return;
   near.dataset.key = key;
   if ((app.pos && inRange.length) || story) {
