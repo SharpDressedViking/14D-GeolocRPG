@@ -1,6 +1,6 @@
 import { noteCoins } from './journal';
 import { income } from './data/economy';
-import { anyHas, attackPower, costMult, critChance, damageTakenMult, defense, dodgeChance, fleeBonus, gainXp, gearHas, gearMult, hasTalent, initiative, maxStats, resistChance, scaleMult, socialBonus } from './character';
+import { anyHas, attackPower, baseShareXp, costMult, critChance, damageTakenMult, defense, dodgeChance, fleeBonus, gainXp, gearHas, gearMult, hasTalent, initiative, maxStats, resistChance, scaleMult, socialBonus } from './character';
 import { ABILITIES, MAX_LEVEL } from './data/classes';
 import { ENEMIES, enemiesForLevel, enemyScale, type EnemyMove } from './data/enemies';
 import { UNIQUES } from './data/uniques';
@@ -610,7 +610,9 @@ function grantRewards(b: Battle, s: GameState): Rewards {
       c.char.cur.dignity = Math.min(m, c.char.cur.dignity + Math.round(m * 0.1));
       messages.push(`${c.name} walks it off (+10% Dignity).`);
     }
-    messages.push(...gainXp(c.char, Math.round(xp * (1 + charAffix(c.char, 'overachiever') / 100))));
+    const got = Math.round(xp * (1 + charAffix(c.char, 'overachiever') / 100));
+    messages.push(...gainXp(c.char, got));
+    if (c.char === s.player) messages.push(...baseShareXp(s, got));
   }
   for (const m of messages) addLog(s, m);
   addLog(s, `Victory! +${xp} XP, +${coins} coins.`);

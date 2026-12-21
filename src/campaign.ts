@@ -1,4 +1,4 @@
-import { createUnique, gainXp } from './character';
+import { baseShareXp, createUnique, gainXp } from './character';
 import { income } from './data/economy';
 import type { EnemySpec } from './combat';
 import { ACTS, STEP_REWARD, STEPS_PER_DAY, STORY_RADIUS, STORY_RANGE, type StoryAct, type StoryStep } from './data/campaign';
@@ -262,6 +262,7 @@ export function completeStep(s: GameState, now = Date.now()): string[] {
   noteCoins(s, coins);
   const msgs = [`📣 Story step done: ${step.title}. +${coins} coins, +${xp} XP.`];
   for (const ch of party(s)) msgs.push(...gainXp(ch, xp));
+  msgs.push(...baseShareXp(s, xp));
   const last = c.step === act.steps.length - 1;
   const today = stepsDoneToday(s, now) + 1;
   c.doneToday = today;
@@ -312,6 +313,7 @@ export function chooseEnding(s: GameState, choice: 'spare' | 'item'): string[] {
   const xp = act.xpPerLevel * s.player.level;
   msgs.push(`${act.title} complete! +${xp} XP.`);
   for (const ch of party(s)) msgs.push(...gainXp(ch, xp));
+  msgs.push(...baseShareXp(s, xp));
   c.choices[c.pendingChoice] = choice;
   c.pendingChoice = null;
   c.act += 1;

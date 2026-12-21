@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeGear } from '../src/gear';
-import { attackPower, autoSpend, canLearn, createCharacter, gainXp, learnTalent, maxStats, spendPoint, unlockedAbilities, xpToNext } from '../src/character';
+import { attackPower, autoSpend, baseShareXp, canLearn, createCharacter, gainXp, learnTalent, maxStats, spendPoint, unlockedAbilities, xpToNext } from '../src/character';
 import { ITEMS, shopStock } from '../src/data/items';
 import { CLASSES, CLASS_IDS } from '../src/data/classes';
 import { coneCost, coneTalents, TALENTS } from '../src/data/talents';
@@ -68,17 +68,33 @@ describe('classes and stats', () => {
     expect(coneCost('barbarian', 'bard')).toBeNull();
   });
 
-  it('talents need points, the parent, and never the opposite cone', () => {
+  it('talents need points, any talent of the ring before, and never the opposite cone', () => {
     const c = createCharacter('T', 'barbarian', 9); // 3 talent points
     expect(unlockedAbilities(c)).toEqual(['roadRage']);
-    expect(canLearn(c, 'hornBlast').ok).toBe(false); // needs Leaded Fuel
-    expect(learnTalent(c, 'leadedFuel')).toBe(true);
+    const ring2 = Object.values(TALENTS).filter((t) => t.cone === 'barbarian' && t.ring === 2);
+    const ring3 = Object.values(TALENTS).filter((t) => t.cone === 'barbarian' && t.ring === 3);
+    expect(canLearn(c, 'hornBlast').reason).toMatch(/Ring 2/); // ring 3: needs any ring-2 talent
+    expect(learnTalent(c, ring2.find((t) => t.id !== TALENTS.hornBlast.parent)!.id)).toBe(true); // not its drawn parent
+    expect(ring3.every((t) => canLearn(c, t.id).ok)).toBe(true);
     expect(learnTalent(c, 'hornBlast')).toBe(true);
     expect(canLearn(c, 'happyHour').reason).toMatch(/forbidden/);
     expect(learnTalent(c, 'vlookup')).toBe(false); // costs 2, only 1 left
     expect(learnTalent(c, 'unexpectedItem')).toBe(true); // neighbour root, 1 point
     expect(c.talentPoints).toBe(0);
-    expect(unlockedAbilities(c)).toEqual(['roadRage', 'hornBlast', 'unexpectedItem']);
+    expect(unlockedAbilities(c)).toEqual(['roadRage', 'doubleParking', 'hornBlast', 'unexpectedItem']);
+  });
+
+  it('a level-up refills every resource; companions at the Base earn 15% of the player XP', () => {
+    const c = createCharacter('T', 'barbarian');
+    c.cur = { dignity: 1, caffeine: 0, patience: 0 } as typeof c.cur;
+    gainXp(c, xpToNext(1));
+    expect(c.level).toBe(2);
+    expect(c.cur).toEqual(maxStats(c));
+    const s = newGame('P', 'bard');
+    const stored = createCharacter('R', 'wizard');
+    s.reserve.push(stored);
+    baseShareXp(s, 100);
+    expect(stored.xp).toBe(15);
   });
 
   it('weapons scale with stats by letter grade; accessories add stats', () => {

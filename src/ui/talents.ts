@@ -3,7 +3,7 @@ import { canLearn, hasTalent, learnTalent } from '../character';
 import { abilityCost } from '../combat';
 import { CLASSES } from '../data/classes';
 import { STATS } from '../data/stats';
-import { ABILITIES, coneCost, coneTalents, HEX, TALENTS, type TalentDef } from '../data/talents';
+import { ABILITIES, coneCost, coneTalents, HEX, type TalentDef } from '../data/talents';
 import type { Character, ClassId } from '../types';
 import { h, openSheet, toast } from './dom';
 
@@ -60,7 +60,6 @@ function node(app: App, c: Character, t: TalentDef, editable: boolean, refresh: 
     { class: `talent ${state}` },
     h('div', { class: 't-head' }, h('span', { class: 't-kind' }, t.kind === 'active' ? '⚡' : '🔸'), h('b', null, t.name), costTxt ? h('span', { class: 'cost' }, ` ${costTxt}`) : null),
     h('div', { class: 't-desc' }, t.desc + (ab?.scale ? ` Scales with ${STATS[ab.scale].name}.` : '')),
-    t.parent ? h('div', { class: 't-req' }, `↳ after ${TALENTS[t.parent].name}`) : null,
     owned
       ? h('div', { class: 't-state' }, '✓ Learned')
       : editable && chk.ok
@@ -74,7 +73,7 @@ function node(app: App, c: Character, t: TalentDef, editable: boolean, refresh: 
               }
             },
           }, `Learn (${chk.cost} pt${chk.cost! > 1 ? 's' : ''})`)
-        : h('div', { class: 't-state' }, t.parent && chk.reason?.includes(TALENTS[t.parent].name) ? '' : chk.reason ?? ''),
+        : h('div', { class: 't-state' }, chk.reason ?? ''),
   );
 }
 
@@ -89,7 +88,7 @@ export function openTalents(app: App, c: Character, editable: boolean, cone: Cla
     hexagon(c, cone, (next) => refresh(next)),
     h('div', { class: 'hex-legend muted small' }, 'Gold: your cone · Green: neighbours, 1 point · Orange: 2 points · Grey: opposite, forbidden. A cone opens from its centre talent.'),
     h('h3', { class: 'cone-title' }, `${CLASSES[cone].icon} ${CLASSES[cone].name}`, h('div', { class: 'muted small' }, costLabel(c.classId, cone))),
-    rings.map((list, i) => h('div', { class: 'ring' }, h('div', { class: 'ring-label' }, `Ring ${i + 1}`), h('div', { class: 'ring-nodes' }, list.map((t) => node(app, c, t, editable, () => refresh()))))),
+    rings.map((list, i) => h('div', { class: 'ring' }, h('div', { class: 'ring-label' }, i ? `Ring ${i + 1} · after any Ring ${i} talent` : `Ring ${i + 1}`), h('div', { class: 'ring-nodes' }, list.map((t) => node(app, c, t, editable, () => refresh()))))),
   );
   openSheet(`🌳 Talents · ${c.name}`, body, onBack);
 }

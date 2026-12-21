@@ -232,8 +232,10 @@
 > {0} punti l'uno
 < {0} point each
 > {0} punto l'uno
-< ↳ after {0}
-> ↳ dopo {0}
+< after any Ring {0} talent
+> dopo un talento qualsiasi dell'Anello {0}
+< Needs a Ring {0} talent
+> Serve un talento dell'Anello {0}
 < ✓ Learned
 > ✓ Imparato
 < {0} learned {1}!

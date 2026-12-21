@@ -170,8 +170,8 @@
 > Scala con {0}.
 < Talent cone
 > Cono dei talenti
-< 1 talent point every {0} levels. Each talent needs the one before it. ⚡ ability · 🔸 passive.
-> 1 punto talento ogni {0} livelli. Ogni talento richiede quello precedente. ⚡ abilità · 🔸 passivo.
+< 1 talent point every {0} levels. Each ring opens with any one talent of the ring before it. ⚡ ability · 🔸 passive.
+> 1 punto talento ogni {0} livelli. Ogni anello si apre con un talento qualsiasi dell'anello precedente. ⚡ abilità · 🔸 passivo.
 < Ring {0}
 > Anello {0}
 < from accessory
