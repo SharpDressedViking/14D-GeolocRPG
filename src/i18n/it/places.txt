@@ -96,9 +96,9 @@
 < Aperitivo That Became Dinner
 > Apericena
 < Half Pint
-> Piccola
+> Birra Piccola
 < Pint and a Moan
-> Media e Lamentele
+> Birra Media e Lamentele
 < Pub Quiz Night
 > Serata Quiz al Pub
 < Bread Basket (Free-ish)
