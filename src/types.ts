@@ -101,6 +101,8 @@ export interface Quest {
   pickupPoi?: Poi;
   dropPoi?: Poi;
   pickedUp?: boolean;
+  /** Local day a delivery place was last reported "not reachable" (once a day per quest). */
+  rerollDay?: string;
   // pestControl, bounty (any enemy, no enemyId), patrol (count/progress in metres)
   enemyId?: string;
   count?: number;
@@ -253,6 +255,8 @@ export interface StoryPlace {
   lon: number;
   name: string;
   poiId?: string;
+  /** Checked against the walkable ways (roads.ts): moved onto a street, or picked again if none is near. */
+  checked?: boolean;
 }
 
 export interface CampaignState {
@@ -277,8 +281,12 @@ export interface CampaignState {
   choices: Record<number, 'spare' | 'item'>;
   /** Act boss beaten, choice not made yet. */
   pendingChoice: number | null;
-  /** Story lines not read yet (shown in a card). */
-  unread: { title: string; lines: string[] } | null;
+  /** Story lines not read yet (shown in a card). `note`: a line along the way, OK just closes it. */
+  unread: { title: string; lines: string[]; note?: boolean } | null;
+  /** Local day the current step's place was last reported "not reachable" (once a day per objective). */
+  rerollDay?: string | null;
+  /** Places of the current step reported "not reachable", never picked again for it. */
+  rejected?: string[];
   /** Reply picked in the light dialogue, by key (flavour only). */
   replies: Record<string, number>;
 }

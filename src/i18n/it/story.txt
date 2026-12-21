@@ -29,8 +29,6 @@
 > Chiedi in Giro
 < Visit {0} different kinds of places and ask what they know about the Street Committee.
 > Visita {0} tipi diversi di luoghi e chiedi cosa sanno del Comitato di Quartiere.
-< Three places, three theories. The barista blames the council, the pharmacist blames the weather, the shopkeeper blames you.
-> Tre posti, tre teorie. Il barista dà la colpa al Comune, la farmacista al tempo, il negoziante a te.
 < They all agree on one thing: the signs appear after the Committee meets. Nobody has ever seen it meet.
 > Su una cosa sono tutti d'accordo: i cartelli compaiono dopo le riunioni del Comitato. Nessuno l'ha mai visto riunirsi.
 < Follow the Signs
@@ -53,8 +51,6 @@
 > Quello dei Cartelli sta attaccando cartelli presso {0} proprio adesso. Coglilo sul fatto.
 < The Sign Guy drops his sticker gun. "I only print them! The Chair sends me the list!"
 > Quello dei Cartelli lascia cadere lo sparapunti. "Io li stampo e basta! È il Presidente che mi manda la lista!"
-< The list has tonight's date, a time and a place. Under "Agenda": you.
-> Sulla lista c'è la data di stasera, un orario e un luogo. Alla voce "Ordine del giorno": tu.
 < Extraordinary Meeting of the Street Committee
 > Riunione Straordinaria del Comitato di Quartiere
 < The Street Committee meets at {0}. Two rounds of members, then the Chair. No rest in between.
@@ -73,8 +69,6 @@
 > Ti metti in tasca il campanello. Senza, il Comitato non tornerà mai più all'ordine.
 < The trail goes cold. Every clue on the street was printed this morning, and you have followed them all.
 > La pista si raffredda. Ogni indizio per strada è stato stampato stamattina, e li hai seguiti tutti.
-< The Committee only prints at night. Tomorrow morning a fresh batch of OUT OF ORDER signs will be out, still warm: then you can pick up the trail again.
-> Il Comitato stampa solo di notte. Domattina ci sarà un nuovo lotto di cartelli GUASTO, ancora caldi: allora potrai riprendere la pista.
 
 < a place near your Base
 > un luogo vicino alla tua Base
@@ -100,8 +94,6 @@
 > 📣 Tappa della storia completata: {0}. +{1} monete, +{2} XP.
 < Next: {0}, from tomorrow.
 > Prossima: {0}, da domani.
-< Next: {0}. You can take it on today.
-> Prossima: {0}. Puoi affrontarla già oggi.
 < Set up a Base to swap them in.
 > Allestisci una Base per scambiarlo.
 < {0} waits at your Base (party full).
@@ -172,3 +164,59 @@
 > Prendilo
 < {0} · {1} away
 > {0} · a {1}
+
+# Per-step texts (21/12): what each place says while asking around, each step's reason to stop for the day
+< Three places, three theories, zero answers.
+> Tre posti, tre teorie, zero risposte.
+< The list has a date, a time and a place. Under "Agenda": you.
+> Sulla lista c'è una data, un orario e un luogo. Alla voce "Ordine del giorno": tu.
+< The barista polishes the same glass for a full minute. "The Committee? It's the council's fault. It's always the council's fault."
+> Il barista lucida lo stesso bicchiere per un minuto intero. "Il Comitato? È colpa del Comune. È sempre colpa del Comune."
+< The pharmacist lowers her voice. "Signs like that appear when the weather turns. Like headaches. Take one of these twice a day."
+> La farmacista abbassa la voce. "Cartelli così spuntano quando cambia il tempo. Come il mal di testa. Prenda una di queste due volte al giorno."
+< The shopkeeper looks you up and down. "Everything was working fine until people started asking questions. People like you."
+> Il negoziante ti squadra da capo a piedi. "Funzionava tutto finché la gente non ha cominciato a fare domande. Gente come te."
+< The hardware man taps a roll of tape. "Somebody buys a hundred of these every week. Pays cash. Never smiles."
+> Il ferramenta picchietta su un rotolo di nastro adesivo. "Qualcuno ne compra cento a settimana. Paga in contanti. Non sorride mai."
+< A clerk behind the glass stamps a form without looking up. "Committee matters are handled by the Committee. Next!"
+> Un impiegato dietro il vetro timbra un modulo senza alzare lo sguardo. "Le questioni del Comitato le gestisce il Comitato. Avanti il prossimo!"
+< A commuter at the stop sighs. "Out of order since Tuesday. Or since forever. Hard to tell the difference."
+> Un pendolare alla fermata sospira. "Guasto da martedì. O da sempre. Difficile vedere la differenza."
+< Word travels fast. By the time you leave the counter, every shop in the area knows a stranger is asking about the Committee.
+> Le voci corrono. Prima ancora che tu lasci lo sportello, ogni negozio della zona sa che uno sconosciuto fa domande sul Comitato.
+< Asking around now would only get you shrugs. Let things cool down overnight: tomorrow you are just another customer again.
+> Chiedere in giro adesso ti farebbe guadagnare solo alzate di spalle. Lascia raffreddare le acque per stanotte: domani sarai di nuovo un cliente qualunque.
+< One by one, the shutters on the street come down, as if somebody had given a signal. Nobody else will talk to you today.
+> Una dopo l'altra, le serrande della via si abbassano, come a un segnale. Oggi nessun altro ti parlerà.
+< Tomorrow morning the new signs will be out on the pavement. Signs can't refuse to answer: follow those instead.
+> Domattina i nuovi cartelli saranno sul marciapiede. I cartelli non possono rifiutarsi di rispondere: segui quelli.
+< The Committee only prints at night. Tomorrow morning a fresh batch of OUT OF ORDER signs will be out, still warm, and so will the people who carry them.
+> Il Comitato stampa solo di notte. Domattina uscirà un nuovo lotto di cartelli GUASTO, ancora caldi, e con loro la gente che li porta in giro.
+< Word reaches the Sign Guy that someone is collecting his signs. He packs up his sticker gun and goes home to sulk.
+> A Quello dei Cartelli arriva voce che qualcuno sta collezionando i suoi cartelli. Rimette via lo sparapunti e torna a casa a tenere il muso.
+< He can never stay away from a blank wall for long. Tomorrow he will be back at work, and you will be waiting.
+> Non riesce mai a stare lontano a lungo da un muro libero. Domani tornerà al lavoro, e tu lo starai aspettando.
+< The Extraordinary Meeting is convened, but the bylaws are clear: no meeting can be held on the same day it is called.
+> La Riunione Straordinaria è convocata, ma lo statuto è chiaro: nessuna riunione può tenersi il giorno stesso della convocazione.
+< Quorum, minutes, a seconded motion. Rules are rules, even for the people who break everything. Tomorrow, the Chair will be waiting.
+> Numero legale, verbale, mozione appoggiata. Le regole sono regole, anche per chi rompe tutto. Domani il Presidente ti aspetterà.
+< The streets have said all they will say today.
+> Per oggi la strada ha detto tutto quello che aveva da dire.
+< The Committee only prints at night. Tomorrow morning a fresh batch of OUT OF ORDER signs will be out: then you can pick up the trail again.
+> Il Comitato stampa solo di notte. Domattina uscirà un nuovo lotto di cartelli GUASTO: allora potrai riprendere la pista.
+< Next: {0}.
+> Prossima: {0}.
+< Ask Around · {0}
+> Chiedi in Giro · {0}
+< 📣 Story place moved: {0}.
+> 📣 Luogo della storia spostato: {0}.
+< 📣 New place: {0}.
+> 📣 Nuovo luogo: {0}.
+< 🚧 Not reachable
+> 🚧 Non raggiungibile
+< Not reachable? You can move this place once a day: try again tomorrow.
+> Non raggiungibile? Puoi spostare questo luogo una volta al giorno: riprova domani.
+< New place: {0}.
+> Nuovo luogo: {0}.
+< No other place nearby to switch to.
+> Nessun altro luogo qui vicino con cui sostituirlo.

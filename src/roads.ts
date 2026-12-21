@@ -50,6 +50,7 @@ interface Seg { ax: number; ay: number; bx: number; by: number }
 
 export class RoadIndex {
   private cells = new Map<string, Seg[]>();
+  private all: Seg[] = [];
   private lat0: number;
   private lon0: number;
   private kx: number;
@@ -66,6 +67,7 @@ export class RoadIndex {
         const [ax, ay] = this.xy(l[i], l[i + 1]);
         const [bx, by] = this.xy(l[i + 2], l[i + 3]);
         const s = { ax, ay, bx, by };
+        this.all.push(s);
         const c = ROADS.cell;
         const pad = ROADS.offroad + 2;
         for (let cx = Math.floor((Math.min(ax, bx) - pad) / c); cx <= Math.floor((Math.max(ax, bx) + pad) / c); cx++) {
@@ -120,6 +122,29 @@ export class RoadIndex {
     };
   }
 
+  /**
+   * A random point on a walkable way between `min` and `max` metres from `from` (story spots, user 21/12:
+   * they must be reachable). Longer segments are likelier, so points spread evenly along the network.
+   */
+  randomPoint(from: { lat: number; lon: number }, min: number, max: number, rng: () => number = Math.random): { lat: number; lon: number } | null {
+    const [fx, fy] = this.xy(from.lat, from.lon);
+    const pts: [number, number][] = [];
+    for (const s of this.all) {
+      const len = Math.hypot(s.bx - s.ax, s.by - s.ay);
+      const n = Math.max(1, Math.round(len / 20)); // a sample every ~20 m
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.5) / n;
+        const x = s.ax + t * (s.bx - s.ax);
+        const y = s.ay + t * (s.by - s.ay);
+        const d = Math.hypot(x - fx, y - fy);
+        if (d >= min && d <= max) pts.push([x, y]);
+      }
+    }
+    if (!pts.length) return null;
+    const [x, y] = pts[Math.floor(rng() * pts.length)];
+    return { lat: this.lat0 + y / this.ky, lon: this.lon0 + x / this.kx };
+  }
+
   /** True when p is on (or close enough to) a walkable way. */
   walkable(p: { lat: number; lon: number }): boolean {
     const n = this.nearest(p);
@@ -150,6 +175,22 @@ function usable(d: { center: { lat: number; lon: number } }, at: { lat: number; 
 export function roadsNear(at: { lat: number; lon: number }): RoadIndex | null {
   if (index && distance(index.center, at) < ROADS.radius - 250) return index;
   return null;
+}
+
+/**
+ * The road index if it covers `p` well enough to tell whether a walkable way is near it (story places,
+ * which can be up to 1 km from the player). Null = unknown, don't judge.
+ */
+export function roadsCovering(p: { lat: number; lon: number }): RoadIndex | null {
+  return index && index.segments > 0 && distance(index.center, p) < ROADS.radius - 60 ? index : null;
+}
+
+/** True only when the ways around `p` are known and none is within `reach` metres (a field, a fenced yard). */
+export function knownOffStreet(p: { lat: number; lon: number }, reach = 60): boolean {
+  const idx = roadsCovering(p);
+  if (!idx) return false;
+  const n = idx.nearest(p);
+  return !n || n.dist > reach;
 }
 
 /** Test hook. */

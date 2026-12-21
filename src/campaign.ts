@@ -15,6 +15,7 @@ import type { GameState, PlaceType, Poi, StoryPlace, Zone } from './types';
 import { distance, formatDistance, offset, pick, rand } from './util';
 import { localDay } from './walk';
 import { cellOf } from './zones';
+import { roadsCovering, type RoadIndex } from './roads';
 
 /**
  * Main quest campaign "Out of Order": data in data/campaign.ts.
@@ -98,10 +99,35 @@ export function startStep(s: GameState, ctx: { pos: { lat: number; lon: number }
   c.visited = [];
   c.place = null;
   c.zone = null;
+  c.rerollDay = null;
+  c.rejected = [];
   ensurePlace(s, ctx.pos, ctx.pois);
   s.tracked = 'story'; // a started step becomes the active mission (src/tracking.ts)
   addLog(s, `📣 Story: ${currentStep(s)!.title}.`);
   return true;
+}
+
+/**
+ * Steps after the first of an act start by themselves (user, 21/12: no "Start" button, tracked at once):
+ * right after the previous one when the day allows it, else the next day. The objective joins the card
+ * being read, or gets its own. The first step of an act keeps its light dialogue and is started by hand.
+ */
+export function autoStartStory(s: GameState, ctx: { pos: { lat: number; lon: number } | null; pois: Poi[] }, now = Date.now()): boolean {
+  const c = s.campaign;
+  if (c.step === 0 || storyStatus(s, now).kind !== 'ready') return false;
+  if (!startStep(s, ctx, undefined, now)) return false;
+  const step = currentStep(s)!;
+  const objective = stepText(s);
+  if (c.unread && !c.unread.note) c.unread.lines.push(objective);
+  else c.unread = { title: step.title, lines: [...(c.unread?.lines ?? []), objective], note: true };
+  return true;
+}
+
+/** Why the story waits for tomorrow: the reason of the day's last step (each step has its own). */
+export function pauseLines(s: GameState): string[] {
+  const act = currentAct(s);
+  if (!act) return [];
+  return act.steps[s.campaign.step - 1]?.pause ?? act.pause;
 }
 
 /** Centre for story places: the Base, or the player when there is no Base. */
@@ -122,26 +148,147 @@ export function ensurePlace(s: GameState, pos: { lat: number; lon: number } | nu
   if (!centre) return false;
   const near = pois.filter((p) => p.type !== 'hostile' && distance(centre, p) <= STORY_RADIUS);
   if (!near.length && !poisReady) return false; // wait for places to load
-  c.place = pickStoryPlace(centre, near, step.place.primary, step.place.secondary);
+  c.place = anchorStoryPlace(step, pickStoryPlace(centre, near, step.place.primary, step.place.secondary, { exclude: c.rejected }));
   if (step.kind === 'zone') c.zone = makeStoryZone(s, step, c.place);
   return true;
 }
 
-export function pickStoryPlace(centre: { lat: number; lon: number }, near: Poi[], primary: PlaceType, secondary: PlaceType): StoryPlace {
+/** How far a walkable way may be from a story place for it to count as reachable (metres). */
+export const REACH = 60;
+
+/** null = no road data there (can't tell), else whether a walkable way is within REACH. */
+function reachable(p: { lat: number; lon: number }, roads: (p: { lat: number; lon: number }) => RoadIndex | null): boolean | null {
+  const idx = roads(p);
+  if (!idx) return null;
+  const n = idx.nearest(p);
+  return !!n && n.dist <= REACH;
+}
+
+export interface PickOpts {
+  /** Poi ids not to pick (reported "not reachable"). */
+  exclude?: string[];
+  /** A spot must be at least this far from here (the spot reported "not reachable"). */
+  awayFrom?: { lat: number; lon: number } | null;
+  /** Road lookup (tests). */
+  roads?: (p: { lat: number; lon: number }) => RoadIndex | null;
+}
+
+/**
+ * A story place: a real place of the preferred kind, then the fallback, then any; with none, a spot.
+ * Places known to be away from any street or path (roads.ts) are skipped (user, 21/12: a step spawned in a field).
+ */
+export function pickStoryPlace(centre: { lat: number; lon: number }, near: Poi[], primary: PlaceType, secondary: PlaceType, opts: PickOpts = {}): StoryPlace {
+  const roads = opts.roads ?? roadsCovering;
+  const ok = near.filter((p) => !opts.exclude?.includes(p.id) && reachable(p, roads) !== false);
   // Not right on the doorstep when there is a choice: a story step should take a short walk.
   const pickFrom = (list: Poi[]) => {
     const away = list.filter((p) => distance(centre, p) >= 100);
     return pick(away.length ? away : list);
   };
   for (const t of [primary, secondary]) {
-    const list = near.filter((p) => p.type === t);
+    const list = ok.filter((p) => p.type === t);
     if (list.length) return asPlace(pickFrom(list));
   }
-  if (near.length) return asPlace(pickFrom(near));
+  if (ok.length) return asPlace(pickFrom(ok));
+  return storySpot(centre, roads, opts.awayFrom);
+}
+
+/** A spot 250-600 m from the centre, on a street or path when the ways there are known. */
+function storySpot(centre: { lat: number; lon: number }, roads: (p: { lat: number; lon: number }) => RoadIndex | null, awayFrom?: { lat: number; lon: number } | null): StoryPlace {
+  const idx = roads(centre);
+  const onWay = idx?.randomPoint(centre, 250, 600, rand);
+  if (onWay) return { ...onWay, name: 'a quiet corner near your Base', checked: true };
+  let fallback: StoryPlace | null = null;
+  for (let i = 0; i < 30; i++) {
+    const d = 250 + rand() * 350;
+    const a = rand() * 2 * Math.PI;
+    const at = offset(centre, d * Math.cos(a), d * Math.sin(a));
+    if (awayFrom && distance(at, awayFrom) < 150) continue;
+    const idx = roads(at);
+    if (!idx) {
+      fallback ??= { ...at, name: 'a quiet corner near your Base' };
+      continue;
+    }
+    const n = idx.nearest(at);
+    if (n && n.dist <= REACH) return { lat: n.lat, lon: n.lon, name: 'a quiet corner near your Base', checked: true };
+  }
+  if (fallback) return fallback;
   const d = 250 + rand() * 350;
   const a = rand() * 2 * Math.PI;
-  const at = offset(centre, d * Math.cos(a), d * Math.sin(a));
-  return { ...at, name: 'a quiet corner near your Base' };
+  return { ...offset(centre, d * Math.cos(a), d * Math.sin(a)), name: 'a quiet corner near your Base' };
+}
+
+/**
+ * Fight and zone places are met on the street in front of the place: the marker moves onto the nearest
+ * walkable way when the place itself (a building, a park) is off it.
+ */
+function anchorStoryPlace(step: StoryStep, p: StoryPlace, roads: (p: { lat: number; lon: number }) => RoadIndex | null = roadsCovering): StoryPlace {
+  if (p.checked || (p.poiId && step.kind === 'visit')) {
+    if (p.poiId && step.kind === 'visit' && roads(p)) p.checked = true;
+    return p;
+  }
+  const idx = roads(p);
+  if (!idx) return p;
+  const n = idx.nearest(p);
+  if (n && n.dist <= REACH) {
+    if (n.dist > 8) { p.lat = n.lat; p.lon = n.lon; }
+    p.checked = true;
+  }
+  return p;
+}
+
+/**
+ * Once the ways around a story place are known (they load around the player), a place picked
+ * without them is checked: moved onto the street, or picked again if nothing walkable is near.
+ * A story zone mid-run is left alone. Returns true when the place changed.
+ */
+export function checkStoryPlace(s: GameState, pos: { lat: number; lon: number } | null, pois: Poi[], roads: (p: { lat: number; lon: number }) => RoadIndex | null = roadsCovering): boolean {
+  const c = s.campaign;
+  const step = currentStep(s);
+  const p = c.place;
+  if (!c.started || !step?.place || !p || p.checked || (c.zone && c.zone.wave > 0)) return false;
+  const ok = reachable(p, roads);
+  if (ok === null) return false;
+  if (ok) {
+    const before = `${p.lat},${p.lon}`;
+    anchorStoryPlace(step, p, roads);
+    p.checked = true;
+    if (`${p.lat},${p.lon}` === before) return false;
+    if (c.zone) { c.zone.lat = p.lat; c.zone.lon = p.lon; }
+    return true;
+  }
+  return movePlace(s, pos, pois, roads);
+}
+
+/** Picks the current step's place again, somewhere else (not necessarily closer). */
+function movePlace(s: GameState, pos: { lat: number; lon: number } | null, pois: Poi[], roads: (p: { lat: number; lon: number }) => RoadIndex | null): boolean {
+  const c = s.campaign;
+  const step = currentStep(s);
+  const centre = storyCentre(s, pos);
+  if (!step?.place || !c.place || !centre) return false;
+  const old = c.place;
+  c.rejected = [...(c.rejected ?? []), ...(old.poiId ? [old.poiId] : [])];
+  const near = pois.filter((p) => p.type !== 'hostile' && distance(centre, p) <= STORY_RADIUS);
+  const next = pickStoryPlace(centre, near, step.place.primary, step.place.secondary, { exclude: c.rejected, awayFrom: old.poiId ? null : old, roads });
+  c.place = anchorStoryPlace(step, next, roads);
+  if (step.kind === 'zone') c.zone = makeStoryZone(s, step, c.place);
+  return true;
+}
+
+/** "Not reachable" can be used on the current step's place: once a day per objective (user, 21/12). */
+export function canReportPlace(s: GameState, now = Date.now()): boolean {
+  const c = s.campaign;
+  const step = currentStep(s);
+  return c.started && !!c.place && !!step?.place && c.rerollDay !== localDay(now) && !(c.zone && c.zone.wave > 0);
+}
+
+/** The player reports the story place as not reachable: a new one is picked, somewhere else. */
+export function reportPlaceUnreachable(s: GameState, ctx: { pos: { lat: number; lon: number } | null; pois: Poi[] }, now = Date.now(), roads: (p: { lat: number; lon: number }) => RoadIndex | null = roadsCovering): boolean {
+  if (!canReportPlace(s, now)) return false;
+  if (!movePlace(s, ctx.pos, ctx.pois, roads)) return false;
+  s.campaign.rerollDay = localDay(now);
+  addLog(s, `📣 Story place moved: ${s.campaign.place!.name}.`);
+  return true;
 }
 
 function asPlace(p: Poi): StoryPlace {
@@ -183,7 +330,14 @@ export function storyOnVisit(s: GameState, poi: Poi, now = Date.now()): string[]
   if (step.kind === 'visit' && c.place?.poiId === poi.id) return completeStep(s, now);
   if (step.kind === 'errands' && !c.visited.includes(poi.type)) {
     c.visited.push(poi.type);
-    if (c.visited.length >= step.count!) return completeStep(s, now);
+    const heard = step.askLines?.[poi.type];
+    if (c.visited.length >= step.count!) {
+      const msgs = completeStep(s, now);
+      if (heard && c.unread) c.unread.lines.unshift(heard);
+      return msgs;
+    }
+    // What they say there, in a popup (user, 21/12: the counter alone said nothing).
+    if (heard) c.unread = { title: `${step.title} · ${c.visited.length}/${step.count}`, lines: [`${poi.name}:`, heard], note: true };
     return [`📣 ${step.title}: ${c.visited.length}/${step.count} (${PLACES[poi.type].name}).`];
   }
   return [];
@@ -271,6 +425,8 @@ export function completeStep(s: GameState, now = Date.now()): string[] {
   c.visited = [];
   c.place = null;
   c.zone = null;
+  c.rerollDay = null;
+  c.rejected = [];
   c.step += 1;
   if (last) {
     c.pendingChoice = c.act;
@@ -280,8 +436,8 @@ export function completeStep(s: GameState, now = Date.now()): string[] {
     c.unread = {
       title: `✔ ${step.title}`,
       lines: today >= STEPS_PER_DAY
-        ? [...step.outro, ...act.pause, `Next: ${next}, from tomorrow.`]
-        : [...step.outro, `Next: ${next}. You can take it on today.`],
+        ? [...step.outro, ...(step.pause ?? act.pause), `Next: ${next}, from tomorrow.`]
+        : [...step.outro, `Next: ${next}.`],
     };
   }
   addLog(s, msgs[0]);
@@ -336,6 +492,7 @@ export function storyOnBaseMoved(s: GameState): void {
   c.visited = [];
   c.place = null;
   c.zone = null;
+  c.rejected = [];
 }
 
 /** Ids of companions storable at the Base (the player can't be). */

@@ -11,7 +11,7 @@ import { ensureRoads } from './roads';
 import { removeSpawn, SPAWN, updateSpawns, wanderSpawns } from './spawns';
 import type { GameState, Poi, Spawn, Zone } from './types';
 import { abandonZone, findZone, openChest, updateZones, zoneWave } from './zones';
-import { completeStep, ensurePlace, storyFightReady, storyFightSpecs, storyOnBattleWon, storyOnPosition, storyOnVisit, storyOnWalked, storyZoneWave, storyZoneWaves } from './campaign';
+import { autoStartStory, checkStoryPlace, completeStep, ensurePlace, storyFightReady, storyFightSpecs, storyOnBattleWon, storyOnPosition, storyOnVisit, storyOnWalked, storyZoneWave, storyZoneWaves } from './campaign';
 import { openStory, openStoryCard } from './ui/story';
 import { guideOnBattleWon, guideOnZoneCleared, guidePlaceIds, guideTick, guideZoneWave, GUIDE } from './guide';
 import { guideCardOpen, openGuideCard } from './ui/guide';
@@ -104,6 +104,7 @@ export class App {
     this.renderAll();
     // A quest reward popup not closed before the app was closed.
     if (hasRewardCard(this)) openRewardCard(this);
+    else if (this.s.campaign.unread) openStoryCard(this);
   }
 
   // ---------- mode: real GPS vs debug simulation ----------
@@ -375,11 +376,16 @@ export class App {
       this.dirty = true;
       this.renderZones();
     }
-    // A started story step fixes its place once places are known (around the Base).
-    if (ensurePlace(this.s, this.pos, this.pois, ready)) {
-      this.dirty = true;
-      this.renderStory();
-      this.renderZones();
+    // Story steps after the first start by themselves (also on a new day), with a card for the objective.
+    if (!this.battle && !isHumiliated(this.s) && autoStartStory(this.s, { pos: this.pos, pois: this.pois })) {
+      this.storyPlaceMoved();
+      this.renderHud();
+      this.showStoryCard();
+    }
+    // A started story step fixes its place once places are known (around the Base), then checks it
+    // is near a street or path once the ways there are loaded.
+    if (ensurePlace(this.s, this.pos, this.pois, ready) || (ready && checkStoryPlace(this.s, this.pos, this.pois))) {
+      this.storyPlaceMoved();
     }
     this.guide(ready);
   }
@@ -409,18 +415,29 @@ export class App {
     return true;
   }
 
+  /** The story place or step changed: redraw its marker / zone and save. */
+  storyPlaceMoved(): void {
+    this.dirty = true;
+    this.renderStory();
+    this.renderZones();
+  }
+
+  /** Opens the unread story card, unless a fight runs or a quest reward card is showing (it opens after that one). */
+  showStoryCard(): void {
+    if (!this.s.campaign.unread || this.battle) return;
+    if (hasRewardCard(this) && sheetOpen()) return;
+    this.flush(true);
+    openStoryCard(this);
+  }
+
   /** Story progress messages; a finished step opens its card (outro, or the boss choice). */
   storyNews(msgs: string[]): void {
     for (const m of msgs) toast(m, 4000);
-    if (msgs.length) {
-      this.dirty = true;
-      this.renderStory();
-      this.renderZones();
-    }
-    if (msgs.length && this.s.campaign.unread && !this.battle) {
-      this.flush(true);
-      openStoryCard(this);
-    }
+    if (!msgs.length) return;
+    // The next step starts by itself when the day allows it: its objective joins the outro card.
+    if (!this.battle) autoStartStory(this.s, { pos: this.pos, pois: this.pois });
+    this.storyPlaceMoved();
+    this.showStoryCard();
   }
 
   /** Tap on a story marker: the mini-boss fight when in reach, the story panel otherwise. */
@@ -585,6 +602,7 @@ export class App {
       abandonZone(this.s, z);
       if (b.walkedAway && !z.story && !z.tutorial) z.lost = true;
     }
+    if (b.outcome === 'win') autoStartStory(this.s, { pos: this.pos, pois: this.pois });
     this.flush(true);
     this.renderAll();
     if (this.s.campaign.unread) openStoryCard(this);

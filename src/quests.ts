@@ -11,6 +11,7 @@ import { EPITHETS, FIRST_NAMES } from './data/text';
 import { DROP_POOL, gearLabel, grantGear, makeGear, rollCascade } from './gear';
 import { maxCompanions, party } from './state';
 import type { ClassId, GameState, PlaceType, Poi, Quest, QuestBonus, QuestKind } from './types';
+import { knownOffStreet } from './roads';
 import { distance, formatDistance, pick, randInt, shuffle, uid } from './util';
 
 const ERRAND_TYPES: PlaceType[] = ['tavern', 'emporium', 'alchemist', 'armorer', 'travel', 'guild'];
@@ -30,8 +31,10 @@ export function makeQuest(kind: QuestKind, from: Poi, pois: Poi[], level: number
   const others = pois.filter((p) => p.id !== from.id && p.type !== 'hostile');
   switch (kind) {
     case 'delivery': {
-      if (others.length < 2) return null;
-      const [a, b] = shuffle(others);
+      // Places known to be away from any street or path are left out (user, 21/12).
+      const reachable = others.filter((p) => !knownOffStreet(p));
+      if (reachable.length < 2) return null;
+      const [a, b] = shuffle(reachable);
       const metres = distance(from, a) + distance(a, b);
       const r = rewardFor(metres, level);
       return {
@@ -93,6 +96,34 @@ export function makeQuest(kind: QuestKind, from: Poi, pois: Poi[], level: number
       };
     }
   }
+}
+
+/** A delivery whose next place can be reported "not reachable" today (once a day per quest, user 21/12). */
+export function canReportDelivery(q: Quest, day: string): boolean {
+  return q.kind === 'delivery' && !q.done && !q.tutorial && !!q.pickupPoi && !!q.dropPoi && q.rerollDay !== day;
+}
+
+/**
+ * The delivery's next place (pickup, or drop-off once picked up) can't be reached: another one is picked,
+ * of the same kind when possible, not necessarily closer. The reward stays the same.
+ */
+export function reportDeliveryUnreachable(q: Quest, pois: Poi[], day: string, ok: (p: Poi) => boolean = () => true): Poi | null {
+  if (!canReportDelivery(q, day)) return null;
+  const old = q.pickedUp ? q.dropPoi! : q.pickupPoi!;
+  const other = q.pickedUp ? q.pickupPoi! : q.dropPoi!;
+  const pool = pois.filter((p) => p.type !== 'hostile' && p.id !== old.id && p.id !== other.id && ok(p));
+  const same = pool.filter((p) => p.type === old.type);
+  const list = same.length ? same : pool;
+  if (!list.length) return null;
+  // Not further than the old place from the other end, when there is a choice: the reward was set for that walk.
+  const limit = Math.max(400, distance(other, old) * 1.5);
+  const fair = list.filter((p) => distance(other, p) <= limit);
+  const next = pick(fair.length ? fair : list);
+  if (q.pickedUp) q.dropPoi = next;
+  else q.pickupPoi = next;
+  q.text = deliveryText(q.pickupPoi!, q.dropPoi!);
+  q.rerollDay = day;
+  return next;
 }
 
 function deliveryText(a: Poi, b: Poi): string {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  chooseEnding, completeStep, currentStep, pickStoryPlace, startStep, storyFightReady, storyFightSpecs,
+  autoStartStory, checkStoryPlace, chooseEnding, completeStep, pauseLines, reportPlaceUnreachable, canReportPlace, currentStep, pickStoryPlace, startStep, storyFightReady, storyFightSpecs,
   resetStoryDay, stepsDoneToday, storyOnBattleWon, storyOnVisit, storyOnWalked, storyStatus, storyZoneWave,
 } from '../src/campaign';
 import { placeBase, storeCompanion, swapCompanion, takeCompanion } from '../src/base';
@@ -15,6 +15,7 @@ import type { GameState, Poi } from '../src/types';
 import { distance, offset } from '../src/util';
 import { findZone, updateZones } from '../src/zones';
 import { autoplay } from './bot';
+import { RoadIndex } from '../src/roads';
 
 const HOME = { lat: 45.4642, lon: 9.19 };
 const DAY1 = new Date(2026, 11, 21, 10, 0).getTime();
@@ -80,7 +81,7 @@ describe('campaign', () => {
     expect(startStep(s, ctx, undefined, DAY1 + 1800_000)).toBe(true);
     finishStep(s, DAY1 + 1800_000);
     expect(s.campaign.step).toBe(2);
-    expect(s.campaign.unread?.lines).toContain(ACTS[0].pause[0]);
+    expect(s.campaign.unread?.lines).toContain(ACTS[0].steps[1].pause![0]); // the step's own reason
     expect(storyStatus(s, DAY1 + 3600_000).kind).toBe('tomorrow');
     expect(startStep(s, ctx, undefined, DAY1 + 3600_000)).toBe(false);
     expect(storyStatus(s, DAY1 + DAY).kind).toBe('ready');
@@ -268,5 +269,89 @@ describe('story day counter', () => {
     expect(stepsDoneToday(s)).toBe(1);
     resetStoryDay(s);
     expect(stepsDoneToday(s)).toBe(0);
+  });
+
+  it('every step but the last has its own reason to stop, shown only at the daily limit', () => {
+    const pauses = ACTS[0].steps.slice(0, -1).map((st) => st.pause?.join(' '));
+    expect(pauses.every(Boolean)).toBe(true);
+    expect(new Set(pauses).size).toBe(pauses.length);
+    const s = game();
+    startStep(s, ctx, 0, DAY1);
+    finishStep(s, DAY1);
+    expect(s.campaign.unread!.lines.join(' ')).not.toContain(ACTS[0].steps[0].pause![0]);
+    s.campaign.unread = null;
+    expect(autoStartStory(s, ctx, DAY1)).toBe(true);
+    finishStep(s, DAY1);
+    expect(storyStatus(s, DAY1).kind).toBe('tomorrow');
+    expect(pauseLines(s)).toEqual(ACTS[0].steps[1].pause);
+  });
+
+  it('steps after the first start by themselves, with the objective in a card', () => {
+    const s = game();
+    expect(autoStartStory(s, ctx, DAY1)).toBe(false); // the act's first step waits for its dialogue
+    startStep(s, ctx, 0, DAY1);
+    finishStep(s, DAY1);
+    s.tracked = null;
+    expect(autoStartStory(s, ctx, DAY1)).toBe(true);
+    expect(s.campaign.started).toBe(true);
+    expect(s.tracked).toBe('story');
+    expect(s.campaign.unread!.lines.at(-1)).toContain('different kinds of places');
+    finishStep(s, DAY1);
+    s.campaign.unread = null;
+    expect(autoStartStory(s, ctx, DAY1 + 3600_000)).toBe(false); // daily limit
+    expect(autoStartStory(s, ctx, DAY1 + DAY)).toBe(true); // next day
+    expect(s.campaign.unread!.note).toBe(true);
+    expect(currentStep(s)!.kind).toBe('walk');
+  });
+
+  it('asking around shows what each kind of place says', () => {
+    const s = game();
+    startStep(s, ctx, 0, DAY1);
+    finishStep(s, DAY1);
+    s.campaign.unread = null;
+    autoStartStory(s, ctx, DAY1);
+    s.campaign.unread = null;
+    storyOnVisit(s, POIS[0], DAY1);
+    expect(s.campaign.unread!.note).toBe(true);
+    expect(s.campaign.unread!.lines).toContain(ACTS[0].steps[1].askLines!.guild);
+    storyOnVisit(s, POIS[3], DAY1);
+    storyOnVisit(s, POIS[4], DAY1);
+    expect(s.campaign.step).toBe(2);
+    expect(s.campaign.unread!.lines[0]).toBe(ACTS[0].steps[1].askLines!.travel);
+  });
+
+  it('story places avoid spots away from streets, and can be reported once a day', () => {
+    // one street running east-west 50 m north of home; everything south of it is a field
+    const line = [offset(HOME, 50, -2000), offset(HOME, 50, 2000)].flatMap((p) => [p.lat, p.lon]);
+    const idx = new RoadIndex(HOME, [line]);
+    const roads = () => idx;
+    for (let i = 0; i < 20; i++) {
+      const spot = pickStoryPlace(HOME, [], 'guild', 'tavern', { roads });
+      expect(Math.abs(distance(spot, offset(HOME, 50, 0)) - distance(spot, HOME))).toBeLessThan(400);
+      expect(idx.nearest(spot)!.dist).toBeLessThan(1);
+    }
+    const onStreet = poi('onStreet', 'travel', 60, 300);
+    const inField = poi('inField', 'travel', -400, 0);
+    for (let i = 0; i < 10; i++) expect(pickStoryPlace(HOME, [onStreet, inField], 'travel', 'emporium', { roads }).poiId).toBe('onStreet');
+
+    // a Sign Guy place picked without road data is checked later and moved onto the street
+    const s = game();
+    s.campaign.act = 0;
+    s.campaign.step = 4; // The Sign Guy (fight)
+    s.campaign.lastDoneDay = null;
+    const pois = [poi('stopBack', 'travel', 80, 200)];
+    startStep(s, { pos: HOME, pois }, undefined, DAY1);
+    expect(s.campaign.place!.poiId).toBe('stopBack');
+    expect(checkStoryPlace(s, HOME, pois, roads)).toBe(true);
+    expect(idx.nearest(s.campaign.place!)!.dist).toBeLessThan(1);
+
+    // "not reachable": somewhere else, once a day
+    const more = [...pois, poi('shopX', 'emporium', 50, -300)];
+    expect(canReportPlace(s, DAY1)).toBe(true);
+    expect(reportPlaceUnreachable(s, { pos: HOME, pois: more }, DAY1, roads)).toBe(true);
+    expect(s.campaign.place!.poiId).toBe('shopX');
+    expect(canReportPlace(s, DAY1 + 3600_000)).toBe(false);
+    expect(reportPlaceUnreachable(s, { pos: HOME, pois: more }, DAY1 + 3600_000, roads)).toBe(false);
+    expect(canReportPlace(s, DAY1 + DAY)).toBe(true);
   });
 });

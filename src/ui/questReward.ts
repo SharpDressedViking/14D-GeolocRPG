@@ -16,6 +16,8 @@ export function openRewardCard(app: App, back?: () => void): void {
     app.s.rewardCards = [];
     app.changed();
   };
+  // A story card that arrived meanwhile (e.g. the errand at the same place) opens next.
+  const after = () => (app.s.campaign.unread ? app.showStoryCard() : back?.());
   const body = h('div', { class: 'place reward' },
     ...cards.map((c) =>
       h('div', { class: 'quest-card reward-card' },
@@ -30,8 +32,8 @@ export function openRewardCard(app: App, back?: () => void): void {
         ...c.levelUps.map((l) => h('p', { class: 'reward-level' }, `🌟 ${l}`)),
       ),
     ),
-    h('button', { class: 'btn primary', onclick: () => { closeSheet(); done(); back?.(); } }, 'Collect'),
+    h('button', { class: 'btn primary', onclick: () => { closeSheet(); done(); after(); } }, 'Collect'),
   );
   navigator.vibrate?.(80);
-  openSheet(cards.length > 1 ? `✅ ${cards.length} quests complete!` : '✅ Quest complete!', body, () => { done(); back?.(); });
+  openSheet(cards.length > 1 ? `✅ ${cards.length} quests complete!` : '✅ Quest complete!', body, () => { done(); after(); });
 }

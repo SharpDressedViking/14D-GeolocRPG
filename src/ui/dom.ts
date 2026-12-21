@@ -64,8 +64,12 @@ export function reopenableSheet(): (() => void) | null {
   return sheetOpen() ? sheetReopen : null;
 }
 
-/** Show a bottom sheet with the given content. Returns a close function. */
-export function openSheet(title: string, content: Node, onClose?: () => void): () => void {
+/**
+ * Show a bottom sheet with the given content. Returns a close function.
+ * `modal`: a tap outside doesn't close it (cards that must be read: a stray tap, e.g. on the debug pad
+ * under it, used to throw a story card away unseen; user 21/12).
+ */
+export function openSheet(title: string, content: Node, onClose?: () => void, opts: { modal?: boolean } = {}): () => void {
   const root = $('#sheet');
   sheetReopen = null;
   const close = () => {
@@ -74,7 +78,7 @@ export function openSheet(title: string, content: Node, onClose?: () => void): (
     onClose?.();
   };
   root.replaceChildren(
-    h('div', { class: 'sheet-backdrop', onclick: close }),
+    h('div', { class: 'sheet-backdrop', onclick: opts.modal ? undefined : close }),
     h(
       'div',
       { class: 'sheet-panel' },

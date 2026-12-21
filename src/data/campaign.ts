@@ -36,6 +36,13 @@ export interface StoryStep {
   waves?: number;
   /** 2-3 lines read when the step is done. */
   outro: string[];
+  /** errands: the line heard at each kind of place, shown in a popup when it counts (user, 21/12). */
+  askLines?: Partial<Record<PlaceType, string>>;
+  /**
+   * Why the story waits for tomorrow when this step was the day's last (user, 21/12: each step its own
+   * reason, shown only when the daily limit is really reached). Falls back to the act's `pause`.
+   */
+  pause?: string[];
 }
 
 export interface StoryAct {
@@ -53,7 +60,7 @@ export interface StoryAct {
   item: { id: string; affixes: string[]; label: string; answer: string };
   /** XP for each party member when the act ends. */
   xpPerLevel: number;
-  /** Why the story has to wait for tomorrow, once the day's steps are done (in-story reason). */
+  /** Fallback reason to wait for tomorrow, for a step without its own `pause`. */
   pause: string[];
 }
 
@@ -89,15 +96,31 @@ export const ACTS: StoryAct[] = [
           'The clerk slides something under the glass: an OUT OF ORDER sign, still warm from the printer.',
           '"They arrive every morning. From the Street Committee," she whispers. "Ask around. Quietly."',
         ],
+        pause: [
+          'Word travels fast. By the time you leave the counter, every shop in the area knows a stranger is asking about the Committee.',
+          'Asking around now would only get you shrugs. Let things cool down overnight: tomorrow you are just another customer again.',
+        ],
       },
       {
         title: 'Ask Around',
         kind: 'errands',
         count: 3,
         text: 'Visit {N} different kinds of places and ask what they know about the Street Committee.',
+        askLines: {
+          tavern: 'The barista polishes the same glass for a full minute. "The Committee? It\'s the council\'s fault. It\'s always the council\'s fault."',
+          alchemist: 'The pharmacist lowers her voice. "Signs like that appear when the weather turns. Like headaches. Take one of these twice a day."',
+          emporium: 'The shopkeeper looks you up and down. "Everything was working fine until people started asking questions. People like you."',
+          armorer: 'The hardware man taps a roll of tape. "Somebody buys a hundred of these every week. Pays cash. Never smiles."',
+          guild: 'A clerk behind the glass stamps a form without looking up. "Committee matters are handled by the Committee. Next!"',
+          travel: 'A commuter at the stop sighs. "Out of order since Tuesday. Or since forever. Hard to tell the difference."',
+        },
         outro: [
-          'Three places, three theories. The barista blames the council, the pharmacist blames the weather, the shopkeeper blames you.',
+          'Three places, three theories, zero answers.',
           'They all agree on one thing: the signs appear after the Committee meets. Nobody has ever seen it meet.',
+        ],
+        pause: [
+          'One by one, the shutters on the street come down, as if somebody had given a signal. Nobody else will talk to you today.',
+          'Tomorrow morning the new signs will be out on the pavement. Signs can\'t refuse to answer: follow those instead.',
         ],
       },
       {
@@ -109,6 +132,10 @@ export const ACTS: StoryAct[] = [
           'The trail ends on a lamppost. The last sign reads: "OUT OF ORDER. Including you."',
           'It is stamped with a tiny ballot box. Committee business.',
         ],
+        pause: [
+          'The trail goes cold. Every clue on the street was printed this morning, and you have followed them all.',
+          'The Committee only prints at night. Tomorrow morning a fresh batch of OUT OF ORDER signs will be out, still warm, and so will the people who carry them.',
+        ],
       },
       {
         title: 'Sign Carriers',
@@ -119,6 +146,10 @@ export const ACTS: StoryAct[] = [
           'You now own a stack of signs and a strong opinion.',
           'On the back of each one, in tiny print: "Printed by the Sign Guy. Approved by the Chair."',
         ],
+        pause: [
+          'Word reaches the Sign Guy that someone is collecting his signs. He packs up his sticker gun and goes home to sulk.',
+          'He can never stay away from a blank wall for long. Tomorrow he will be back at work, and you will be waiting.',
+        ],
       },
       {
         title: 'The Sign Guy',
@@ -128,7 +159,11 @@ export const ACTS: StoryAct[] = [
         text: 'The Sign Guy is sticking signs at {P} right now. Catch him in the act.',
         outro: [
           'The Sign Guy drops his sticker gun. "I only print them! The Chair sends me the list!"',
-          'The list has tonight\'s date, a time and a place. Under "Agenda": you.',
+          'The list has a date, a time and a place. Under "Agenda": you.',
+        ],
+        pause: [
+          'The Extraordinary Meeting is convened, but the bylaws are clear: no meeting can be held on the same day it is called.',
+          'Quorum, minutes, a seconded motion. Rules are rules, even for the people who break everything. Tomorrow, the Chair will be waiting.',
         ],
       },
       {
@@ -159,8 +194,8 @@ export const ACTS: StoryAct[] = [
     },
     xpPerLevel: 40,
     pause: [
-      'The trail goes cold. Every clue on the street was printed this morning, and you have followed them all.',
-      'The Committee only prints at night. Tomorrow morning a fresh batch of OUT OF ORDER signs will be out, still warm: then you can pick up the trail again.',
+      'The streets have said all they will say today.',
+      'The Committee only prints at night. Tomorrow morning a fresh batch of OUT OF ORDER signs will be out: then you can pick up the trail again.',
     ],
   },
 ];

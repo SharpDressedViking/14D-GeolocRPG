@@ -20,7 +20,8 @@ import { zoneTheme } from '../zones';
 import { canDrinkTapWater, rest, restAmounts, restCost, restTiers, TAP_WATER } from '../rest';
 import { resetTips } from '../tutorial';
 import { atBase, BASE, BASE_REST, canPlaceBase, deposit, moveCost, movedThisWeek, nextWeeklyReset, placeBase, storageFull, storeCompanion, swapCompanion, takeCompanion, withdraw } from '../base';
-import { generateQuestOffers, questBonusText, questStatus, turnInQuests } from '../quests';
+import { canReportDelivery, generateQuestOffers, questBonusText, questStatus, reportDeliveryUnreachable, turnInQuests } from '../quests';
+import { knownOffStreet } from '../roads';
 import {
   addLog, COMPANION_DEPOT, deserialize, isHumiliated, MAX_ACTIVE_QUESTS, maxCompanions, onCooldown, partyDiscount, party, save, serialize, setCooldown, replaceSave, wipeSave,
 } from '../state';
@@ -35,7 +36,7 @@ import { bar, closeSheet, h, openSheet, setSheetReopen, toast } from './dom';
 import { MAP_STYLES } from './map';
 import { ICON_STYLES, setIconPrefs } from './pixelIcons';
 import { UNIQUES } from '../data/uniques';
-import { currentStep, stepText } from '../campaign';
+import { canReportPlace, currentStep, reportPlaceUnreachable, stepText } from '../campaign';
 import { openStory, storyHudText } from './story';
 import { GUIDE, guideObjective, guideOnBaseSetUp, guidePlaceHint, guideTavernExtras } from '../guide';
 import { APK_URL, applyUpdateNow, checkForUpdate, update, updateLabel } from '../update';
@@ -99,7 +100,7 @@ export function openPlace(app: App, poi: Poi): void {
   if (!inRange) {
     body.append(h('p', null, `You are ${formatDistance(dist)} away. Get within ${def.radius} m to use it.`));
     if (s.settings.debug) {
-      body.append(h('button', { class: 'btn', onclick: () => { app.moveTo(poi.lat, poi.lon, { teleport: true }); openPlace(app, poi); } }, '🐞 Teleport here'));
+      body.append(h('button', { class: 'btn', onclick: () => { app.moveTo(poi.lat, poi.lon, { teleport: true }); if (!arrivalCard(app)) openPlace(app, poi); } }, '🐞 Teleport here'));
     }
     openSheet(`${def.icon} ${poi.name}`, body);
     setSheetReopen(placeBack);
@@ -167,6 +168,11 @@ export function openSpawn(app: App, sp: Spawn): void {
 
 // ---------- daily hostile zones ----------
 
+/** Debug teleport: arriving opened a card that must be read (story, quest reward, tutorial): don't cover it. */
+function arrivalCard(app: App): boolean {
+  return !!app.s.campaign.unread || !!app.s.rewardCards?.length || !!app.s.tutorial.unread;
+}
+
 export function openZone(app: App, z: Zone): void {
   const s = app.s;
   const theme = zoneTheme(z);
@@ -200,7 +206,7 @@ export function openZone(app: App, z: Zone): void {
     body.append(h('p', null, `The locals regroup. Try again in ${formatDuration(cd)}.`));
   } else if (!app.zoneInRange(z)) {
     body.append(h('p', null, `You are ${formatDistance(dist)} away. Get within ${ZONE_RULES.enterRange} m to go in.`));
-    if (s.settings.debug) body.append(h('button', { class: 'btn', onclick: () => { app.moveTo(z.lat, z.lon, { teleport: true }); reopen(); } }, '🐞 Teleport here'));
+    if (s.settings.debug) body.append(h('button', { class: 'btn', onclick: () => { app.moveTo(z.lat, z.lon, { teleport: true }); if (!arrivalCard(app)) reopen(); } }, '🐞 Teleport here'));
   } else if (isHumiliated(s)) {
     body.append(h('p', null, 'You are far too humiliated to go in there. Come back later.'));
   } else {
@@ -208,6 +214,18 @@ export function openZone(app: App, z: Zone): void {
       h('div', null, h('b', null, 'Your party'), party(s).map((c) => memberLine(c))),
       h('button', { class: 'btn primary', onclick: () => app.startZoneWave(z) }, `⚔️ Go in (${waves} waves)`),
     );
+  }
+  if (z.story && !z.cleared && canReportPlace(s)) {
+    // The meeting place can't be reached: the story picks another one, once a day (user, 21/12).
+    body.append(h('button', { class: 'btn', onclick: () => {
+      if (reportPlaceUnreachable(s, { pos: app.pos, pois: app.pois })) {
+        toast(`📣 New place: ${s.campaign.place!.name}.`, 4000);
+        app.storyPlaceMoved();
+        const nz = s.campaign.zone;
+        if (nz) { openZone(app, nz); return; }
+      }
+      closeSheet();
+    } }, '🚧 Not reachable'));
   }
   openSheet(`${z.story ? '📣' : '☠️'} ${z.name}`, body);
 }
@@ -816,7 +834,16 @@ export function openQuests(app: App): void {
             h('div', { class: 'quest-status' }, questStatus(q)),
             h('div', { class: 'muted' }, `Reward: 🪙 ${q.rewardCoins} · ⭐ ${q.rewardXp} XP`),
           questBonusLine(q),
-            h('div', { class: 'btn-row' }, q.tutorial ? null : trackBtn(q.id), h('button', {
+            h('div', { class: 'btn-row' }, q.tutorial ? null : trackBtn(q.id), canReportDelivery(q, localDay(Date.now())) ? h('button', {
+              class: 'btn ghost small',
+              // The next delivery place can't be reached: pick another, once a day per quest (user, 21/12).
+              onclick: () => {
+                const p = reportDeliveryUnreachable(q, app.pois, localDay(Date.now()), (x) => !knownOffStreet(x));
+                toast(p ? `New place: ${p.name}.` : 'No other place nearby to switch to.', 3500);
+                if (p) { app.changed(); app.renderPois(); }
+                openQuests(app);
+              },
+            }, '🚧 Not reachable') : null, h('button', {
               class: 'btn ghost small',
               onclick: () => {
                 if (!confirmTwice(`abandon-${q.id}`)) return toast('Tap again to abandon.');
@@ -1000,7 +1027,7 @@ export function openBase(app: App): void {
   if (!atBase(s, app.pos)) {
     const dist = app.pos ? distance(app.pos, base) : Infinity;
     body.append(h('p', null, `You are ${formatDistance(dist)} away. Get within ${BASE.radius} m to use it. Storage ${base.storage.length}/${BASE.storageMax}.`));
-    if (s.settings.debug) body.append(h('button', { class: 'btn', onclick: () => { app.moveTo(base.lat, base.lon, { teleport: true }); openBase(app); } }, '🐞 Teleport here'));
+    if (s.settings.debug) body.append(h('button', { class: 'btn', onclick: () => { app.moveTo(base.lat, base.lon, { teleport: true }); if (!arrivalCard(app)) openBase(app); } }, '🐞 Teleport here'));
     openSheet('🛋️ Base', body);
     return;
   }

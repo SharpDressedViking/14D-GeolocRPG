@@ -1,12 +1,12 @@
 import type { App } from '../app';
-import { chooseEnding, currentAct, currentStep, startStep, stepProgress, stepText, storyFightReady, storyStatus } from '../campaign';
+import { canReportPlace, chooseEnding, currentAct, currentStep, pauseLines, reportPlaceUnreachable, startStep, stepProgress, stepText, storyFightReady, storyStatus } from '../campaign';
 import { ACTS, STEPS_PER_DAY, STORY_RANGE } from '../data/campaign';
 import { ITEMS } from '../data/items';
 import { UNIQUES } from '../data/uniques';
 import { ABILITIES } from '../data/talents';
 import { isHumiliated } from '../state';
 import { findZone } from '../zones';
-import { h, openSheet, toast } from './dom';
+import { closeSheet, h, openSheet, toast } from './dom';
 import { openZone } from './panels';
 
 /** One short line for the HUD, or null when the story has nothing to say right now. */
@@ -52,7 +52,7 @@ export function openStory(app: App): void {
       body.append(h('h3', null, act!.title), h('p', null, `Opens at level ${st.level}. You are level ${s.player.level}.`));
       break;
     case 'tomorrow':
-      body.append(h('h3', null, act!.title), ...act!.pause.map((l) => h('p', { class: 'story-line' }, l)), h('p', null, `Next: ${step!.title}, from tomorrow.`));
+      body.append(h('h3', null, act!.title), ...pauseLines(s).map((l) => h('p', { class: 'story-line' }, l)), h('p', null, `Next: ${step!.title}, from tomorrow.`));
       break;
     case 'ready':
       body.append(h('h3', null, act!.title));
@@ -97,6 +97,18 @@ export function openStory(app: App): void {
       if (step!.kind === 'zone' && c.zone) {
         const z = findZone(s, c.zone.id);
         if (z) body.append(h('button', { class: 'btn', onclick: () => openZone(app, z) }, '📣 Open the story zone'));
+      }
+      if (place && step!.place) {
+        // A place that can't be reached (fenced, private, a field): pick another one, once a day (user, 21/12).
+        body.append(canReportPlace(s)
+          ? h('button', { class: 'btn', onclick: () => {
+              if (reportPlaceUnreachable(s, { pos: app.pos, pois: app.pois })) {
+                toast(`📣 New place: ${s.campaign.place!.name}.`, 4000);
+                app.storyPlaceMoved();
+              }
+              openStory(app);
+            } }, '🚧 Not reachable')
+          : h('p', { class: 'muted' }, 'Not reachable? You can move this place once a day: try again tomorrow.'));
       }
       if (place && s.settings.debug) {
         body.append(h('button', { class: 'btn', onclick: () => {
@@ -147,13 +159,15 @@ export function openStoryCard(app: App): void {
         h('button', { class: 'btn primary', onclick: () => pick('item') }, 'Take it'),
       ),
     );
-    openSheet(`📣 ${u?.title ?? act.title}`, body);
+    openSheet(`📣 ${u?.title ?? act.title}`, body, undefined, { modal: true });
     return;
   }
   const close = () => {
     c.unread = null;
     app.changed();
   };
-  body.append(h('button', { class: 'btn primary', onclick: () => { close(); openStory(app); } }, 'OK'));
-  openSheet(`📣 ${u?.title ?? 'Story'}`, body, close);
+  const note = !!u?.note;
+  body.append(h('button', { class: 'btn primary', onclick: () => { close(); if (note) closeSheet(); else openStory(app); } }, 'OK'));
+  navigator.vibrate?.(60);
+  openSheet(`📣 ${u?.title ?? 'Story'}`, body, close, { modal: true });
 }
