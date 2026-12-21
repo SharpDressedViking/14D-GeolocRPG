@@ -26,7 +26,7 @@ export function openGuideCard(app: App, back?: () => void): void {
     h('p', null, u.text),
     next ? h('p', { class: 'quest-status' }, `🎓 ${next}`) : null,
     h('button', { class: 'btn primary', onclick: () => { closeSheet(); close(); after(); } }, t.queue?.length ? 'Next' : 'Got it'),
-  ), () => { close(); after(); });
+  ), () => { close(); after(); }, { modal: true }); // a tap on the map (e.g. on the place just reached) must not throw it away
 }
 
 let skipArmed = 0;
