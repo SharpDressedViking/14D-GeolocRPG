@@ -34,7 +34,7 @@ export const TIPS: (Tip & { when: (s: GameState, ctx: TipContext) => boolean })[
     icon: '✨',
     title: 'Stat points',
     text:
-      'Each level gives 2 stat points. Spend them in Party → Stats. ' +
+      'Each level gives 2 stat points. Spend them in Party: tap a character. ' +
       'Your class hits hardest with its top stat, but every stat helps: Thick Skin means more Dignity, ' +
       'Commuter Reflexes means acting first and dodging, Small Talk means better prices.',
     action: { label: 'Open Party', open: 'party' },

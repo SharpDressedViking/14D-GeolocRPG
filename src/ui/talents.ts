@@ -5,7 +5,7 @@ import { CLASSES } from '../data/classes';
 import { STATS } from '../data/stats';
 import { ABILITIES, coneCost, coneTalents, HEX, type TalentDef } from '../data/talents';
 import type { Character, ClassId } from '../types';
-import { h, openSheet, toast } from './dom';
+import { h, pushSheet, toast } from './dom';
 
 const SVG = 'http://www.w3.org/2000/svg';
 function s<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>, ...kids: (SVGElement | string)[]): SVGElementTagNameMap[K] {
@@ -78,17 +78,21 @@ function node(app: App, c: Character, t: TalentDef, editable: boolean, refresh: 
 }
 
 export function openTalents(app: App, c: Character, editable: boolean, cone: ClassId = c.classId, onBack?: () => void): void {
-  const refresh = (next: ClassId = cone) => openTalents(app, c, editable, next, onBack);
-  const talents = coneTalents(cone);
-  const rings = [1, 2, 3, 4].map((r) => talents.filter((t) => t.ring === r));
-  const body = h(
-    'div',
-    { class: 'talents' },
-    h('div', { class: 'tp' }, `${c.talentPoints} talent point${c.talentPoints === 1 ? '' : 's'} · +1 every 3 levels`),
-    hexagon(c, cone, (next) => refresh(next)),
-    h('div', { class: 'hex-legend muted small' }, 'Gold: your cone · Green: neighbours, 1 point · Orange: 2 points · Grey: opposite, forbidden. A cone opens from its centre talent.'),
-    h('h3', { class: 'cone-title' }, `${CLASSES[cone].icon} ${CLASSES[cone].name}`, h('div', { class: 'muted small' }, costLabel(c.classId, cone))),
-    rings.map((list, i) => h('div', { class: 'ring' }, h('div', { class: 'ring-label' }, i ? `Ring ${i + 1} · after any Ring ${i} talent` : `Ring ${i + 1}`), h('div', { class: 'ring-nodes' }, list.map((t) => node(app, c, t, editable, () => refresh()))))),
-  );
-  openSheet(`🌳 Talents · ${c.name}`, body, onBack);
+  // Opens on top of the character sheet; learning a talent or switching cone rebuilds it in place.
+  const wrap = h('div');
+  let shown = cone;
+  const refresh = (next: ClassId = shown) => {
+    shown = next;
+    const talents = coneTalents(next);
+    const rings = [1, 2, 3, 4].map((r) => talents.filter((t) => t.ring === r));
+    wrap.replaceChildren(h('div', { class: 'talents' },
+      h('div', { class: 'tp' }, `${c.talentPoints} talent point${c.talentPoints === 1 ? '' : 's'} · +1 every 3 levels`),
+      hexagon(c, next, (n) => refresh(n)),
+      h('div', { class: 'hex-legend muted small' }, 'Gold: your cone · Green: neighbours, 1 point · Orange: 2 points · Grey: opposite, forbidden. A cone opens from its centre talent.'),
+      h('h3', { class: 'cone-title' }, `${CLASSES[next].icon} ${CLASSES[next].name}`, h('div', { class: 'muted small' }, costLabel(c.classId, next))),
+      rings.map((list, i) => h('div', { class: 'ring' }, h('div', { class: 'ring-label' }, i ? `Ring ${i + 1} · after any Ring ${i} talent` : `Ring ${i + 1}`), h('div', { class: 'ring-nodes' }, list.map((t) => node(app, c, t, editable, () => refresh()))))),
+    ));
+  };
+  refresh(cone);
+  pushSheet(`🌳 Talents · ${c.name}`, wrap, onBack);
 }

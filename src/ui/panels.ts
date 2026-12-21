@@ -31,7 +31,7 @@ import { openTalents } from './talents';
 import { oppositeClass, TALENTS } from '../data/talents';
 import { activeTrack, setTrack, STORY_TRACK } from '../tracking';
 import { openRewardCard } from './questReward';
-import { bar, closeSheet, h, openSheet, setSheetReopen, toast } from './dom';
+import { bar, closeSheet, h, openSheet, pushSheet, setSheetReopen, toast } from './dom';
 import { MAP_STYLES } from './map';
 import { ICON_STYLES, setIconPrefs } from './pixelIcons';
 import { UNIQUES } from '../data/uniques';
@@ -543,63 +543,89 @@ function applyEventEffects(s: GameState, effects: Partial<Record<string, number>
 
 export function openParty(app: App): void {
   const s = app.s;
-  const body = h(
-    'div',
-    null,
-    party(s).map((c, i) => {
-      const abil = unlockedAbilities(c).map((id) => h('li', null, h('b', null, ABILITIES[id].name), ` · ${ABILITIES[id].desc}`));
-      const passives = c.talents.filter((id) => TALENTS[id]?.kind === 'passive');
-      if (passives.length) abil.push(h('li', { class: 'locked' }, `Passives: ${passives.map((id) => TALENTS[id].name).join(', ')}`));
-      return h(
-        'div',
-        { class: 'party-card' },
+  const wrap = h('div', { class: 'party-list' });
+  const render = () => {
+    const home = atBase(s, app.pos);
+    const row = (c: Character) =>
+      h('button', { class: 'party-card party-row', onclick: () => openCharacter(app, c, render) },
         memberLine(c),
-        h('div', { class: 'muted' }, `${c.level >= MAX_LEVEL ? 'Max level' : `XP ${c.xp}/${xpToNext(c.level)}`} · ⚔️ Attack ${gearAttack(c)}`),
-        h('ul', { class: 'abilities' }, abil),
-        c.unique ? h('p', { class: 'muted' }, `Unique companion: fixed progression. ${uniqueNext(c)}`) : null,
-        c.unique ? null : h('button', { class: `btn small${c.talentPoints > 0 ? ' primary' : ''}`, onclick: () => openTalents(app, c, true, c.classId, () => openParty(app)) },
-          c.talentPoints > 0 ? `🌳 Talents · ${c.talentPoints} point${c.talentPoints > 1 ? 's' : ''} to spend` : '🌳 Talents'),
-        c.statPoints > 0 ? h('div', { class: 'stat-points' }, `${c.statPoints} stat point${c.statPoints > 1 ? 's' : ''} to spend`) : null,
-        i > 0 && !c.unique && (c.statPoints > 0 || c.talentPoints > 0)
-          ? h('button', {
-              class: 'btn ghost small',
-              onclick: () => {
-                autoSpend(c);
-                addLog(s, `${c.name} spent the points with the class default.`);
-                app.changed();
-                openParty(app);
-              },
-            }, '🤖 Auto-spend (class default)')
-          : null,
-        h(
-          'details',
-          { class: 'stats-box', open: c.statPoints > 0 },
-          h('summary', { class: 'muted' }, 'Stats'),
-          statRows(c.attrs, {
-            start: c.unique ? UNIQUES[c.unique].attrs : CLASSES[c.classId].attrs,
-            bonus: gearAttrBonus(c),
-            onPlus: c.statPoints > 0 ? (id) => { spendPoint(c, id); app.changed(); openParty(app); } : undefined,
-          }),
-        ),
-        h('div', { class: 'equip' }, slotButton(app, c, 'weapon'), slotButton(app, c, 'accessory')),
-        i > 0
-          ? h('button', {
-              class: 'btn ghost small',
-              onclick: () => {
-                if (!confirmTwice(`dismiss-${c.id}`)) return toast('Tap again to dismiss.');
-                if (c.weapon) s.gear.push(c.weapon);
-                if (c.accessory) s.gear.push(c.accessory);
-                s.companions = s.companions.filter((x) => x !== c);
-                addLog(s, `${c.name} left the party.`);
-                app.changed();
-                openParty(app);
-              },
-            }, 'Dismiss')
-          : null,
+        pointsHint(c),
       );
-    }),
-  );
-  openSheet('👥 Party', body);
+    wrap.replaceChildren(h('div', null,
+      ...party(s).map(row),
+      h('p', { class: 'muted small' }, 'Tap a character for stats, talents and equipment.'),
+      home && s.reserve.length ? h('h3', { class: 'party-sub' }, `At the Base ${s.reserve.length}/${COMPANION_DEPOT}`) : null,
+      ...(home ? s.reserve.map(row) : []),
+    ));
+  };
+  render();
+  openSheet('👥 Party', wrap);
+}
+
+/** "✨ 2 stat points · 🌳 1 talent point" under a party row, when there is something to spend. */
+function pointsHint(c: Character): HTMLElement | null {
+  const stat = c.statPoints > 0 ? h('span', null, `✨ ${c.statPoints} stat point${c.statPoints > 1 ? 's' : ''}`) : null;
+  const tal = !c.unique && c.talentPoints > 0 ? h('span', null, `🌳 ${c.talentPoints} talent point${c.talentPoints > 1 ? 's' : ''}`) : null;
+  return stat || tal ? h('div', { class: 'stat-points' }, stat, stat && tal ? ' · ' : null, tal) : null;
+}
+
+/** Personal sheet of one character, on top of the party sheet. Closing it goes back there. */
+function openCharacter(app: App, c: Character, back: () => void): void {
+  const s = app.s;
+  const isPlayer = c === s.player;
+  const inParty = s.companions.includes(c);
+  const wrap = h('div');
+  // Rebuilt in place: the sheet keeps its scroll position.
+  const render = () => {
+    const abil = unlockedAbilities(c).map((id) => h('li', null, h('b', null, ABILITIES[id].name), ` · ${ABILITIES[id].desc}`));
+    const passives = c.talents.filter((id) => TALENTS[id]?.kind === 'passive');
+    if (passives.length) abil.push(h('li', { class: 'locked' }, `Passives: ${passives.map((id) => TALENTS[id].name).join(', ')}`));
+    wrap.replaceChildren(h('div', { class: 'party-card character-sheet' },
+      memberLine(c),
+      h('div', { class: 'muted' }, `${c.level >= MAX_LEVEL ? 'Max level' : `XP ${c.xp}/${xpToNext(c.level)}`} · ⚔️ Attack ${gearAttack(c)}`),
+      h('div', { class: 'equip' }, slotButton(app, c, 'weapon', render), slotButton(app, c, 'accessory', render)),
+      h('ul', { class: 'abilities' }, abil),
+      c.unique ? h('p', { class: 'muted' }, `Unique companion: fixed progression. ${uniqueNext(c)}`) : null,
+      c.unique ? null : h('button', { class: `btn small${c.talentPoints > 0 ? ' primary' : ''}`, onclick: () => openTalents(app, c, true, c.classId, render) },
+        c.talentPoints > 0 ? `🌳 Talents · ${c.talentPoints} point${c.talentPoints > 1 ? 's' : ''} to spend` : '🌳 Talents'),
+      c.statPoints > 0 ? h('div', { class: 'stat-points' }, `${c.statPoints} stat point${c.statPoints > 1 ? 's' : ''} to spend`) : null,
+      !isPlayer && !c.unique && (c.statPoints > 0 || c.talentPoints > 0)
+        ? h('button', {
+            class: 'btn ghost small',
+            onclick: () => {
+              autoSpend(c);
+              addLog(s, `${c.name} spent the points with the class default.`);
+              app.changed();
+              render();
+            },
+          }, '🤖 Auto-spend (class default)')
+        : null,
+      h('div', { class: 'stats-box' },
+        h('div', { class: 'muted' }, 'Stats'),
+        statRows(c.attrs, {
+          start: c.unique ? UNIQUES[c.unique].attrs : CLASSES[c.classId].attrs,
+          bonus: gearAttrBonus(c),
+          onPlus: c.statPoints > 0 ? (id) => { spendPoint(c, id); app.changed(); render(); } : undefined,
+        }),
+      ),
+      inParty
+        ? h('button', {
+            class: 'btn ghost small',
+            onclick: () => {
+              if (!confirmTwice(`dismiss-${c.id}`)) return toast('Tap again to dismiss.');
+              if (c.weapon) s.gear.push(c.weapon);
+              if (c.accessory) s.gear.push(c.accessory);
+              s.companions = s.companions.filter((x) => x !== c);
+              addLog(s, `${c.name} left the party.`);
+              app.changed();
+              close();
+            },
+          }, 'Dismiss')
+        : null,
+    ));
+  };
+  render();
+  const close = pushSheet(`${charIcon(c)} ${c.name}`, wrap, back);
 }
 
 /** Unique companions: what their fixed path brings next. */
@@ -610,13 +636,13 @@ function uniqueNext(c: Character): string {
   return `Every level: ${grow}.${next ? ` ${ABILITIES[next.id].name} at level ${next.level}.` : ''}`;
 }
 
-function slotButton(app: App, c: Character, slot: 'weapon' | 'accessory'): HTMLElement {
+function slotButton(app: App, c: Character, slot: 'weapon' | 'accessory', back: () => void): HTMLElement {
   const g = c[slot];
   const it = g ? gearDef(g) : undefined;
   const label = it ? `${it.icon} ${it.name}` : slot === 'weapon' ? '👊 Bare fists' : '— none —';
   return h(
     'button',
-    { class: 'btn small slot', onclick: () => openEquip(app, c, slot) },
+    { class: 'btn small slot', onclick: () => openEquip(app, c, slot, back) },
     h('small', null, slot === 'weapon' ? 'Weapon' : 'Accessory'),
     ` ${label}`,
     g ? h('small', null, ' ', rarityTag(g)) : null,
@@ -690,14 +716,15 @@ function attackLine(c: Character, slot: 'weapon' | 'accessory', g: Gear): string
   return ` → attack ${next} (now ${now})`;
 }
 
-function openEquip(app: App, c: Character, slot: 'weapon' | 'accessory'): void {
+/** Gear list on top of the character sheet; picking a piece (or closing) goes back to it. */
+function openEquip(app: App, c: Character, slot: 'weapon' | 'accessory', back: () => void): void {
   const s = app.s;
   const kind: ItemKind = slot;
   const owned = s.gear.filter((g) => gearDef(g)?.kind === kind);
   const done = () => {
     clampToMax(c);
     app.changed();
-    openParty(app);
+    close();
   };
   const cur = c[slot];
   const body = h(
@@ -733,7 +760,7 @@ function openEquip(app: App, c: Character, slot: 'weapon' | 'accessory'): void {
         )
       : h('p', { class: 'muted' }, `No ${slot}s in your bag. Try an Armorer.`),
   );
-  openSheet(`${c.name.split(' ')[0]}: ${slot}`, body);
+  const close = pushSheet(`${c.name.split(' ')[0]}: ${slot}`, body, back);
 }
 
 export function openBag(app: App): void {
