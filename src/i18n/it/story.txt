@@ -1,0 +1,172 @@
+# Main story: Act I (data/campaign.ts, campaign.ts, ui/story.ts)
+< Act I · The Street Committee
+> Atto I · Il Comitato di Quartiere
+< Tuesday, 7:42. The coffee machine at the corner bar says OUT OF ORDER. So does the bus stop. So, apparently, does the bus driver.
+> Martedì, 7:42. La macchina del caffè del bar all'angolo dice GUASTO. Anche la fermata del bus. E, a quanto pare, anche l'autista.
+< Your phone buzzes. A message in the neighbourhood group: "Due to the Great Disservice, everything is out of order until further notice. Do not reply to this message."
+> Il telefono vibra. Un messaggio nel gruppo del quartiere: "A causa del Grande Disservizio, tutto è guasto fino a nuovo avviso. Non rispondere a questo messaggio."
+< Reply anyway.
+> Rispondi lo stesso.
+< Your message is deleted before you finish typing it. Someone is watching.
+> Il tuo messaggio viene cancellato prima che tu finisca di scriverlo. Qualcuno ti osserva.
+< Mute the group for 8 hours.
+> Silenzia il gruppo per 8 ore.
+< The mute button says OUT OF ORDER.
+> Il tasto per silenziare dice GUASTO.
+< Go and ask somebody official.
+> Vai a chiedere a qualcuno di ufficiale.
+< Sensible. Terrifying, but sensible.
+> Sensato. Terrificante, ma sensato.
+< Ask the Clerk
+> Chiedi all'Impiegata
+< Somebody at {0} must know who prints these signs. Clerks know everything and say nothing.
+> Qualcuno presso {0} deve sapere chi stampa questi cartelli. Gli impiegati sanno tutto e non dicono niente.
+< The clerk slides something under the glass: an OUT OF ORDER sign, still warm from the printer.
+> L'impiegata fa scivolare qualcosa sotto il vetro: un cartello GUASTO, ancora caldo di stampante.
+< "They arrive every morning. From the Street Committee," she whispers. "Ask around. Quietly."
+> "Arrivano ogni mattina. Dal Comitato di Quartiere," sussurra. "Chiedi in giro. Con discrezione."
+< Ask Around
+> Chiedi in Giro
+< Visit {0} different kinds of places and ask what they know about the Street Committee.
+> Visita {0} tipi diversi di luoghi e chiedi cosa sanno del Comitato di Quartiere.
+< Three places, three theories. The barista blames the council, the pharmacist blames the weather, the shopkeeper blames you.
+> Tre posti, tre teorie. Il barista dà la colpa al Comune, la farmacista al tempo, il negoziante a te.
+< They all agree on one thing: the signs appear after the Committee meets. Nobody has ever seen it meet.
+> Su una cosa sono tutti d'accordo: i cartelli compaiono dopo le riunioni del Comitato. Nessuno l'ha mai visto riunirsi.
+< Follow the Signs
+> Segui i Cartelli
+< Fresh OUT OF ORDER signs dot the pavement like breadcrumbs. Follow them: walk {0}.
+> Cartelli GUASTO freschi punteggiano il marciapiede come briciole. Seguili: cammina {0}.
+< The trail ends on a lamppost. The last sign reads: "OUT OF ORDER. Including you."
+> La pista finisce su un lampione. L'ultimo cartello dice: "GUASTO. Anche tu."
+< It is stamped with a tiny ballot box. Committee business.
+> C'è il timbro di una minuscola urna elettorale. Roba del Comitato.
+< Sign Carriers
+> Portatori di Cartelli
+< Some locals carry the signs around and stick them on everything. Win {0} fights to collect the signs.
+> Certa gente del posto va in giro coi cartelli e li attacca dappertutto. Vinci {0} scontri per raccogliere i cartelli.
+< You now own a stack of signs and a strong opinion.
+> Ora possiedi una pila di cartelli e un'opinione molto netta.
+< On the back of each one, in tiny print: "Printed by the Sign Guy. Approved by the Chair."
+> Sul retro di ognuno, in piccolo: "Stampato da Quello dei Cartelli. Approvato dal Presidente."
+< The Sign Guy is sticking signs at {0} right now. Catch him in the act.
+> Quello dei Cartelli sta attaccando cartelli presso {0} proprio adesso. Coglilo sul fatto.
+< The Sign Guy drops his sticker gun. "I only print them! The Chair sends me the list!"
+> Quello dei Cartelli lascia cadere lo sparapunti. "Io li stampo e basta! È il Presidente che mi manda la lista!"
+< The list has tonight's date, a time and a place. Under "Agenda": you.
+> Sulla lista c'è la data di stasera, un orario e un luogo. Alla voce "Ordine del giorno": tu.
+< Extraordinary Meeting of the Street Committee
+> Riunione Straordinaria del Comitato di Quartiere
+< The Street Committee meets at {0}. Two rounds of members, then the Chair. No rest in between.
+> Il Comitato di Quartiere si riunisce presso {0}. Due turni di membri, poi il Presidente. Nessuna pausa in mezzo.
+< The Chair rings the desk bell one last time. Nobody comes to order. "I only wanted people to follow the rules," they sigh.
+> Il Presidente suona il campanello un'ultima volta. Nessuno torna all'ordine. "Volevo solo che la gente rispettasse le regole," sospira.
+< "The signs come from above. The Condo Federation sends the order, I just forward it. I always forward it."
+> "I cartelli arrivano dall'alto. L'ordine lo manda la Federazione dei Condomini, io lo inoltro e basta. Io inoltro sempre."
+< Spare them: "You're in my group now."
+> Risparmialo: "Adesso sei nel mio gruppo."
+< The Chair straightens their lanyard. "Motion to join you. Seconded. Carried." They are a companion now.
+> Il Presidente si sistema il badge. "Mozione per unirmi a te. Appoggiata. Approvata." Ora è un tuo compagno.
+< Take the desk bell. Meeting adjourned.
+> Prendi il campanello. Seduta tolta.
+< You pocket the desk bell. Without it, the Committee will never come to order again.
+> Ti metti in tasca il campanello. Senza, il Comitato non tornerà mai più all'ordine.
+< The trail goes cold. Every clue on the street was printed this morning, and you have followed them all.
+> La pista si raffredda. Ogni indizio per strada è stato stampato stamattina, e li hai seguiti tutti.
+< The Committee only prints at night. Tomorrow morning a fresh batch of OUT OF ORDER signs will be out, still warm: then you can pick up the trail again.
+> Il Comitato stampa solo di notte. Domattina ci sarà un nuovo lotto di cartelli GUASTO, ancora caldi: allora potrai riprendere la pista.
+
+< a place near your Base
+> un luogo vicino alla tua Base
+< {0} away
+> a {0}
+< Looking for a place near your Base…
+> Cerco un luogo vicino alla tua Base…
+< {0}/{1} kinds of places visited
+> Tipi di luoghi visitati: {0}/{1}
+< {0}/{1} fights won
+> Scontri vinti: {0}/{1}
+< Go to {0}
+> Vai presso {0}
+< Catch them at {0}
+> Coglili sul fatto presso {0}
+< Story zone at {0}
+> Zona della storia presso {0}
+< 📣 Story: {0}.
+> 📣 Storia: {0}.
+< a quiet corner near your Base
+> un angolo tranquillo vicino alla tua Base
+< 📣 Story step done: {0}. +{1} coins, +{2} XP.
+> 📣 Tappa della storia completata: {0}. +{1} monete, +{2} XP.
+< Next: {0}, from tomorrow.
+> Prossima: {0}, da domani.
+< Next: {0}. You can take it on today.
+> Prossima: {0}. Puoi affrontarla già oggi.
+< Set up a Base to swap them in.
+> Allestisci una Base per scambiarlo.
+< {0} waits at your Base (party full).
+> {0} ti aspetta alla Base (gruppo al completo).
+< {0} waits at your Base (party full). Set up a Base to swap them in.
+> {0} ti aspetta alla Base (gruppo al completo). Allestisci una Base per scambiarlo.
+< Got: {0} (One of a Kind).
+> Ottenuto: {0} (Pezzo Unico).
+< {0} complete! +{1} XP.
+> {0} completato! +{1} XP.
+< {0} opens at level {1}.
+> {0} si apre al livello {1}.
+< To be continued: the next act is still being written.
+> Continua: il prossimo atto è ancora in scrittura.
+< spared {0}
+> risparmiato: {0}
+< took {0}
+> preso: {0}
+< 📣 {0} complete ({1}).
+> 📣 {0} completato ({1}).
+< 📣 Story: new lines to read
+> 📣 Storia: nuove righe da leggere
+< 📣 Story: decide what happens to the boss
+> 📣 Storia: decidi la sorte del boss
+< 📣 Story: {0} is ready
+> 📣 Storia: {0} è pronta
+< Out of Order · main story. {0} steps a day; the places are around your Base.
+> Guasto · storia principale. {0} tappe al giorno; i luoghi sono intorno alla tua Base.
+< 📣 Read the new lines
+> 📣 Leggi le nuove righe
+< The boss is beaten. Their fate is in your hands.
+> Il boss è sconfitto. La sua sorte è nelle tue mani.
+< Decide
+> Decidi
+< Opens when you finish the tutorial (🎓 button at the bottom).
+> Si apre quando finisci il tutorial (pulsante 🎓 in basso).
+< Opens at level {0}. You are level {1}.
+> Si apre al livello {0}. Tu sei al livello {1}.
+< Start
+> Inizia
+< ⚔️ Confront them
+> ⚔️ Affrontalo
+< Get within {0} m of the 📣 marker.
+> Avvicinati entro {0} m dal segnaposto 📣.
+< 📣 Open the story zone
+> 📣 Apri la zona della storia
+< 🐞 Teleport there
+> 🐞 Teletrasporto lì
+< Done
+> Fatto
+< 📣 Story
+> 📣 Storia
+< Story
+> Storia
+< {0} (Lv {1})
+> {0} (Liv {1})
+< {0} joins you: a unique companion with a fixed progression. {1} Abilities: {2}.
+> {0} si unisce a te: un compagno unico con progressione fissa. {1} Abilità: {2}.
+< {0} is lost forever.
+> {0} è perso per sempre.
+< Spare them
+> Risparmialo
+< {0} (One of a Kind weapon): {1}
+> {0} (arma Pezzo Unico): {1}
+< {0} never joins you.
+> {0} non si unirà mai a te.
+< Take it
+> Prendilo

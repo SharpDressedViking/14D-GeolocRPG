@@ -1,0 +1,325 @@
+# Statuses
+< Back Pain
+> Mal di Schiena
+< Damage dealt -30%
+> Danni inflitti -30%
+< Heatwave
+> Afa
+< Loses 5% Caffeine each turn
+> Perde il 5% di Caffeina a ogni turno
+< Exhaustion
+> Sfinimento
+< 25% chance to skip the turn
+> 25% di probabilità di saltare il turno
+< Embarrassed
+> Imbarazzo
+< Damage taken +25%
+> Danni subiti +25%
+< Selfie Glow
+> Bagliore da Selfie
+< Damage dealt +20%
+> Danni inflitti +20%
+< Double Parked
+> In Doppia Fila
+< Draws attacks, damage taken -40%
+> Attira gli attacchi, danni subiti -40%
+< Stuck in Small Talk
+> Bloccato nelle Chiacchiere
+< Loses the next turn
+> Perde il turno successivo
+< Actually Correct
+> Ha Ragione Lui
+< Enemies must attack them
+> I nemici devono attaccarlo
+< Karaoke Hype
+> Carica da Karaoke
+< Damage dealt +40%
+> Danni inflitti +40%
+< Cheers
+> Cin Cin
+< Damage taken -15%
+> Danni subiti -15%
+< Sanitized
+> Igienizzato
+< Immune to status effects
+> Immune agli stati alterati
+< 40% chance to hit itself
+> 40% di probabilità di colpirsi da solo
+< Loses Dignity every turn
+> Perde Dignità a ogni turno
+< Put in Their Place
+> Messo al Suo Posto
+< Exposed
+> Scoperto
+< Defence ignored: takes full damage
+> Difesa ignorata: subisce danni pieni
+< Security Tag
+> Antitaccheggio
+< The next attacker gets stuck
+> Il prossimo che attacca resta bloccato
+< Dug In
+> Trincerato
+< Damage taken reduced
+> Danni subiti ridotti
+< Pumped
+> Gasato
+< Stunned
+> Stordito
+< Damage taken -{0}%
+> Danni subiti -{0}%
+< next turn
+> prossimo turno
+< ends after their next turn
+> finisce dopo il suo prossimo turno
+< ends after {0}'s next turn
+> finisce dopo il prossimo turno di {0}
+< ends after {0} more of their turns
+> finisce dopo altri {0} suoi turni
+< ends after {0} more of {1}'s turns
+> finisce dopo altri {0} turni di {1}
+< Tap an enemy above.
+> Tocca un nemico qui sopra.
+< Tap an ally above.
+> Tocca un alleato qui sopra.
+< not vs boss
+> non coi boss
+< ...and a {0}!
+> ...e anche: {0}!
+< ...and a {0}.
+> ...e anche: {0}.
+< {0} uses "{1}" on the whole party!
+> {0} usa "{1}" su tutto il gruppo!
+
+# Combat log
+< {0} is Out of Office. The attack bounces off an auto-reply.
+> {0} è Fuori Sede. L'attacco rimbalza su una risposta automatica.
+< {0} dodges like it's rush hour.
+> {0} schiva come all'ora di punta.
+< {0} takes a Placebo and somehow stays up.
+> {0} prende un Placebo e chissà come resta in piedi.
+< Critical! {0}
+> Critico! {0}
+< {0} loses {1} Dignity.
+> {0} perde {1} di Dignità.
+< {0} gives up and leaves.
+> {0} si arrende e se ne va.
+< {0} is KO!
+> {0} è KO!
+< {0} looks smug (+{1} Dignity).
+> {0} fa il compiaciuto (+{1} Dignità).
+< BEEP BEEP. {0} is stuck at the security gate.
+> BIP BIP. {0} resta bloccato all'antitaccheggio.
+< {0} takes {1} back.
+> {0} subisce {1} di ritorno.
+< Selfie! The party glows.
+> Selfie! Il gruppo risplende.
+< {0}: the boss!
+> {0}: il boss!
+< Wave {0}/{1}
+> Ondata {0}/{1}
+< Wave {0}/{1}: the boss!
+> Ondata {0}/{1}: il boss!
+< With backup.
+> Con i rinforzi.
+< {0} blocks your way. {1}
+> {0} ti sbarra la strada. {1}
+< With friends.
+> Con gli amici.
+< {0} steps forward. {1}
+> {0} si fa avanti. {1}
+< A wild {0} appears!
+> Spunta fuori: {0}!
+< {0} enemies block your way!
+> {0} nemici ti sbarrano la strada!
+< {0} melts in the heat (-{1} Caffeine).
+> {0} si scioglie per l'afa (-{1} Caffeina).
+< {0} suffers side effects (-{1} Dignity).
+> {0} subisce gli effetti collaterali (-{1} Dignità).
+< {0} is still stuck in small talk and loses the turn.
+> {0} è ancora bloccato nelle chiacchiere e perde il turno.
+< {0} is too exhausted to act.
+> {0} è troppo sfinito per agire.
+< The whole party collapses in public. Humiliated! (-{0} coins)
+> Tutto il gruppo crolla in pubblico. Umiliati! (-{0} monete)
+< {0} walks it off (+10% Dignity).
+> {0} si rimette in sesto camminando (+10% Dignità).
+< Victory! +{0} XP, +{1} coins.
+> Vittoria! +{0} XP, +{1} monete.
+< You walk away mid-fight. Nobody follows. Nobody claps either.
+> Te ne vai a metà scontro. Nessuno ti segue. Nessuno applaude, però.
+< The zone closes behind you. No second attempt today.
+> La zona si chiude alle tue spalle. Niente secondo tentativo oggi.
+< Not waiting for input
+> Non è il momento di agire
+< Invalid target
+> Bersaglio non valido
+< {0} attacks {1}.
+> {0} attacca {1}.
+< No such item
+> Oggetto inesistente
+< {0} uses {1} on {2}.
+> {0} usa {1} su {2}.
+< {0} uses {1}.
+> {0} usa {1}.
+< Cannot flee
+> Impossibile fuggire
+< {0} fakes an important call...
+> {0} finge una telefonata importante...
+< "Sorry, I really have to take this." The party slips away.
+> "Scusate, devo proprio rispondere." Il gruppo se la svigna.
+< Nobody believes it.
+> Non ci crede nessuno.
+< Expired, but twice as strong.
+> Scaduta, ma forte il doppio.
+< {0} recovers {1} Dignity.
+> {0} recupera {1} di Dignità.
+< Unknown ability
+> Abilità sconosciuta
+< Ability not learned
+> Abilità non imparata
+< Not enough resources
+> Risorse insufficienti
+< {0} uses {1}!
+> {0} usa {1}!
+< The macro runs itself. Free!
+> La macro parte da sola. Gratis!
+< {0} blocks the whole street. All eyes on them.
+> {0} blocca tutta la strada. Tutti gli occhi su di lui.
+< {0} gets towed away for a turn.
+> {0} viene rimosso per un turno.
+< {0} pays the fine on the spot.
+> {0} paga la multa sul posto.
+< {0} is exhausted by the noise.
+> {0} è sfinito dal rumore.
+< {0} pockets {1} coins. Nobody saw anything.
+> {0} intasca {1} monete. Nessuno ha visto niente.
+< {0} slips to the front of the queue.
+> {0} si infila in cima alla fila.
+< {0} is already at the front: no extra turn this time.
+> {0} è già in cima: niente turno extra stavolta.
+< {0} hides a security tag somewhere. Come closer.
+> {0} nasconde un antitaccheggio da qualche parte. Avvicinati.
+< {0} is squeaky clean and immune to everything.
+> {0} è pulitissimo e immune a tutto.
+< {0} reads the side effects. All of them apply.
+> {0} legge gli effetti collaterali. Valgono tutti.
+< Happy Hour! +{0} Patience and everyone feels great.
+> Happy Hour! +{0} Pazienza e tutti si sentono alla grande.
+< Karaoke Night! Nobody is ready. Everybody is hyped.
+> Serata Karaoke! Nessuno è pronto. Tutti sono carichi.
+< {0} is trapped in an anecdote about your cousin's wedding.
+> {0} è intrappolato in un aneddoto sul matrimonio di tuo cugino.
+< {0} just says "mm-hm" and walks on.
+> {0} dice solo "mh-mh" e tira dritto.
+< "Brave of you to wear that." {0} drops their guard.
+> "Coraggioso a metterti quella roba." {0} abbassa la guardia.
+< {0} stares at a formula that refers to itself.
+> {0} fissa una formula che fa riferimento a se stessa.
+< {0} closes the spreadsheet without saving.
+> {0} chiude il foglio di calcolo senza salvare.
+< {0} has to attend.
+> {0} deve partecipare.
+< {0} declines the invite.
+> {0} rifiuta l'invito.
+< "Well, actually..." Everyone turns to {0}.
+> "Beh, in realtà..." Tutti si girano verso {0}.
+< {0} has no source. Embarrassing.
+> {0} non ha una fonte. Imbarazzante.
+< The wall is {0} paragraphs long now.
+> Il muro ora è lungo {0} paragrafi.
+< {0} starts a Comment Section War. Everyone piles on (-{1}% damage taken).
+> {0} scatena una Guerra nei Commenti. Tutti gli si buttano addosso (-{1}% danni subiti).
+< "I know where you park." {0} looks worried.
+> "So dove parcheggi." {0} sembra preoccupato.
+< "Point of order!" {0} has to wait for the floor.
+> "Mozione d'ordine!" {0} deve aspettare il suo turno di parola.
+< {0} ignores the procedure.
+> {0} ignora la procedura.
+< Motion carried, unanimously. The party feels represented.
+> Mozione approvata all'unanimità. Il gruppo si sente rappresentato.
+< {0} reads the minutes of the last meeting. All of them.
+> {0} legge il verbale dell'ultima riunione. Tutto.
+< {0} nods off.
+> {0} si appisola.
+< {0} is confused and hits itself.
+> {0} è confuso e si colpisce da solo.
+< {0} uses "{1}"!
+> {0} usa "{1}"!
+< {0} uses "{1}" on {2}!
+> {0} usa "{1}" su {2}!
+< {0} loses {1} Patience.
+> {0} perde {1} di Pazienza.
+< {0} pockets {1} coins.
+> {0} intasca {1} monete.
+< {0} is sanitized. No {1}.
+> {0} è igienizzato. Niente {1}.
+< {0} is Never Wrong. No {1}.
+> {0} Ha Sempre Ragione. Niente {1}.
+< {0} saw that one coming. No {1}.
+> {0} se l'aspettava. Niente {1}.
+< {0}: "{1}"! {2}
+> {0}: "{1}"! {2}
+
+# Combat screen
+< Close
+> Chiudi
+< BOSS
+> BOSS
+< Actions per round (Commuter Reflexes)
+> Azioni per round (Riflessi da Pendolare)
+< Next:
+> Prossimo:
+< ☠️ Hostile Zone · Wave {0}/{1}
+> ☠️ Zona Ostile · Ondata {0}/{1}
+< ⚔️ Encounter
+> ⚔️ Scontro
+< Round {0}
+> Round {0}
+< 🐞 Walk {0} m
+> 🐞 Cammina {0} m
+< {0}: what now?
+> {0}: e adesso?
+< ← Back
+> ← Indietro
+< Tap {0} above.
+> Tocca {0} qui sopra.
+< Your pockets are empty.
+> Hai le tasche vuote.
+< Attack
+> Attacco
+< 👊 Attack
+> 👊 Attacca
+< ✨ Ability
+> ✨ Abilità
+< 🎒 Item
+> 🎒 Oggetto
+< 📞 Fake a Call
+> 📞 Finta Telefonata
+< Enemy turn: {0}…
+> Turno nemico: {0}…
+< {0}'s turn…
+> Tocca a {0}…
+< 🏆 Victory!
+> 🏆 Vittoria!
+< 🏃 You got away.
+> 🏃 Sei scappato.
+< 😖 Humiliated…
+> 😖 Umiliato…
+< +{0} XP each · +{1} coins
+> +{0} XP a testa · +{1} monete
+< Loot: {0}
+> Bottino: {0}
+< You need time to recover your Dignity before facing the city again.
+> Ti serve tempo per recuperare la Dignità prima di affrontare di nuovo la città.
+< {0} (boss)
+> {0} (boss)
+< ➡️ Wave {0}
+> ➡️ Ondata {0}
+< ➡️ Wave {0} (boss)
+> ➡️ Ondata {0} (boss)
+< 🏃 Leave with loot
+> 🏃 Vattene col bottino
+< Continue
+> Continua
+< {0}: {1}!
+> {0}: {1}!

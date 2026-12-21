@@ -1,0 +1,254 @@
+# Talents and abilities
+< Road Rage
+> Rabbia al Volante
+< Huge damage. Costs some Dignity.
+> Danni enormi. Costa un po' di Dignità.
+< Double Parking
+> Doppia Fila
+< Draws enemy attacks and takes 40% less damage until the end of your 2nd turn after this one.
+> Attira gli attacchi nemici e subisce il 40% di danni in meno fino alla fine del tuo 2° turno successivo.
+< Bull Bar
+> Paraurti Rinforzato
+< Enemies that hit you take a little damage back.
+> I nemici che ti colpiscono subiscono un po' di danni di ritorno.
+< Tow Truck
+> Carro Attrezzi
+< Some damage; the enemy is towed away and loses its next turn (80%).
+> Un po' di danni; il nemico viene rimosso e perde il turno successivo (80%).
+< Insurance Fraud
+> Colpo di Frusta
+< Below 25% Dignity you take 20% less damage.
+> Sotto il 25% di Dignità subisci il 20% di danni in meno.
+< SUV Energy
+> Energia da SUV
+< +15% max Dignity.
+> +15% Dignità massima.
+< Leaded Fuel
+> Benzina Super
+< +10% physical damage.
+> +10% danni fisici.
+< Horn Blast
+> Clacsonata
+< Damage, 30% chance of Exhaustion.
+> Danni, 30% di probabilità di Sfinimento.
+< Rush Hour
+> Ora di Punta
+< Physical damage to every enemy.
+> Danni fisici a tutti i nemici.
+< Honk Reflex
+> Clacson Facile
+< Your first hit in every fight is critical.
+> Il tuo primo colpo in ogni scontro è critico.
+
+< Unexpected Item in Bagging Area
+> Articolo Inatteso nell'Area di Imbustamento
+< Light damage and steals a few coins (sometimes an item).
+> Danni leggeri e ruba qualche moneta (a volte un oggetto).
+< Skip the Queue
+> Saltafila
+< Quick hit, then act again right away (not from the extra turn itself).
+> Colpo rapido, poi agisci subito di nuovo (non dal turno extra stesso).
+< Shopping Cart Ram
+> Speronata col Carrello
+< Heavy hit based on Commuter Reflexes, high critical chance.
+> Colpo pesante basato sui Riflessi da Pendolare, alta probabilità di critico.
+< Clearance Sale
+> Fuori Tutto
+< Hits every enemy, harder the more they are already hurt.
+> Colpisce tutti i nemici, più forte quanto più sono già feriti.
+< Fake Receipt
+> Scontrino Falso
+< After you dodge, your next hit is critical.
+> Dopo una schivata, il tuo colpo successivo è critico.
+< Loyalty Card
+> Carta Fedeltà
+< +15% coins from fights.
+> +15% monete dagli scontri.
+< Price Tag Swap
+> Scambio di Cartellini
+< Shops cost 10% less.
+> I negozi costano il 10% in meno.
+< Five-Finger Discount
+> Mano Lesta
+< Steals can grab a weapon or accessory.
+> I furti possono arraffare un'arma o un accessorio.
+< Hoodie Up
+> Cappuccio Su
+< +15% dodge in the first round of a fight.
+> +15% schivata nel primo round di uno scontro.
+< Security Tag Trap
+> Trappola Antitaccheggio
+< For 2 turns, the next enemy that attacks you gets stuck and loses its turn.
+> Per 2 turni, il prossimo nemico che ti attacca resta bloccato e perde il turno.
+
+< Take Two With Water
+> Una Compressa a Stomaco Pieno
+< Heals one ally and removes their status effects.
+> Cura un alleato e rimuove i suoi stati alterati.
+< Hand Sanitizer
+> Amuchina
+< One ally is immune to status effects for 2 turns.
+> Un alleato è immune agli stati alterati per 2 turni.
+< First Aid Kit Throw
+> Lancio del Kit di Pronto Soccorso
+< Damage based on Street Smarts and a small heal for you.
+> Danni basati sull'Arte di Arrangiarsi e una piccola cura per te.
+< Side Effects
+> Effetti Collaterali
+< Exhaustion and damage over 3 turns.
+> Sfinimento e danni per 3 turni.
+< Walk It Off
+> Muoviti Che Ti Passa
+< After every fight you recover 10% Dignity.
+> Dopo ogni scontro recuperi il 10% di Dignità.
+< Expired Prescription
+> Ricetta Scaduta
+< Your heals have a 20% chance to heal double.
+> Le tue cure hanno il 20% di probabilità di curare il doppio.
+< Reads the Leaflet
+> Legge il Bugiardino
+< +20% status resistance for the whole party.
+> +20% resistenza agli stati per tutto il gruppo.
+< Group Prescription
+> Ricetta di Gruppo
+< Heals the whole party.
+> Cura tutto il gruppo.
+< Pharmacy Points
+> Punti Farmacia
+< Items you use restore 25% more.
+> Gli oggetti che usi ripristinano il 25% in più.
+< Placebo
+> Placebo
+< Once per fight, a hit that would KO you leaves you at 1 Dignity.
+> Una volta per scontro, un colpo che ti manderebbe KO ti lascia a 1 di Dignità.
+
+< Happy Hour
+> Happy Hour
+< The party recovers some Patience and deals +20% damage for 2 turns.
+> Il gruppo recupera un po' di Pazienza e fa +20% di danni per 2 turni.
+< Bottomless Spritz
+> Spritz Senza Fondo
+< The Bard's buffs last one turn longer.
+> I bonus del Bardo durano un turno in più.
+< Toast to Friendship
+> Brindisi all'Amicizia
+< Light heal and -15% damage taken for the party, 3 turns.
+> Cura leggera e -15% danni subiti per il gruppo, 3 turni.
+< Karaoke Night
+> Serata Karaoke
+< The party deals +40% damage for 3 turns. Costs Dignity.
+> Il gruppo fa +40% di danni per 3 turni. Costa Dignità.
+< Regular Customer
+> Cliente Abituale
+< Tavern rests and companions cost 15% less.
+> Il riposo in taverna e i compagni costano il 15% in meno.
+< Life of the Party
+> Anima della Festa
+< One more companion in the party.
+> Un compagno in più nel gruppo.
+< Unsolicited Anecdote
+> Aneddoto Non Richiesto
+< The enemy is trapped in conversation: 50% chance it loses its next turn.
+> Il nemico resta intrappolato nella conversazione: 50% di probabilità che perda il turno successivo.
+< Name Dropper
+> Conosco Uno Che...
+< Your distractions and debuffs succeed 20% more often.
+> Le tue distrazioni e i tuoi malus riescono il 20% più spesso.
+< Passive-Aggressive Compliment
+> Complimento Passivo-Aggressivo
+< Heavy damage based on Small Talk; the enemy loses its defence for 3 turns.
+> Danni pesanti basati sulla Chiacchiera; il nemico perde la difesa per 3 turni.
+< Talks Their Way Out
+> Se la Cava con le Chiacchiere
+< Fleeing always works (not against bosses).
+> La fuga riesce sempre (non contro i boss).
+
+< VLOOKUP
+> CERCA.VERT
+< Mental damage that ignores defence; the enemy stays exposed for 2 turns.
+> Danni mentali che ignorano la difesa; il nemico resta scoperto per 2 turni.
+< Per My Last Email
+> Come da Mia Precedente Email
+< Mental damage; the enemy deals 30% less damage for 2 turns.
+> Danni mentali; il nemico fa il 30% di danni in meno per 2 turni.
+< Circular Reference
+> Riferimento Circolare
+< The enemy is confused for 3 turns and may hit itself.
+> Il nemico è confuso per 3 turni e può colpirsi da solo.
+< Mandatory Meeting
+> Riunione Obbligatoria
+< Every enemy loses its next turn (bosses 50%). Costs a lot of Patience.
+> Tutti i nemici perdono il turno successivo (i boss al 50%). Costa molta Pazienza.
+< Calendar Invite
+> Invito sul Calendario
+< Your debuffs last one turn longer.
+> I tuoi malus durano un turno in più.
+< Out of Office
+> Fuori Sede
+< Once per fight, you completely avoid an attack.
+> Una volta per scontro, eviti completamente un attacco.
+< Keyboard Shortcuts
+> Scorciatoie da Tastiera
+< Mental abilities cost 15% less.
+> Le abilità mentali costano il 15% in meno.
+< Pivot Table
+> Tabella Pivot
+< +15% mental damage.
+> +15% danni mentali.
+< Reply All
+> Rispondi a Tutti
+< Mental damage to every enemy.
+> Danni mentali a tutti i nemici.
+< Macro Enabled
+> Macro Attivate
+< 20% of the time an ability costs nothing.
+> Il 20% delle volte un'abilità non costa nulla.
+
+< Well, Actually
+> Beh, in Realtà
+< Mental damage based on Thick Skin; enemies must attack you until the end of your next turn.
+> Danni mentali basati sul Pelo sullo Stomaco; i nemici devono attaccarti fino alla fine del tuo turno successivo.
+< Source?
+> Fonte?
+< Small mental damage + Embarrassed (takes +25% damage).
+> Piccoli danni mentali + Imbarazzo (subisce +25% di danni).
+< Wall of Text
+> Muro di Testo
+< Mental damage that grows every time you repeat it in a fight.
+> Danni mentali che crescono ogni volta che lo ripeti nello stesso scontro.
+< Comment Section War
+> Guerra nei Commenti
+< All enemies must attack you until the end of your 2nd turn after this one; -10% damage taken per enemy (max -40%).
+> Tutti i nemici devono attaccarti fino alla fine del tuo 2° turno successivo; -10% danni subiti per nemico (max -40%).
+< Doxxing Threat
+> Minaccia di Doxxing
+< The enemy deals 30% less damage for 3 turns.
+> Il nemico fa il 30% di danni in meno per 3 turni.
+< Blocked & Reported
+> Bloccato e Segnalato
+< -15% damage taken.
+> -15% danni subiti.
+< Never Wrong
+> Ha Sempre Ragione
+< Immune to Exhaustion and Embarrassed.
+> Immune a Sfinimento e Imbarazzo.
+< Touch Grass Immunity
+> Mai Uscito di Casa
+< Below 25% Dignity your abilities cost half.
+> Sotto il 25% di Dignità le tue abilità costano la metà.
+< Ratio'd
+> Risposta per le Rime
+< When hit, you deal 15% of the damage back as mental damage.
+> Quando vieni colpito, restituisci il 15% dei danni come danni mentali.
+< Anonymous Account
+> Account Anonimo
+< Lose half as many coins when defeated.
+> Perdi la metà delle monete quando vieni sconfitto.
+< Point of Order!
+> Mozione d'Ordine!
+< Mental damage; 60% chance the enemy loses its next turn (less on bosses).
+> Danni mentali; 60% di probabilità che il nemico perda il turno successivo (meno sui boss).
+< Mental damage to every enemy, 30% chance each of Exhaustion.
+> Danni mentali a tutti i nemici, 30% di probabilità ciascuno di Sfinimento.
+< The party recovers a little Dignity and takes 15% less damage for 3 turns.
+> Il gruppo recupera un po' di Dignità e subisce il 15% di danni in meno per 3 turni.

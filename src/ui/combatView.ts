@@ -1,3 +1,4 @@
+import { getLang, tr } from '../i18n';
 import type { App } from '../app';
 import { maxStats, unlockedAbilities } from '../character';
 import {
@@ -143,9 +144,11 @@ function turnStrip(b: Battle): HTMLElement | null {
   if (b.phase === 'over') return null;
   const shortName = (c: Combatant) => {
     // "Veteran Pigeon B" -> "Pigeon B", "Gianna the Late" -> "Gianna".
-    const words = c.name.split(' ');
+    // Italian puts the noun first: "Piccione Veterano B" -> "Piccione B", "Il Padrino dei Piccioni" -> "Padrino".
+    const it = getLang() === 'it';
+    const words = (it ? tr(c.name).replace(/^(Il|Lo|La|I|Gli|Le|L') ?/, '') : c.name).split(' ');
     const tag = words.length > 1 && words[words.length - 1].length === 1 ? words.pop()! : '';
-    const word = c.side === 'enemy' ? words[words.length - 1] : words[0];
+    const word = c.side === 'enemy' && !it ? words[words.length - 1] : words[0];
     return `${word.slice(0, 9)}${tag ? ` ${tag}` : ''}`;
   };
   return h(

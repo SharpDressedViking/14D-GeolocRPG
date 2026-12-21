@@ -1,0 +1,182 @@
+# Resources, stats, classes, class card
+< Dignity
+> Dignità
+< Caffeine
+> Caffeina
+< Patience
+> Pazienza
+< Your health. At 0 you are out.
+> La tua salute. A 0 sei fuori.
+< Pays for energetic abilities.
+> Paga le abilità energiche.
+< Pays for social and healing abilities.
+> Paga le abilità sociali e di cura.
+
+< Audacity
+> Faccia Tosta
+< AUD
+> FAC
+< Pushing in, honking first, never apologising.
+> Passare davanti, suonare per primi, non chiedere mai scusa.
+< +1% damage of attacks and Audacity abilities per point
+> +1% danni degli attacchi e delle abilità di Faccia Tosta per punto
+< +{0} max Caffeine per point
+> +{0} Caffeina massima per punto
+< Weapons scaling with Audacity hit harder
+> Le armi che scalano con la Faccia Tosta colpiscono più forte
+< Commuter Reflexes
+> Riflessi da Pendolare
+< REF
+> RIF
+< Grabbing the last seat before the doors close.
+> Prendere l'ultimo posto prima che si chiudano le porte.
+< Acts sooner and more often in combat
+> In combattimento agisce prima e più spesso
+< +1% chance to dodge attacks per point
+> +1% probabilità di schivare gli attacchi per punto
+< Better odds when fleeing
+> Più probabilità di riuscire a fuggire
+< Thick Skin
+> Pelo sullo Stomaco
+< SKN
+> PEL
+< Comments slide off. Elbows too.
+> I commenti scivolano via. Anche le gomitate.
+< +{0} max Dignity per point
+> +{0} Dignità massima per punto
+< -1.5% damage taken per point
+> -1,5% danni subiti per punto
+< Lose fewer coins when defeated
+> Perdi meno monete quando vieni sconfitto
+< Bureaucratese
+> Burocratese
+< BUR
+> BUR
+< Fluent in forms, footnotes and "as per policy".
+> Parla fluentemente moduli, note a piè di pagina e "come da regolamento".
+< +1% damage of Bureaucratese abilities per point
+> +1% danni delle abilità di Burocratese per punto
+< Abilities cost 1.5% less per point
+> Le abilità costano l'1,5% in meno per punto
+< More coins from quests
+> Più monete dalle missioni
+< Street Smarts
+> Arte di Arrangiarsi
+< STS
+> ARR
+< Knows which pharmacy is open on Sunday.
+> Sa quale farmacia è aperta la domenica.
+< +{0} max Patience per point
+> +{0} Pazienza massima per punto
+< +1% heals, +2% status resistance per point
+> +1% cure, +2% resistenza agli stati per punto
+< +1% critical hits per point
+> +1% colpi critici per punto
+< Small Talk
+> Chiacchiera
+< TLK
+> CHI
+< Can discuss the weather for forty minutes.
+> Sa parlare del tempo per quaranta minuti.
+< +2% success for distractions and debuffs per point
+> +2% successo di distrazioni e malus per punto
+< -1% shop and companion prices per point
+> -1% prezzi di negozi e compagni per punto
+
+# Classes
+< Traffic Barbarian
+> Barbaro della Tangenziale
+< Bruiser and tank
+> Picchiatore e tank
+< Direct physical damage, very tough.
+> Danni fisici diretti, molto resistente.
+< Leans on the horn and walks through problems. Hits hardest with plain attacks and Caffeine-fuelled abilities, and can park in front of the party to soak up hits.
+> Si attacca al clacson e passa sopra ai problemi. Colpisce più forte con gli attacchi semplici e le abilità a base di Caffeina, e può parcheggiarsi davanti al gruppo per incassare i colpi.
+< Big physical damage, lots of Caffeine, solid Dignity.
+> Grandi danni fisici, tanta Caffeina, Dignità solida.
+< Short on Patience, cannot heal, no charm whatsoever.
+> Poca Pazienza, non sa curare, zero fascino.
+< Self-Checkout Rogue
+> Ladro della Cassa Automatica
+< Fast striker and thief
+> Attaccante veloce e ladro
+< Acts first, steals coins, lands critical hits.
+> Agisce per primo, ruba monete, mette a segno colpi critici.
+< Usually moves before everyone else. Pockets coins mid-fight, cuts the queue to act twice and rams enemies with a shopping cart for big critical hits.
+> Di solito si muove prima di tutti. Intasca monete durante lo scontro, salta la fila per agire due volte e sperona i nemici col carrello per grandi colpi critici.
+< Speed, dodging, extra coins, reliable damage.
+> Velocità, schivate, monete extra, danni affidabili.
+< Fragile, and abilities cost more (no Bureaucratese at all).
+> Fragile, e le abilità costano di più (Burocratese zero).
+< Ibuprofen Cleric
+> Chierico della Tachipirina
+< Healer
+> Guaritore
+< Heals and cures status effects.
+> Cura le ferite e gli stati alterati.
+< Keeps the party standing. Strong heals that grow with Street Smarts, cures ailments and shrugs off statuses. Weak in a straight fight, great with companions.
+> Tiene in piedi il gruppo. Cure potenti che crescono con l'Arte di Arrangiarsi, rimuove i malanni e si scrolla di dosso gli stati. Debole nello scontro diretto, ottimo con i compagni.
+< Best heals, big Patience pool, resists statuses.
+> Le cure migliori, tanta Pazienza, resiste agli stati.
+< The lowest Dignity of all: stay out of trouble.
+> La Dignità più bassa di tutti: stai lontano dai guai.
+< Aperitivo Bard
+> Bardo dello Spritz
+< Support and crowd control
+> Supporto e controllo
+< Debuffs, distractions and party buffs.
+> Malus, distrazioni e bonus al gruppo.
+< Talks enemies into losing their turn, hypes the party for more damage and finishes off targets with emotional damage. Also gets the best prices in town.
+> Chiacchiera finché i nemici perdono il turno, carica il gruppo per fare più danni e finisce i bersagli con danni emotivi. E strappa i prezzi migliori in città.
+< Stuns, party buffs, cheap shopping and companions.
+> Stordimenti, bonus al gruppo, spesa e compagni economici.
+< Hopeless with fists, little Caffeine for the loud tricks.
+> Negato coi pugni, poca Caffeina per i numeri rumorosi.
+< Excel Wizard
+> Mago di Excel
+< Mental damage caster
+> Incantatore di danni mentali
+< Technical, passive-aggressive damage.
+> Danni tecnici e passivo-aggressivi.
+< Casts spreadsheet magic: damage that ignores defence, emails that leave enemies Embarrassed and a Reply All that hits everyone. Abilities run on Patience and are cheap, but even Patience runs out.
+> Lancia magie da foglio di calcolo: danni che ignorano la difesa, email che lasciano i nemici Imbarazzati e un Rispondi a Tutti che colpisce chiunque. Le abilità vanno a Pazienza e costano poco, ma anche la Pazienza finisce.
+< Highest ability damage, hits all enemies, cheap abilities.
+> I danni da abilità più alti, colpisce tutti i nemici, abilità economiche.
+< Slowest of all, frail.
+> Il più lento di tutti, fragile.
+< Keyboard Warrior
+> Leone da Tastiera
+< Tank with mental damage
+> Tank con danni mentali
+< Draws attacks and argues enemies down.
+> Attira gli attacchi e sfinisce i nemici a forza di discutere.
+< Never wrong, never tired of arguing. Forces enemies to attack them, takes it on very thick skin and builds a Wall of Text that hurts more each time.
+> Mai dalla parte del torto, mai stanco di discutere. Costringe i nemici ad attaccarlo, incassa con un gran pelo sullo stomaco e costruisce un Muro di Testo che fa sempre più male.
+< Most Dignity, takes less damage, steady mental damage.
+> La Dignità più alta, subisce meno danni, danni mentali costanti.
+< Tiny Patience pool, easily rattled by statuses.
+> Pochissima Pazienza, gli stati lo mandano facilmente in crisi.
+
+# Class card
+< Resources at level 1
+> Risorse al livello 1
+< Stats
+> Statistiche
+< Highlighted: the class's best two. You get +{0} points to spend every level, on any stat (Party screen).
+> Evidenziate: le due migliori della classe. A ogni livello ottieni +{0} punti da spendere su qualsiasi statistica (schermata Gruppo).
+< Starting ability
+> Abilità iniziale
+< Scales with {0}.
+> Scala con {0}.
+< Talent cone
+> Cono dei talenti
+< 1 talent point every {0} levels. Each talent needs the one before it. ⚡ ability · 🔸 passive.
+> 1 punto talento ogni {0} livelli. Ogni talento richiede quello precedente. ⚡ abilità · 🔸 passivo.
+< Ring {0}
+> Anello {0}
+< from accessory
+> dall'accessorio
+< Can also learn from {0} and {1} (1 point each) and the two classes beyond them (2 points). Never from {2}, the opposite class.
+> Può imparare anche da {0} e {1} (1 punto ciascuno) e dalle due classi oltre (2 punti). Mai da {2}, la classe opposta.
+< {0} Scales with {1}.
+> {0} Scala con {1}.

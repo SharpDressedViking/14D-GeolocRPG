@@ -1,0 +1,453 @@
+# Party, places, shops, bag, quests, menu, base (src/ui/panels.ts)
+< unique
+> unico
+< Lv {0} {1}
+> Liv {0} {1}
+< You are {0} away. Get within {1} m to use it.
+> Sei a {0}. Avvicinati entro {1} m per usarlo.
+< 🐞 Teleport here
+> 🐞 Teletrasporto qui
+< You are far too humiliated to show your face in here. Rest at a tavern, or wait.
+> Sei troppo umiliato per farti vedere qui dentro. Riposa in una taverna, o aspetta.
+< 🎓 Tutorial: what to do here
+> 🎓 Tutorial: cosa fare qui
+< A sign reads: "Deposits: coming soon™".
+> Un cartello dice: "Depositi: prossimamente™".
+< It will wait for you.
+> Ti aspetterà.
+< Leaves in {0}.
+> Se ne va tra {0}.
+< You are in no state to pick a fight. Recover your Dignity first.
+> Non sei in condizione di attaccar briga. Prima recupera la Dignità.
+< You are {0} away. Get within {1} m and tap it to fight.
+> Sei a {0}. Avvicinati entro {1} m e toccalo per combattere.
+< ⚔️ Fight
+> ⚔️ Combatti
+< 🐞 Teleport next to it
+> 🐞 Teletrasporto lì accanto
+< {0} & co.
+> {0} & co.
+< 📣 Story zone · {0}
+> 📣 Zona della storia · {0}
+< 📣 Story zone at {0} · {1}
+> 📣 Zona della storia presso {0} · {1}
+< {0} fights in a row with no rest, the last one is the act boss. Leaving or losing resets the run; you can try again later, the step is not lost.
+> {0} scontri di fila senza riposo, l'ultimo è il boss dell'atto. Se te ne vai o perdi si ricomincia; puoi riprovare più tardi, la tappa non è persa.
+< Hostile Zone · today only
+> Zona Ostile · solo oggi
+< Hostile Zone at {0} · today only
+> Zona Ostile presso {0} · solo oggi
+< Practice zone: {0} fights in a row with no rest, the last one is the boss. Leaving or losing resets it; you can try again after a minute.
+> Zona di prova: {0} scontri di fila senza riposo, l'ultimo è il boss. Se te ne vai o perdi si ricomincia; puoi riprovare dopo un minuto.
+< {0} fights in a row with no rest, the last one is the boss. Leave between fights and keep what you won, but the zone resets. Clear it for a chest.
+> {0} scontri di fila senza riposo, l'ultimo è il boss. Puoi andartene tra uno scontro e l'altro tenendo quello che hai vinto, ma la zona ricomincia da capo. Ripuliscila per un forziere.
+< ✅ Cleared today. A new batch of trouble appears tomorrow, somewhere else.
+> ✅ Ripulita oggi. Domani spuntano nuovi guai, da un'altra parte.
+< You walked out mid-run. The zone won't let you back in today.
+> Te ne sei andato a metà. Oggi la zona non ti fa più entrare.
+< The locals regroup. Try again in {0}.
+> La gente del posto si riorganizza. Riprova tra {0}.
+< You are {0} away. Get within {1} m to go in.
+> Sei a {0}. Avvicinati entro {1} m per entrare.
+< You are far too humiliated to go in there. Come back later.
+> Sei troppo umiliato per entrare lì. Torna più tardi.
+< Your party
+> Il tuo gruppo
+< ⚔️ Go in ({0} waves)
+> ⚔️ Entra ({0} ondate)
+< {0}. Party rested.
+> {0}. Il gruppo si è riposato.
+< {0} · free
+> {0} · gratis
+< 🎩+{0}% (for when you're broke)
+> 🎩+{0}% (per quando sei al verde)
+< Any rest here ends your Humiliation right away.
+> Qualsiasi riposo qui mette subito fine alla tua Umiliazione.
+< Rest
+> Riposo
+< Hand in quests
+> Consegna missioni
+< Nothing to hand in.
+> Niente da consegnare.
+< 📜 Hand in {0} completed quests
+> 📜 Consegna {0} missioni completate
+< 📜 Hand in {0} completed quest
+> 📜 Consegna {0} missione completata
+< Reward: 🪙 {0} · ⭐ {1} XP
+> Ricompensa: 🪙 {0} · ⭐ {1} XP
+< Quest accepted: {0}.
+> Missione accettata: {0}.
+< Max {0} active quests
+> Massimo {0} missioni attive
+< Accept
+> Accetta
+< A job will turn up once you have someone at your side.
+> Un lavoro salterà fuori quando avrai qualcuno al tuo fianco.
+< No more jobs today. Come back later.
+> Per oggi niente più lavori. Torna più tardi.
+< Quest board
+> Bacheca delle missioni
+< {0} joined the party.
+> {0} si unisce al gruppo.
+< {0} joined the party!
+> {0} si unisce al gruppo!
+< Party full
+> Gruppo al completo
+< Recruit (free this once)
+> Recluta (gratis per questa volta)
+< Recruit for 🪙 {0}
+> Recluta per 🪙 {0}
+< Nobody else is looking for work.
+> Nessun altro cerca lavoro.
+< Companions for hire
+> Compagni da assoldare
+< Shop
+> Negozio
+< Nothing for sale.
+> Niente in vendita.
+< Buy
+> Compra
+< 🎒 Equipment in bag: {0}/{1}
+> 🎒 Equipaggiamento nella borsa: {0}/{1}
+< owned {0}
+> ne hai {0}
+< Bought {0}.
+> Hai comprato {0}.
+< Sold
+> Venduto
+< Bag full
+> Borsa piena
+< Sell
+> Vendi
+< Nothing to sell.
+> Niente da vendere.
+< Sold {0} Knock-offs for {1} coins.
+> Venduti {0} Tarocchi per {1} monete.
+< Sold {0} Knock-off for {1} coins.
+> Venduto {0} Tarocco per {1} monete.
+< Sell all Knock-offs ({0}) +🪙 {1}
+> Vendi tutti i Tarocchi ({0}) +🪙 {1}
+< Tap again to sell.
+> Tocca di nuovo per vendere.
+< Nothing happening here. Come back in {0}.
+> Qui non succede niente. Torna tra {0}.
+< Nothing changes.
+> Non cambia niente.
+< OK
+> OK
+< Passives: {0}
+> Passivi: {0}
+< Max level
+> Livello massimo
+< XP {0}/{1}
+> XP {0}/{1}
+< {0} · ⚔️ Attack {1}
+> {0} · ⚔️ Attacco {1}
+< Unique companion: fixed progression. {0}
+> Compagno unico: progressione fissa. {0}
+< 🌳 Talents · {0} points to spend
+> 🌳 Talenti · {0} punti da spendere
+< 🌳 Talents · {0} point to spend
+> 🌳 Talenti · {0} punto da spendere
+< 🌳 Talents
+> 🌳 Talenti
+< {0} stat points to spend
+> {0} punti statistica da spendere
+< {0} stat point to spend
+> {0} punto statistica da spendere
+< {0} spent the points with the class default.
+> {0} ha speso i punti secondo lo schema della classe.
+< 🤖 Auto-spend (class default)
+> 🤖 Spendi in automatico (schema della classe)
+< Tap again to dismiss.
+> Tocca di nuovo per congedarlo.
+< {0} left the party.
+> {0} ha lasciato il gruppo.
+< Dismiss
+> Congeda
+< 👥 Party
+> 👥 Gruppo
+< Every level: {0}. {1} at level {2}.
+> A ogni livello: {0}. {1} al livello {2}.
+< Every level: {0}.
+> A ogni livello: {0}.
+< 👊 Bare fists
+> 👊 A mani nude
+< — none —
+> — nessuno —
+< Weapon
+> Arma
+< Accessory
+> Accessorio
+< 🎁 Bonus reward
+> 🎁 Ricompensa extra
+< If your party is full, they leave a finder's fee instead.
+> Se il gruppo è al completo, ti lascia invece una mancia.
+< Power {0}.
+> Potenza {0}.
+< Power {0} (×0.75).
+> Potenza {0} (×0,75).
+< Power {0} · {1} (×0.75).
+> Potenza {0} · {1} (×0,75).
+< (half as strong)
+> (forte la metà)
+< Item level {0}
+> Livello oggetto {0}
+< → attack {0} (now {1})
+> → attacco {0} (ora {1})
+< Equipped
+> Equipaggiato
+< Bag full ({0}). Sell something first.
+> Borsa piena ({0}). Prima vendi qualcosa.
+< Unequip
+> Togli
+< No {0}s in your bag. Try an Armorer.
+> Nessun pezzo di questo tipo nella borsa. Prova da un Armaiolo.
+< 🪙 {0} coins
+> 🪙 {0} monete
+< (combat only)
+> (solo in combattimento)
+< {0} used {1}.
+> {0} ha usato {1}.
+< No consumables.
+> Nessun consumabile.
+< Equipment {0}/{1}
+> Equipaggiamento {0}/{1}
+< Store spares at your Base 🛋️.
+> Metti da parte i doppioni alla tua Base 🛋️.
+< Equip from the Party screen. Sell at any shop.
+> Equipaggia dalla schermata Gruppo. Vendi in qualsiasi negozio.
+< Equip from the Party screen. Sell at any shop. Store spares at your Base 🛋️.
+> Equipaggia dalla schermata Gruppo. Vendi in qualsiasi negozio. Metti da parte i doppioni alla tua Base 🛋️.
+< No spare equipment.
+> Nessun equipaggiamento di scorta.
+< 🎒 Bag
+> 🎒 Borsa
+< 🎯 Active
+> 🎯 Attiva
+< 🎯 After the tutorial
+> 🎯 Dopo il tutorial
+< 🎯 Set active
+> 🎯 Rendi attiva
+< 🎓 Tutorial
+> 🎓 Tutorial
+< 🎯 Active until the tutorial ends
+> 🎯 Attiva fino alla fine del tutorial
+< 📣 Story: Out of Order
+> 📣 Storia: Guasto
+< Next: {0}
+> Prossima: {0}
+< To be continued.
+> Continua...
+< Open story
+> Apri la storia
+< Tap again to abandon.
+> Tocca di nuovo per abbandonare.
+< Abandon
+> Abbandona
+< No active quests. Visit a Tavern 🍺 to find work.
+> Nessuna missione attiva. Passa da una Taverna 🍺 per trovare lavoro.
+< 📜 Quests
+> 📜 Missioni
+< Debug mode (simulated position)
+> Modalità debug (posizione simulata)
+< Round background behind icons
+> Sfondo rotondo dietro le icone
+< Paste a save here…
+> Incolla qui un salvataggio…
+< Urban Quest
+> Urban Quest
+< Your neighbourhood is a dungeon.
+> Il tuo quartiere è un dungeon.
+< Language
+> Lingua
+< Map style
+> Stile mappa
+< Icons
+> Icone
+< Settings
+> Impostazioni
+< The map stays centred on you while playing. Debug mode unlocks pan and zoom.
+> Durante il gioco la mappa resta centrata su di te. La modalità debug sblocca spostamento e zoom.
+< Tips will show again.
+> I suggerimenti verranno mostrati di nuovo.
+< 💡 Show tips again
+> 💡 Mostra di nuovo i suggerimenti
+< 🔄 Reload places
+> 🔄 Ricarica i luoghi
+< Save
+> Salvataggio
+< The game saves automatically on this device. Export a copy before uninstalling or clearing browser data.
+> Il gioco salva in automatico su questo dispositivo. Esporta una copia prima di disinstallare o cancellare i dati del browser.
+< Save copied to clipboard.
+> Salvataggio copiato negli appunti.
+< Select the text and copy it.
+> Seleziona il testo e copialo.
+< 📤 Export
+> 📤 Esporta
+< Import failed: {0}
+> Importazione fallita: {0}
+< 📥 Import (replaces current game)
+> 📥 Importa (sostituisce la partita attuale)
+< App updates
+> Aggiornamenti dell'app
+< Log
+> Registro
+< Danger zone
+> Zona pericolosa
+< Tap again to delete your character forever.
+> Tocca di nuovo per cancellare il personaggio per sempre.
+< 🗑️ New game (deletes save)
+> 🗑️ Nuova partita (cancella il salvataggio)
+< Map data © OpenStreetMap contributors.
+> Dati della mappa © contributori di OpenStreetMap.
+< ☰ Menu
+> ☰ Menu
+< Waiting for your position.
+> In attesa della tua posizione.
+< Tap again to move your Base here for {0} coins.
+> Tocca di nuovo per spostare qui la tua Base per {0} monete.
+< Base moved here (−🪙 {0}). Your storage came along.
+> Base spostata qui (−🪙 {0}). Il deposito è venuto con te.
+< 🛋️ Base set up here!
+> 🛋️ Base allestita qui!
+< Pick a spot as your Base: cheap rest and a storage for {0} pieces of equipment. Setting it up is free; after that you can move it once a week for a small fee.
+> Scegli un posto come Base: riposo economico e un deposito per {0} pezzi di equipaggiamento. Allestirla è gratis; poi puoi spostarla una volta a settimana pagando poco.
+< 🛋️ Set up Base here
+> 🛋️ Allestisci qui la Base
+< Already moved this week. Next move from Sunday 23:59 (in {0}).
+> Già spostata questa settimana. Prossimo spostamento da domenica alle 23:59 (tra {0}).
+< You can move it once a week (resets Sunday 23:59) for 🪙 {0}.
+> Puoi spostarla una volta a settimana (si azzera domenica alle 23:59) per 🪙 {0}.
+< 🛋️ You are at your Base. Storage {0}/{1}.
+> 🛋️ Sei alla tua Base. Deposito {0}/{1}.
+< 🛋️ {0} away. Storage {1}/{2}.
+> 🛋️ A {0}. Deposito {1}/{2}.
+< 🛋️ Storage {0}/{1}.
+> 🛋️ Deposito {0}/{1}.
+< Move Base here · 🪙 {0}
+> Sposta qui la Base · 🪙 {0}
+< Your Base · cheap rest, safe storage.
+> La tua Base · riposo economico, deposito sicuro.
+< You are {0} away. Get within {1} m to use it. Storage {2}/{3}.
+> Sei a {0}. Avvicinati entro {1} m per usarla. Deposito {2}/{3}.
+< 🛋️ Base
+> 🛋️ Base
+< Leave at the Base
+> Lascia alla Base
+< Join the party
+> Unisciti al gruppo
+< Swap with {0}
+> Scambia con {0}
+< Companions at the Base {0}/{1}
+> Compagni alla Base {0}/{1}
+< Nobody is waiting here. Leave companions here to swap them later.
+> Qui non aspetta nessuno. Lascia qui dei compagni per scambiarli più tardi.
+< In the party:
+> Nel gruppo:
+< Store
+> Deposita
+< Take
+> Prendi
+< Stored {0} pieces.
+> Depositati {0} pezzi.
+< Stored {0} piece.
+> Depositato {0} pezzo.
+< Stored {0} pieces. Storage is full.
+> Depositati {0} pezzi. Il deposito è pieno.
+< Stored {0} piece. Storage is full.
+> Depositato {0} pezzo. Il deposito è pieno.
+< Bag {0}/{1}
+> Borsa {0}/{1}
+< Store everything
+> Deposita tutto
+< No spare equipment in the bag.
+> Nessun equipaggiamento di scorta nella borsa.
+< Storage {0}/{1}
+> Deposito {0}/{1}
+< Empty. Nothing stored here can be lost.
+> Vuoto. Niente di ciò che depositi qui può andare perso.
+< 🔄 Restart now
+> 🔄 Riavvia ora
+< 📲 Download new app
+> 📲 Scarica la nuova app
+< 🔍 Check now
+> 🔍 Controlla ora
+
+# Create screen
+< Your name
+> Il tuo nome
+< Paste an exported save…
+> Incolla un salvataggio esportato…
+< Your neighbourhood is a dungeon. Your Dignity is your health bar.
+> Il tuo quartiere è un dungeon. La tua Dignità è la tua barra della vita.
+< Choose your class
+> Scegli la tua classe
+< Every hero needs a name.
+> Ogni eroe ha bisogno di un nome.
+< Start the adventure
+> Inizia l'avventura
+< Import a save
+> Importa un salvataggio
+< Load
+> Carica
+
+# Bottom bar, static
+< Party
+> Gruppo
+< Bag
+> Borsa
+< Quests
+> Missioni
+< Journal
+> Diario
+< Menu
+> Menu
+< Center on me
+> Centra su di me
+
+# App, rest, state
+< 🗺️ Places loaded.
+> 🗺️ Luoghi caricati.
+< No places around here. Only wandering enemies and Hostile Zones.
+> Nessun luogo qui intorno. Solo nemici vaganti e Zone Ostili.
+< Map server busy: showing places from your last visit. Will retry in the background.
+> Server della mappa occupato: mostro i luoghi della tua ultima visita. Riprovo in background.
+< Map server busy: no places yet. Will retry in the background.
+> Server della mappa occupato: ancora nessun luogo. Riprovo in background.
+< ☠️ Hostile Zone spotted nearby: {0}!
+> ☠️ Zona Ostile avvistata qui vicino: {0}!
+< ☠️ {0} cleared!
+> ☠️ {0} ripulita!
+< Cleared {0}: {1}.
+> {0} ripulita: {1}.
+< Wave {0}/{1} cleared. No time to rest.
+> Ondata {0}/{1} superata. Niente tempo per riposare.
+< ⚠️ You're walking away from the fight ({0} m). Past {1} m it counts as running away.
+> ⚠️ Ti stai allontanando dallo scontro ({0} m). Oltre {1} m conta come fuga.
+< ⚠️ You're walking away from the fight ({0} m). Past {1} m it counts as running away{2}.
+> ⚠️ Ti stai allontanando dallo scontro ({0} m). Oltre {1} m conta come fuga{2}.
+< You have recovered your Dignity. Back to the streets!
+> Hai recuperato la Dignità. Di nuovo in strada!
+< Tap Water
+> Acqua del Rubinetto
+< {0}: you feel human again. Humiliation over.
+> {0}: ti senti di nuovo umano. Umiliazione finita.
+< You have recovered your Dignity. Mostly.
+> Hai recuperato la Dignità. Più o meno.
+< Defeated! You lost {0} coins and are Humiliated.
+> Sconfitto! Hai perso {0} monete e sei Umiliato.
+< Not a valid save.
+> Non è un salvataggio valido.
+< Save is from a newer version ({0}).
+> Il salvataggio è di una versione più recente ({0}).
+< Hero
+> Eroe
+< Save failed
+> Salvataggio non riuscito
+< This save is from before the progress reset. Start a new character.
+> Questo salvataggio è di prima dell'azzeramento dei progressi. Crea un nuovo personaggio.
+< Load failed
+> Caricamento non riuscito
+< Sepia
+> Seppia

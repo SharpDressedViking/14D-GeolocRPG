@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { ENEMIES } from '../data/enemies';
@@ -297,7 +298,7 @@ export class GameMap {
     el.style.display = '';
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
-    el.title = t.label;
+    el.title = tr(t.label);
     el.innerHTML = `<div class="track-pointer" style="transform: rotate(${deg}deg)"><span>➤</span></div>` +
       `<div class="track-label"><span class="track-icon">${t.icon}</span>${d}</div>`;
   }
