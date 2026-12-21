@@ -1,0 +1,273 @@
+# Weapons
+< Rolled-Up Newspaper
+> Giornale Arrotolato
+< A direct hit.
+> Un colpo diretto.
+< Shopping Trolley
+> Carrello della Spesa
+< +15% critical chance when you act first.
+> +15% probabilità di critico quando agisci per primo.
+< Bike Lock Chain
+> Catena della Bici
+< Heavy: +2 defence.
+> Pesante: +2 difesa.
+< Laminated Org Chart
+> Organigramma Plastificato
+< Attacks deal mental damage.
+> Gli attacchi fanno danni mentali.
+< Pharmacy Receipt (1 m long)
+> Scontrino della Farmacia (lungo 1 m)
+< 15% chance to inflict a status.
+> 15% di probabilità di infliggere uno stato.
+< Selfie Stick
+> Bastone da Selfie
+< 25% chance to give the party Selfie Glow.
+> 25% di probabilità di dare al gruppo il Bagliore da Selfie.
+< Car Antenna
+> Antenna dell'Auto
+< Whippy and fast.
+> Flessibile e veloce.
+< Ergonomic Keyboard
+> Tastiera Ergonomica
+< Split layout, split skulls.
+> Layout diviso, crani divisi.
+< Wine Bottle Opener
+> Cavatappi
+< For aperitivo emergencies.
+> Per le emergenze da aperitivo.
+< Stapler of Authority
+> Spillatrice dell'Autorità
+< Approved by management.
+> Approvata dalla direzione.
+< Scooter Handlebar
+> Manubrio del Monopattino
+< Still has the bell.
+> Ha ancora il campanello.
+< Umbrella of Entitlement
+> Ombrello della Pretesa
+< An all-rounder.
+> Buono per tutto.
+< Power {0} · {1}. {2}
+> Potenza {0} · {1}. {2}
+< Power {0} · {1}.
+> Potenza {0} · {1}.
+
+# Accessories
+< Gym Hoodie
+> Felpa della Palestra
+< -10% damage from enemy attacks.
+> -10% danni dagli attacchi nemici.
+< Brass Knuckle Rings
+> Anelli Tirapugni
+< +10% physical damage.
+> +10% danni fisici.
+< Running Shoes
+> Scarpe da Corsa
+< +10% dodge.
+> +10% schivata.
+< Fitness Tracker
+> Contapassi
+< Puffer Jacket
+> Piumino
+< +10% max Dignity.
+> +10% Dignità massima.
+< Spiked Phone Case
+> Cover Borchiata
+< Enemies that hit you take a little damage.
+> I nemici che ti colpiscono subiscono un po' di danni.
+< Lanyard Badge
+> Badge al Collo
+< -15% Patience drained by enemies.
+> -15% Pazienza prosciugata dai nemici.
+< Red Pen
+> Penna Rossa
+< +10% mental damage.
+> +10% danni mentali.
+< Noise-Cancelling Headphones
+> Cuffie a Cancellazione di Rumore
+< +25% status resistance.
+> +25% resistenza agli stati.
+< Lucky Lottery Ticket
+> Gratta e Vinci Fortunato
+< +10% critical chance.
+> +10% probabilità di critico.
+< Airpod (Just One)
+> Auricolare (Uno Solo)
+< Enemies target you half as often.
+> I nemici ti prendono di mira la metà delle volte.
+< Business Cards
+> Biglietti da Visita
+< +15% success for distractions and debuffs.
+> +15% successo di distrazioni e malus.
+
+# Consumables and quest items
+< Double Espresso
+> Caffè Doppio
+< +30 Caffeine
+> +30 Caffeina
+< Emergency Croissant
+> Cornetto d'Emergenza
+< +25 Dignity
+> +25 Dignità
+< Chamomile Tea
+> Camomilla
+< +30 Patience
+> +30 Pazienza
+< Ibuprofen 400
+> Tachipirina 1000
+< +40 Dignity
+> +40 Dignità
+< Universal Antacid
+> Antiacido Universale
+< Removes all status effects
+> Rimuove tutti gli stati alterati
+< Inside-Out Umbrella
+> Ombrello Rovesciato
+< Opens at the worst possible moment.
+> Si apre nel momento peggiore.
+< Heavy Keyring
+> Portachiavi Pesante
+< Max Caffeine -10.
+> Caffeina massima -10.
+< Yellow Highlighter
+> Evidenziatore Giallo
+< Accessory, max Patience +15
+> Accessorio, Pazienza massima +15
+< The Chair's Desk Bell
+> Il Campanello del Presidente
+< Ding. Order. 15% chance to inflict a status.
+> Din. Ordine. 15% di probabilità di infliggere uno stato.
+
+# Generic numbers
+< +{0} Caffeine
+> +{0} Caffeina
+< +{0} Dignity
+> +{0} Dignità
+< +{0} Patience
+> +{0} Pazienza
+< {0} +{1}
+> {0} +{1}
+< {0} ({1})
+> {0} ({1})
+< {0} ×{1}
+> {0} ×{1}
+
+# Rarity
+< Knock-off
+> Tarocco
+< Standard
+> Standard
+< Brand Name
+> Di Marca
+< Limited Edition
+> Edizione Limitata
+< Numbered Edition
+> Edizione Numerata
+< One of a Kind
+> Pezzo Unico
+
+# Suffixes
+< Sharp
+> Affilato
+< Heavy
+> Pesante
+< Condescending
+> Condiscendente
+< Lucky
+> Fortunato
+< Pushy
+> Insistente
+< Padded
+> Imbottito
+< Slippery
+> Sfuggente
+< Bold
+> Sfacciato
+< Quick
+> Svelto
+< Stubborn
+> Testardo
+< Officious
+> Pignolo
+< Streetwise
+> Scaltro
+< Chatty
+> Chiacchierone
+< Proud
+> Fiero
+< Caffeinated
+> Caffeinato
+< Zen
+> Zen
+< Unbothered
+> Imperturbabile
+< Prickly
+> Spinoso
+< Smug
+> Compiaciuto
+< Haggler
+> Contrattatore
+< Overachiever
+> Secchione
+< Reflexes
+> Riflessi
+< +{0}% damage
+> +{0}% danni
+< +{0}% physical damage
+> +{0}% danni fisici
+< +{0}% mental damage
+> +{0}% danni mentali
+< +{0}% critical chance
+> +{0}% probabilità di critico
+< +{0}% chance to inflict a status on hit
+> +{0}% probabilità di infliggere uno stato quando colpisci
+< -{0}% damage taken
+> -{0}% danni subiti
+< +{0}% dodge
+> +{0}% schivata
+< +{0}% max Dignity
+> +{0}% Dignità massima
+< +{0}% max Caffeine
+> +{0}% Caffeina massima
+< +{0}% max Patience
+> +{0}% Pazienza massima
+< +{0}% status resistance
+> +{0}% resistenza agli stati
+< attackers take {0} damage
+> chi ti attacca subisce {0} danni
+< +{0}% Dignity back when you knock out an enemy
+> +{0}% di Dignità recuperata quando metti KO un nemico
+< +{0}% coins from fights
+> +{0}% monete dagli scontri
+< +{0}% XP from fights
+> +{0}% XP dagli scontri
+
+# Unique companion
+< The Committee Chair
+> Il Presidente del Comitato
+< Street Committee Chair
+> Presidente del Comitato di Quartiere
+< Runs the fight like a meeting: stops enemies mid-sentence and keeps the party in order.
+> Gestisce lo scontro come un'assemblea: interrompe i nemici a metà frase e tiene il gruppo in ordine.
+
+# Level up, talents
+< {0} (bag full: sold for {1} coins)
+> {0} (borsa piena: venduto per {1} monete)
+< {0} reached level {1}!{2}
+> {0} sale al livello {1}!{2}
+< {0} reached level {1}! +{2} stat points{3}.
+> {0} sale al livello {1}! +{2} punti statistica{3}.
+< , +1 talent point
+> , +1 punto talento
+< New: {0}.
+> Nuovo: {0}.
+< Learned
+> Imparato
+< Opposite class: forbidden
+> Classe opposta: vietato
+< Needs {0} points
+> Servono {0} punti
+< Needs {0} point
+> Serve {0} punto
+< Needs {0}
+> Richiede {0}

@@ -1,3 +1,4 @@
+import { getLang } from '../i18n';
 import type { App } from '../app';
 import { CLASSES } from '../data/classes';
 import { ENEMIES } from '../data/enemies';
@@ -81,7 +82,7 @@ export function openJournal(app: App): void {
     h('h3', { class: 'jr-sec' }, `Bestiary · ${seen.length}/${kinds.length}`),
     bestiary.length ? h('div', { class: 'jr-bestiary' }, bestiary) : h('p', { class: 'muted small' }, 'Nobody defeated yet. The streets are waiting.'),
     unknown ? h('p', { class: 'muted small jr-note' }, `❔ ${unknown} more to discover.`) : h('p', { class: 'jr-note' }, '🏆 Bestiary complete!'),
-    h('p', { class: 'muted small jr-note' }, `Kept since ${new Date(j.since).toLocaleDateString()}. Walking in debug mode doesn't count.`),
+    h('p', { class: 'muted small jr-note' }, `Kept since ${new Date(j.since).toLocaleDateString(getLang())}. Walking in debug mode doesn't count.`),
   );
   openSheet('📖 Journal', body);
 }

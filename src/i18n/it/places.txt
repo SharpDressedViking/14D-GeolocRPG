@@ -1,0 +1,355 @@
+# Place types
+< Tavern
+> Taverna
+< Rest, quests and companions for hire.
+> Riposo, missioni e compagni da assoldare.
+< Alchemist
+> Alchimista
+< Cures and antidotes.
+> Cure e antidoti.
+< Emporium
+> Emporio
+< Food for body and soul.
+> Cibo per il corpo e per l'anima.
+< Armorer
+> Armaiolo
+< Questionable equipment.
+> Equipaggiamento discutibile.
+< Bureaucrats' Guild
+> Gilda dei Burocrati
+< Hand in quests, collect rewards.
+> Consegna le missioni, ritira le ricompense.
+< Travel Node
+> Nodo di Viaggio
+< Something always happens here.
+> Qui succede sempre qualcosa.
+< Hostile Zone
+> Zona Ostile
+< Guaranteed trouble. Better loot.
+> Guai garantiti. Bottino migliore.
+< Café
+> Caffetteria
+< Bar
+> Bar
+< Pub
+> Pub
+< Restaurant
+> Ristorante
+< Ice cream
+> Gelateria
+< Pharmacy
+> Farmacia
+< Chemist
+> Drogheria
+< Herbalist
+> Erboristeria
+< Perfumery
+> Profumeria
+< Medical supplies
+> Sanitaria
+< Health food
+> Alimenti naturali
+< Supermarket
+> Supermercato
+< Convenience store
+> Minimarket
+< Bakery
+> Panetteria
+< Hardware store
+> Ferramenta
+< Tobacconist
+> Tabaccheria
+< Stationery
+> Cartoleria
+< Newsstand
+> Edicola
+< Bike shop
+> Negozio di bici
+< Sports shop
+> Negozio sportivo
+< Bank
+> Banca
+< Post office
+> Ufficio postale
+< Bus stop
+> Fermata del bus
+< Station
+> Stazione
+< Industrial area
+> Zona industriale
+< Parking
+> Parcheggio
+< Park
+> Parco
+
+# Rest menus
+< Espresso
+> Espresso
+< Cappuccino & Cornetto
+> Cappuccino e Cornetto
+< Long Lazy Brunch
+> Brunch Lungo e Pigro
+< Espresso at the Counter
+> Caffè al Banco
+< Spritz & Crisps
+> Spritz e Patatine
+< Aperitivo That Became Dinner
+> Apericena
+< Half Pint
+> Piccola
+< Pint and a Moan
+> Media e Lamentele
+< Pub Quiz Night
+> Serata Quiz al Pub
+< Bread Basket (Free-ish)
+> Cestino del Pane (Quasi Gratis)
+< Proper Meal
+> Pasto Come si Deve
+< Five Courses and a Nap
+> Cinque Portate e Pennichella
+< Gelateria
+> Gelateria
+< Single Scoop
+> Una Pallina
+< Two Flavours + Cream
+> Due Gusti + Panna
+< Family Tub on a Bench
+> Vaschetta Famiglia su una Panchina
+< Home Base
+> Casa Base
+< Base
+> Base
+< Nap on the Couch
+> Pisolino sul Divano
+< Leftovers from the Fridge
+> Avanzi dal Frigo
+< Your Own Bed
+> Il Tuo Letto
+< Rest
+> Riposo
+< Quick Snack
+> Spuntino Veloce
+< Proper Lunch
+> Pranzo Come si Deve
+< Full Rest
+> Riposo Completo
+
+# Shop / guild flavour by kind
+< Big trolleys, small discounts.
+> Carrelli grandi, sconti piccoli.
+< Open late. Priced accordingly.
+> Aperto fino a tardi. Prezzi di conseguenza.
+< Croissants fresh-ish from the oven.
+> Cornetti quasi freschi di forno.
+< A queue, a number, a lecture.
+> Una fila, un numerino, una predica.
+< Soaps, remedies, herbal optimism.
+> Saponi, rimedi, ottimismo alle erbe.
+< Everything heavy, nothing explained.
+> Tutto pesante, niente spiegato.
+< Umbrellas on rainy days, stamps, gossip.
+> Ombrelli quando piove, francobolli, pettegolezzi.
+< Teas for every ailment, including the ones you do not have.
+> Tisane per ogni malanno, compresi quelli che non hai.
+< Smells expensive. Is expensive.
+> Profuma di caro. È caro.
+< Headlines, scratch cards and opinions, all free except the first two.
+> Titoli, gratta e vinci e opinioni, tutto gratis tranne i primi due.
+< Grease on everything, including the owner.
+> Grasso dappertutto, proprietario compreso.
+< Gear for the active lifestyle you will start on Monday.
+> Attrezzatura per la vita attiva che inizierai lunedì.
+< Smells of new notebooks.
+> Profumo di quaderni nuovi.
+< +10% coins on hand-in
+> +10% monete alla consegna
+< +10% XP on hand-in
+> +10% XP alla consegna
+< The barista slides a note under your cup.
+> Il barista ti fa scivolare un biglietto sotto la tazzina.
+< A regular leans over: "You look like you can fight."
+> Un cliente abituale si sporge: "Hai l'aria di chi sa menare le mani."
+< The chef needs things moved. Quickly. Hot.
+> Lo chef ha bisogno di spostare roba. In fretta. Bollente.
+< The gelato maker has a list. And a grudge.
+> Il gelataio ha una lista. E un rancore.
+< Window 3 is open. Window 3 has a job for you.
+> Lo sportello 3 è aperto. Lo sportello 3 ha un lavoro per te.
+< A clerk mentions some "overdue accounts".
+> Un impiegato accenna a certi "conti in sospeso".
+< a cooler bag of something "temperature sensitive"
+> una borsa frigo con qualcosa di "sensibile alla temperatura"
+< a pallet note signed in blood (it is ketchup)
+> una bolla di consegna firmata col sangue (è ketchup)
+< a single, very important hinge
+> un singolo, importantissimo cardine
+< a parcel with "FRAGILE" written six times
+> un pacco con "FRAGILE" scritto sei volte
+
+# Travel events
+< The Bus Is "Arriving"
+> L'Autobus È "In Arrivo"
+< The display says 2 minutes. It has said 2 minutes for 14 minutes.
+> Il display dice 2 minuti. Dice 2 minuti da 14 minuti.
+< Wait stoically
+> Aspetta stoicamente
+< It never comes. You have grown as a person.
+> Non arriva mai. Sei cresciuto come persona.
+< Run to the next stop
+> Corri alla fermata dopo
+< You make it, sweaty but victorious.
+> Ce la fai, sudato ma vittorioso.
+< The bus passes you mid-sprint. The driver waves.
+> L'autobus ti supera mentre corri. L'autista saluta.
+< Give up, get a coffee
+> Lascia perdere, prenditi un caffè
+< The vending machine works, for once.
+> La macchinetta funziona, per una volta.
+< Ticket Inspection
+> Controllo Biglietti
+< A man in a vest blocks the exit. "Tickets, please."
+> Un uomo col gilet blocca l'uscita. "Biglietti, prego."
+< Show your ticket
+> Mostra il biglietto
+< He seems almost disappointed.
+> Sembra quasi deluso.
+< Pretend to be a tourist
+> Fingi di essere un turista
+< "Ah, no problem." Your accent was flawless.
+> "Ah, no problem." Il tuo accento era perfetto.
+< He answers in your own dialect. Fine paid.
+> Ti risponde nel tuo dialetto. Multa pagata.
+< Flyer Ambush
+> Agguato del Volantino
+< A cheerful volunteer approaches with a clipboard and unbreakable eye contact.
+> Un volontario sorridente si avvicina con una cartellina e uno sguardo che non molla.
+< Listen politely
+> Ascolta educatamente
+< Ten minutes later you support a cause you cannot name.
+> Dieci minuti dopo sostieni una causa di cui non sai il nome.
+< Fake a phone call
+> Fingi una telefonata
+< Classic. Effective. A little shameful.
+> Classico. Efficace. Un po' vergognoso.
+< Cross the street
+> Attraversa la strada
+< There is another volunteer on the other side.
+> Dall'altra parte c'è un altro volontario.
+< A Lost Tourist
+> Un Turista Sperduto
+< Someone holding a map upside down asks for directions to "the famous fountain".
+> Qualcuno con la mappa al contrario chiede la strada per "la famosa fontana".
+< Help them properly
+> Aiutalo per bene
+< They tip you with a coin and a blessing.
+> Ti lascia una moneta e una benedizione.
+< Point vaguely and walk away
+> Indica vagamente e vattene
+< You will think about this at 3 a.m.
+> Ci ripenserai alle 3 di notte.
+< The Bench Philosopher
+> Il Filosofo della Panchina
+< An old man on the bench says: "Young people today don't even know what a token is."
+> Un anziano sulla panchina dice: "I giovani d'oggi non sanno nemmeno cos'è un gettone."
+< Sit and listen
+> Siediti e ascolta
+< An hour of wisdom about 1974. Surprisingly calming.
+> Un'ora di saggezza sul 1974. Sorprendentemente rilassante.
+< Argue about it
+> Discuti
+< You win the argument. He respects you now.
+> Vinci la discussione. Ora ti rispetta.
+< He wins. Using a story about his cousin.
+> Vince lui. Con una storia su suo cugino.
+
+# Finds
+< A coin under a bench. Finders keepers.
+> Una moneta sotto una panchina. Chi trova tiene.
+< Loose change in a broken parking meter.
+> Spiccioli in un parchimetro rotto.
+< A shopping-cart token. Technically currency.
+> Un gettone del carrello. Tecnicamente è valuta.
+< A free sample stand. You take an espresso "for later".
+> Uno stand di assaggi gratuiti. Prendi un espresso "per dopo".
+< A croissant, still wrapped, on a café table outside. Nobody saw.
+> Un cornetto ancora incartato su un tavolino fuori da un bar. Nessuno ha visto.
+< A tea bag in your coat pocket. From 2019.
+> Una bustina di tè nella tasca del cappotto. Del 2019.
+< A sunny bench. You sit for exactly one minute.
+> Una panchina al sole. Ti siedi per esattamente un minuto.
+< A stranger compliments your shoes.
+> Uno sconosciuto ti fa i complimenti per le scarpe.
+< The smell of a roastery. Passive caffeine intake.
+> Il profumo di una torrefazione. Caffeina passiva.
+
+# Zones
+< Car Park of the Eternal Search
+> Parcheggio della Ricerca Eterna
+< Double-Parked Purgatory
+> Purgatorio della Doppia Fila
+< The SUV Nesting Grounds
+> Nidificazione dei SUV
+< Engines idle. Hazard lights blink in unison. Someone is "just stopping for a second".
+> Motori accesi. Quattro frecce che lampeggiano all'unisono. Qualcuno "si ferma solo un attimo".
+< Park of Unleashed Dogs
+> Parco dei Cani Sciolti
+< The Bench Wars
+> La Guerra delle Panchine
+< Pigeon Parliament
+> Parlamento dei Piccioni
+< The grass is technically green. The benches are technically taken.
+> L'erba è tecnicamente verde. Le panchine sono tecnicamente occupate.
+< Call Centre Outlet Village
+> Outlet dei Call Center
+< The Loading Bay of Despair
+> La Banchina di Carico della Disperazione
+< Warehouse of Lost Parcels
+> Magazzino dei Pacchi Smarriti
+< A sign says "Visitors welcome". A second sign says "No visitors".
+> Un cartello dice "Benvenuti visitatori". Un secondo cartello dice "Vietato l'ingresso".
+< Roadworks Labyrinth
+> Labirinto dei Lavori Stradali
+< The Eternal Detour
+> La Deviazione Eterna
+< Temporary Traffic Light Since 2017
+> Semaforo Provvisorio dal 2017
+< Orange fences everywhere. Nobody is working. The noise is constant anyway.
+> Recinzioni arancioni ovunque. Nessuno lavora. Il rumore è costante lo stesso.
+< Promo Stand Gauntlet
+> Corridoio degli Stand Promozionali
+< Flyer Alley
+> Vicolo dei Volantini
+< Survey Corner
+> Angolo dei Sondaggi
+< "Do you have a minute for the planet / your bills / a free gift?"
+> "Hai un minuto per il pianeta / le tue bollette / un omaggio?"
+< The Queue That Never Ends
+> La Fila Infinita
+< Ticket Dispenser Shrine
+> Santuario dell'Eliminacode
+< Waiting Room Wastes
+> Lande della Sala d'Attesa
+< Everyone holds a number. Nobody knows who is next. Least of all the display.
+> Tutti hanno un numerino. Nessuno sa a chi tocca. Tantomeno il display.
+
+# Delivery cargo
+< a crate of lemons
+> una cassa di limoni
+< a replacement coffee grinder part
+> un pezzo di ricambio del macinacaffè
+< a box of paper straws nobody wanted
+> una scatola di cannucce di carta che nessuno voleva
+< a sealed prescription
+> una ricetta in busta chiusa
+< a lost loyalty card
+> una tessera fedeltà smarrita
+< a bag of assorted screws
+> un sacchetto di viti assortite
+< a registered letter
+> una raccomandata
+< a stack of forms in triplicate
+> una pila di moduli in triplice copia
+< a forgotten umbrella
+> un ombrello dimenticato
+< a lost-and-found backpack
+> uno zaino degli oggetti smarriti

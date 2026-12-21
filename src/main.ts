@@ -1,5 +1,7 @@
 import './style.css';
 import { App } from './app';
+import { initLang, setLang, translateStatic } from './i18n';
+import { langRow } from './ui/lang';
 import { CLASS_IDS } from './data/classes';
 import { registerServiceWorker } from './offline';
 import { deserialize, load, newGame, save } from './state';
@@ -10,8 +12,10 @@ import { startPixelIcons } from './ui/pixelIcons';
 import { announceUpdate, scheduleChecks, startUpdater, update } from './update';
 
 function boot(): void {
-  startPixelIcons();
   const s = load();
+  initLang(!!s);
+  translateStatic();
+  startPixelIcons();
   if (s) {
     const app = new App(s);
     (window as any).app = app; // handy for debugging from the console
@@ -38,6 +42,12 @@ function showCreate(): void {
       'div',
       { class: 'create-inner' },
       h('h1', { class: 'title' }, h('img', { class: 'logo', src: './logo.png', alt: '' }), 'Urban Quest'),
+      langRow((l) => {
+        const typed = (nameInput as HTMLInputElement).value;
+        setLang(l);
+        showCreate();
+        ($('.name-input') as HTMLInputElement).value = typed;
+      }),
       h('p', { class: 'tagline' }, 'Your neighbourhood is a dungeon. Your Dignity is your health bar.'),
       nameInput,
       h('h3', { class: 'pick-head' }, 'Choose your class'),

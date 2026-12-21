@@ -1,3 +1,5 @@
+import { tr } from '../i18n';
+
 type Child = Node | string | number | null | undefined | false;
 type Attrs = Record<string, any> & { class?: string; style?: string };
 
@@ -14,13 +16,14 @@ export function h<K extends keyof HTMLElementTagNameMap>(
       if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
       else if (k === 'class') el.className = v;
       else if (k === 'style') el.setAttribute('style', v);
+      else if ((k === 'placeholder' || k === 'title' || k === 'aria-label') && typeof v === 'string') el.setAttribute(k, tr(v));
       else if (k in el && typeof v !== 'string') (el as any)[k] = v;
       else el.setAttribute(k, v === true ? '' : String(v));
     }
   }
   for (const c of children.flat()) {
     if (c === null || c === undefined || c === false) continue;
-    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    el.append(c instanceof Node ? c : document.createTextNode(typeof c === 'string' ? tr(c) : String(c)));
   }
   return el;
 }
@@ -44,7 +47,7 @@ export function bar(value: number, max: number, cls: string, label?: string): HT
 let toastTimer: number | undefined;
 export function toast(msg: string, ms = 2800): void {
   const el = $('#toast');
-  el.textContent = msg;
+  el.textContent = tr(msg);
   el.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => el.classList.remove('show'), ms);

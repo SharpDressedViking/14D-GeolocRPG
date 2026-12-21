@@ -1,3 +1,5 @@
+import { setLang, translateStatic } from '../i18n';
+import { langRow } from './lang';
 import type { App } from '../app';
 import { cost, income } from '../data/economy';
 import { applyItem } from '../combat';
@@ -886,6 +888,12 @@ export function openMenu(app: App): void {
       h('img', { class: 'logo', src: './logo.png', alt: '' }),
       h('div', null, h('div', { class: 'brand-name' }, 'Urban Quest'), h('div', { class: 'muted small' }, 'Your neighbourhood is a dungeon.'))),
     baseMenuSection(app),
+    section('Language', langRow((l) => {
+      setLang(l);
+      translateStatic();
+      app.renderAll();
+      openMenu(app);
+    })),
     section('Map style', styleRow),
     section('Icons', h('div', { class: 'icon-preview' }, '🍺 ⚗️ 🛒 🛠️ 🏛️ 🚏 ☠️ 🐦 🛴 🎩 ☕ 🧘 🪙'), iconRow, iconBgToggle),
     section('Settings', debugToggle,

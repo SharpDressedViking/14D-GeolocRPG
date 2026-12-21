@@ -1,0 +1,196 @@
+# HUD (src/ui/hud.ts)
+< 📡 Waiting for GPS…
+> 📡 In attesa del GPS…
+< ⚠️ GPS permission denied. Enable location, or use Debug mode.
+> ⚠️ Permesso GPS negato. Attiva la posizione, o usa la modalità debug.
+< ⚠️ GPS unavailable. Try outdoors, or use Debug mode.
+> ⚠️ GPS non disponibile. Prova all'aperto, o usa la modalità debug.
+< ⚠️ GPS needs HTTPS. Use Debug mode here.
+> ⚠️ Il GPS richiede HTTPS. Qui usa la modalità debug.
+< ⚠️ No GPS fix yet: still showing your last known position. Check that location is on (high accuracy) and allowed for the app.
+> ⚠️ Ancora nessun segnale GPS: mostro l'ultima posizione nota. Controlla che la posizione sia attiva (alta precisione) e consentita per l'app.
+< 📡 Waiting for GPS… (showing your last known position)
+> 📡 In attesa del GPS… (mostro l'ultima posizione nota)
+< 📡 Weak GPS signal (±{0} m): position approximate, walking not counted.
+> 📡 Segnale GPS debole (±{0} m): posizione approssimativa, i passi non contano.
+< MAX
+> MAX
+< {0}/{1} XP
+> {0}/{1} XP
+< Lv {0}
+> Liv {0}
+< Lv{0}
+> Liv{0}
+< Companions have points to spend (Party)
+> I compagni hanno punti da spendere (Gruppo)
+< 😖 Humiliated. Rest at a tavern, or wait {0}.
+> 😖 Umiliato. Riposa in una taverna, o aspetta {0}.
+< 📴 Offline: map and places from your last visit. Fights, shops and quests still work.
+> 📴 Offline: mappa e luoghi della tua ultima visita. Scontri, negozi e missioni funzionano lo stesso.
+< 📴 Offline: no saved places here. Wandering enemies still work.
+> 📴 Offline: nessun luogo salvato qui. I nemici vaganti funzionano lo stesso.
+< 🗺️ Places from your last visit (map server busy, retrying).
+> 🗺️ Luoghi della tua ultima visita (server della mappa occupato, riprovo).
+< 🗺️ Looking for places nearby…
+> 🗺️ Cerco luoghi qui vicino…
+< 🚶 Today {0} / {1} km
+> 🚶 Oggi {0} / {1} km
+< 🚶 Today {0} · daily goals done ✓
+> 🚶 Oggi {0} · obiettivi del giorno fatti ✓
+
+# Journal (src/ui/journal.ts)
+< Sofa Dweller
+> Abitante del Divano
+< Pavement Apprentice
+> Apprendista del Marciapiede
+< Crosswalk Journeyman
+> Garzone delle Strisce Pedonali
+< Seasoned Commuter
+> Pendolare Navigato
+< Tram Line Veteran
+> Veterano del Tram
+< Ring Road Legend
+> Leggenda della Tangenziale
+< Mythical Pedestrian
+> Pedone Leggendario
+< {0} The Chronicles of {1}
+> {0} Le Cronache di {1}
+< Lv {0} {1} · adventuring for {2} days
+> Liv {0} {1} · in avventura da {2} giorni
+< Lv {0} {1} · adventuring for {2} day
+> Liv {0} {1} · in avventura da {2} giorno
+< next rank at {0} km
+> prossimo grado a {0} km
+< On foot
+> A piedi
+< In battle
+> In battaglia
+< Win rate {0}.
+> Percentuale di vittorie {0}.
+< Business
+> Affari
+< Bestiary · {0}/{1}
+> Bestiario · {0}/{1}
+< Nobody defeated yet. The streets are waiting.
+> Nessuno sconfitto finora. Le strade ti aspettano.
+< ❔ {0} more to discover.
+> ❔ Ancora {0} da scoprire.
+< 🏆 Bestiary complete!
+> 🏆 Bestiario completo!
+< Kept since {0}. Walking in debug mode doesn't count.
+> Registrato dal {0}. I passi in modalità debug non contano.
+< 📖 Journal
+> 📖 Diario
+< boss
+> boss
+< walked
+> percorsi
+< today
+> oggi
+< best day
+> giorno migliore
+< days out
+> giorni in giro
+< places visited
+> luoghi visitati
+< lucky finds
+> ritrovamenti fortunati
+< fights won
+> scontri vinti
+< enemies beaten
+> nemici battuti
+< bosses
+> boss
+< zones cleared
+> zone ripulite
+< humiliations
+> umiliazioni
+< tactical exits
+> ritirate strategiche
+< quests done
+> missioni fatte
+< coins earned
+> monete guadagnate
+< companions
+> compagni
+
+# Map styles
+< 🌙 Night
+> 🌙 Notte
+< 📜 Parchment
+> 📜 Pergamena
+< 🗺️ Plain
+> 🗺️ Normale
+
+# Debug panel
+< 👾 Respawn
+> 👾 Rigenera
+< New enemies around you.
+> Nuovi nemici intorno a te.
+< ☠️ Reveal zones
+> ☠️ Rivela zone
+< {0} zones today in the explored area.
+> {0} zone oggi nell'area esplorata.
+< ⏱️ Cooldowns
+> ⏱️ Ricariche
+< All cooldowns cleared (Base can move again).
+> Tutte le ricariche azzerate (la Base si può di nuovo spostare).
+< 🎁 Gear
+> 🎁 Equip.
+< Debug: {0}
+> Debug: {0}
+< 📣 Reset story day
+> 📣 Azzera giorno storia
+< Story: day counter reset, {0} steps available.
+> Storia: contatore del giorno azzerato, {0} tappe disponibili.
+< 😖 Unhumiliate
+> 😖 Togli umiliazione
+< 🗺️ Real POIs
+> 🗺️ Luoghi veri
+< 🧪 Fake POIs
+> 🧪 Luoghi finti
+< Walked {0} · next find roll in {1} m
+> Percorsi {0} · prossimo tiro ritrovamento tra {1} m
+< nearest {0}
+> il più vicino {0}
+< Today {0} · next goal {1}
+> Oggi {0} · prossimo obiettivo {1}
+< Places: {0} ({1}) · tap map = teleport
+> Luoghi: {0} ({1}) · tocca la mappa = teletrasporto
+
+# App updates (src/update.ts)
+< ✨ App updated (version {0}): {1}.
+> ✨ App aggiornata (versione {0}): {1}.
+< 📲 A new version of the app is out. Menu → Download new app.
+> 📲 È uscita una nuova versione dell'app. Menu → Scarica la nuova app.
+< ⬇️ Update downloaded. It starts next time you open the app (or Menu → Restart now).
+> ⬇️ Aggiornamento scaricato. Parte la prossima volta che apri l'app (o Menu → Riavvia ora).
+< Checking for updates…
+> Controllo aggiornamenti…
+< Up to date.
+> Aggiornato.
+< Up to date (version {0}).
+> Aggiornato (versione {0}).
+< Downloading update…
+> Scarico l'aggiornamento…
+< Update ready. It starts next time you open the app.
+> Aggiornamento pronto. Parte la prossima volta che apri l'app.
+< A new app (APK) is needed for the latest version. Android will ask you to confirm the install; your save stays.
+> Per l'ultima versione serve una nuova app (APK). Android ti chiederà di confermare l'installazione; il salvataggio resta.
+< Offline: could not check for updates.
+> Offline: impossibile controllare gli aggiornamenti.
+< Update check failed: {0}
+> Controllo aggiornamenti fallito: {0}
+< Updates are checked automatically.
+> Gli aggiornamenti vengono controllati in automatico.
+< Updates are checked automatically (version {0}).
+> Gli aggiornamenti vengono controllati in automatico (versione {0}).
+< no position
+> nessuna posizione
+< Spawns: {0} · zones {1}/{2} found
+> Nemici: {0} · zone trovate {1}/{2}
+< Spawns: {0} · nearest {1} · zones {2}/{3} found
+> Nemici: {0} · il più vicino a {1} · zone trovate {2}/{3}
+
+< story zone
+> zona della storia

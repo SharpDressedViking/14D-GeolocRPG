@@ -22,6 +22,9 @@ teleport, hold the arrows to walk (1×/5×/20×), and use the debug buttons (for
 - `src/character.ts`, `combat.ts`, `walk.ts`, `quests.ts`, `state.ts`, `pois.ts` – game logic, no DOM
 - `src/app.ts` – controller (GPS → walk → encounters/places → UI)
 - `src/ui/` – map (Leaflet), HUD, combat screen, panels, debug pad
+- `src/i18n/` – translations (Menu → Language). The code stays in English; `src/i18n/it/*.txt` maps each English text
+  (`< English`) to Italian (`> Italiano`), with `{0}` placeholders for the parts that change. Text is translated when it
+  reaches the screen (`h()`, `toast()`), so saved quests and logs switch language too.
 - `tests/` – Vitest
 
 ## Offline

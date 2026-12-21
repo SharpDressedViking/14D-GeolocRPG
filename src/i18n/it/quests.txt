@@ -1,0 +1,252 @@
+# Quests (src/quests.ts, data/text.ts). Saved quests keep the English text: these patterns translate it on screen.
+< Delivery
+> Consegna
+< Pest Control
+> Disinfestazione
+< Zone Clearing
+> Bonifica di Zona
+< Errands
+> Commissioni
+< Neighbourhood Watch
+> Ronda di Quartiere
+< Step Count
+> Contapassi
+< A mysterious package waits at {0}. Someone at {1} "really needs it today". Do not shake it.
+> Un pacco misterioso ti aspetta presso {0}. Qualcuno presso {1} "ne ha proprio bisogno oggi". Non scuoterlo.
+< Pick up a tray of pastries at {0} and bring it to {1}. Eating one counts as theft. Two counts as lunch.
+> Ritira un vassoio di paste presso {0} e portalo presso {1}. Mangiarne una è furto. Due è pranzo.
+< Grab the forms at {0} and deliver them to {1}, in triplicate, before the stamp dries.
+> Prendi i moduli presso {0} e consegnali presso {1}, in triplice copia, prima che il timbro si asciughi.
+< Pick up {0} at {1} and bring it to {2} ({3}).
+> Ritira {0} presso {1} e portalo presso {2} ({3}).
+< The neighbourhood is overrun by {0}. Defeat {1} of them. Nobody else is going to do it.
+> Il quartiere è invaso da: {0}. Sconfiggine {1}. Nessun altro lo farà.
+< A local committee demands action against {0}. Defeat {1}. Minutes will be taken.
+> Un comitato di quartiere chiede provvedimenti contro: {0}. Sconfiggine {1}. Verrà redatto un verbale.
+< Three anonymous complaints, all in capital letters, about {0}. Defeat {1} and the complaints will stop. Probably.
+> Tre lamentele anonime, tutte in maiuscolo, su: {0}. Sconfiggine {1} e le lamentele finiranno. Probabilmente.
+< Hostile Zones pop up somewhere new every day. Find one and clear it, boss included. Bring sensible shoes.
+> Ogni giorno spuntano Zone Ostili in posti nuovi. Trovane una e ripuliscila, boss compreso. Scarpe comode consigliate.
+< The regulars say the neighbourhood is "not what it used to be". Clear a Hostile Zone to restore order.
+> Gli habitué dicono che il quartiere "non è più quello di una volta". Ripulisci una Zona Ostile per riportare l'ordine.
+< Your aunt needs things from {0} different {1}. Don't ask why. Just visit them.
+> Tua zia ha bisogno di cose da {0} posti diversi ({1}). Non chiedere perché. Vai e basta.
+< A loyalty card needs stamps from {0} different {1}. The prize is a mug. Probably.
+> Una tessera fedeltà vuole i timbri di {0} posti diversi ({1}). Il premio è una tazza. Probabilmente.
+< A survey on "urban liveability" needs someone to visit {0} different {1} and rate the vibe from 1 to "meh".
+> Un sondaggio sulla "vivibilità urbana" cerca qualcuno che visiti {0} posti diversi ({1}) e dia un voto all'atmosfera da 1 a "boh".
+< The Neighbourhood Watch is short-staffed. Defeat {0} troublemakers of any kind. Hi-vis vest not included.
+> La Ronda di Quartiere è a corto di personale. Sconfiggi {0} attaccabrighe di qualsiasi tipo. Gilet catarifrangente non incluso.
+< A sign at the bus stop reads "WANTED: anyone who can deal with all this". Defeat {0} enemies.
+> Un cartello alla fermata dice "CERCASI: chiunque sappia gestire tutto questo". Sconfiggi {0} nemici.
+< Your step counter is judging you. Walk {0} today and make it stop.
+> Il contapassi ti sta giudicando. Cammina {0} oggi e fallo smettere.
+< The block association wants a "visible presence" on the streets. Walk {0}. Look stern.
+> L'associazione di quartiere vuole una "presenza visibile" per strada. Cammina {0}. Con aria severa.
+< Your doctor said "more walking". Walk {0} and bring proof, in the form of mild leg pain.
+> Il medico ha detto "cammini di più". Cammina {0} e porta le prove, sotto forma di un leggero dolore alle gambe.
+
+# Plural place types (errands)
+< Taverns
+> Taverne
+< Alchemists
+> Alchimisti
+< Emporiums
+> Empori
+< Armorers
+> Armaioli
+< Bureaucrats' Guilds
+> Gilde dei Burocrati
+< Travel Nodes
+> Nodi di Viaggio
+< Hostile Zones
+> Zone Ostili
+
+# Companion names: Italian first names stay, epithets work for both genders
+< {0} the Punctual
+> {0} Spaccaminuto
+< {0} of the Long Queue
+> {0} della Fila Lunga
+< {0} Never on Time
+> {0} Mai in Orario
+< {0} the Overcaffeinated
+> {0} del Quinto Caffè
+< {0} the Unbothered
+> {0} Senza Pensieri
+< {0} of the Group Chat
+> {0} della Chat di Gruppo
+< {0} the Reply-Guy
+> {0} Commento Facile
+< {0} Who Knows a Guy
+> {0} Che Conosce Uno
+< {0} the Sighing
+> {0} dal Sospiro Facile
+< {0} of the Third Floor
+> {0} del Terzo Piano
+
+< {0} ({1}) joins the party
+> {0} ({1}) si unisce al gruppo
+< Bonus: {0}.
+> Bonus: {0}.
+< Bonus: {0} ({1}) joined the party!
+> Bonus: {0} ({1}) si è unito al gruppo!
+< Bonus: {0} wanted to join, but your party is full. They left a finder's fee: +{1} coins.
+> Bonus: {0} voleva unirsi, ma il gruppo è al completo. Ti lascia una mancia: +{1} monete.
+< {0} wanted to join, but your party is full. They left a finder's fee: +{1} coins.
+> {0} voleva unirsi, ma il gruppo è al completo. Ti lascia una mancia: +{1} monete.
+< {0} ({1}) joined the party!
+> {0} ({1}) si è unito al gruppo!
+< Complete: hand it in at a Tavern or Guild
+> Completata: consegnala in una Taverna o Gilda
+< Deliver to {0}
+> Consegna presso {0}
+< Pick up at {0}
+> Ritira presso {0}
+< {0}/{1} {2} defeated
+> {2}: {0}/{1} KO
+< Clear any Hostile Zone (all waves)
+> Ripulisci una Zona Ostile qualsiasi (tutte le ondate)
+< {0}/{1} {2} visited
+> Visite ({2}): {0}/{1}
+< {0}/{1} enemies defeated
+> Nemici sconfitti: {0}/{1}
+< {0} / {1} walked
+> {0} / {1} percorsi
+< Picked up the delivery at {0}.
+> Consegna ritirata presso {0}.
+< Delivered to {0}!
+> Consegnato presso {0}!
+< Errand: visited {0} ({1}/{2}).
+> Commissione: visitato {0} ({1}/{2}).
+< Pest Control: {0}/{1}.
+> Disinfestazione: {0}/{1}.
+< Neighbourhood Watch: {0}/{1}.
+> Ronda di Quartiere: {0}/{1}.
+< Zone Clearing quest complete.
+> Missione Bonifica di Zona completata.
+< Step Count quest complete. Hand it in at a Tavern or Guild.
+> Missione Contapassi completata. Consegnala in una Taverna o Gilda.
+< Quest reward: +{0} coins, +{1} XP.
+> Ricompensa della missione: +{0} monete, +{1} XP.
+< Quest complete: {0}!
+> Missione completata: {0}!
+< Quest complete
+> Missione completata
+< ⭐ +{0} XP
+> ⭐ +{0} XP
+< Guild bonus: {0}.
+> Bonus della Gilda: {0}.
+< Collect
+> Ritira
+< ✅ {0} quests complete!
+> ✅ {0} missioni completate!
+< ✅ Quest complete!
+> ✅ Missione completata!
+
+# Base
+< You already moved your Base this week.
+> Hai già spostato la Base questa settimana.
+< Moving costs {0} coins.
+> Spostarla costa {0} monete.
+< You moved your Base ({0} coins). The boxes came too.
+> Hai spostato la Base ({0} monete). Sono venuti anche gli scatoloni.
+< You set up your Base. Home, sweet questionable home.
+> Hai allestito la tua Base. Casa, dolce casa discutibile.
+< {0} stays at the Base.
+> {0} resta alla Base.
+< {0} joins the party again.
+> {0} torna nel gruppo.
+< {0} takes {1}'s place in the party.
+> {0} prende il posto di {1} nel gruppo.
+
+# Fallback place names (no name in OpenStreetMap) and debug places
+< Nameless Bar
+> Bar Senza Nome
+< Anonymous Pharmacy
+> Farmacia Anonima
+< Corner Shop
+> Negozietto all'Angolo
+< Dusty Hardware Store
+> Ferramenta Polverosa
+< Branch Office
+> Filiale
+< Unnamed Stop
+> Fermata Senza Nome
+< Suspicious Area
+> Area Sospetta
+< Parking Lot
+> Parcheggio
+< Industrial Wasteland
+> Terra Desolata Industriale
+< Stop: {0}
+> Fermata: {0}
+< The Leaky Espresso
+> L'Espresso che Gocciola
+< Bar Sport Eternal
+> Bar Sport Eterno
+< Trattoria Da Nonna Wi-Fi
+> Trattoria Da Nonna Wi-Fi
+< Pharmacy of the Green Cross
+> Farmacia della Croce Verde
+< Mini Market 24/7-ish
+> Minimarket Quasi 24/7
+< Forno Antico
+> Forno Antico
+< Tobacconist & Ironmongery
+> Tabacchi e Ferramenta
+< Post Office (Queue Since 1998)
+> Ufficio Postale (Fila dal 1998)
+< Bank of Small Fees
+> Banca delle Piccole Commissioni
+< Bus Stop Line 90
+> Fermata Linea 90
+< Central-ish Station
+> Stazione Quasi Centrale
+< Multi-Storey Car Park
+> Parcheggio Multipiano
+< Abandoned Park
+> Parco Abbandonato
+
+# Walking, chest, tracker, tips
+< 🪙 +{0}, ⭐ +{1} XP
+> 🪙 +{0}, ⭐ +{1} XP
+< 🚶 Daily walk: {0} today! {1}
+> 🚶 Passeggiata quotidiana: {0} oggi! {1}
+< 🎁 Chest: +{0} coins, +{1} XP
+> 🎁 Forziere: +{0} monete, +{1} XP
+< 🎓 Tutorial {0}/{1}
+> 🎓 Tutorial {0}/{1}
+< Got it
+> Capito
+< Skip all tips
+> Salta tutti i suggerimenti
+< and the zone closes for today
+> e la zona chiude per oggi
+
+# Talent screen
+< Your cone · 1 point each
+> Il tuo cono · 1 punto l'uno
+< Opposite class · forbidden
+> Classe opposta · vietata
+< {0} points each
+> {0} punti l'uno
+< {0} point each
+> {0} punto l'uno
+< ↳ after {0}
+> ↳ dopo {0}
+< ✓ Learned
+> ✓ Imparato
+< {0} learned {1}!
+> {0} ha imparato {1}!
+< Learn ({0} pts)
+> Impara ({0} pt)
+< Learn ({0} pt)
+> Impara ({0} pt)
+< {0} talent points · +1 every 3 levels
+> {0} punti talento · +1 ogni 3 livelli
+< {0} talent point · +1 every 3 levels
+> {0} punto talento · +1 ogni 3 livelli
+< Gold: your cone · Green: neighbours, 1 point · Orange: 2 points · Grey: opposite, forbidden. A cone opens from its centre talent.
+> Oro: il tuo cono · Verde: vicini, 1 punto · Arancione: 2 punti · Grigio: opposto, vietato. Un cono si apre dal suo talento centrale.
+< 🌳 Talents · {0}
+> 🌳 Talenti · {0}

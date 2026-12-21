@@ -1,0 +1,509 @@
+# Enemies: adapted, not translated. "< " = English as in the code, "> " = Italian.
+< Street
+> Strada
+< Neighbourhood
+> Quartiere
+< Downtown
+> Centro
+< Metropolis
+> Metropoli
+
+< Phone Contract Salesman
+> Venditore di Contratti Luce e Gas
+< Phone Contract Salesmen
+> Venditori di Contratti Luce e Gas
+< Unmissable Offer
+> Offerta Imperdibile
+< "Sir, madam, just two minutes of your time!"
+> "Buongiorno! Posso vedere la sua ultima bolletta?"
+
+< Veteran Pigeon
+> Piccione Veterano
+< Veteran Pigeons
+> Piccioni Veterani
+< Aerial Bombardment
+> Bombardamento Aereo
+< It has seen things. It fears nothing.
+> Ha visto cose. Non teme nulla.
+
+< Totem of Expired Queue Tickets
+> Totem dei Numerini Scaduti
+< Totems of Expired Queue Tickets
+> Totem dei Numerini Scaduti
+< Now Serving 47
+> Avanti il 47
+< Your number is 112. It is serving 46.
+> Tu hai il 112. Sono al 46.
+
+< Dog Owner Without a Bag
+> Padrone di Cane Senza Sacchetto
+< Dog Owners Without a Bag
+> Padroni di Cani Senza Sacchetto
+< Sidewalk Mine
+> Mina sul Marciapiede
+< "He usually doesn't do that."
+> "Di solito non lo fa."
+
+< Sidewalk E-Scooter Rider
+> Monopattinaro sul Marciapiede
+< Sidewalk E-Scooter Riders
+> Monopattinari sul Marciapiede
+< Hit and Run
+> Pirata del Marciapiede
+< Silent. Fast. On the pavement.
+> Silenzioso. Veloce. Sul marciapiede.
+
+< Speakerphone Caller on the Bus
+> Telefonista in Vivavoce sul Bus
+< Speakerphone Callers on the Bus
+> Telefonisti in Vivavoce sul Bus
+< Hands-Free Monologue
+> Monologo in Vivavoce
+< "NO, MARIO, THE OTHER PHARMACY." The whole bus now knows about Mario's rash.
+> "NO, MARIO, L'ALTRA FARMACIA." Ora tutto il bus sa dell'eritema di Mario.
+
+< Seagull Eyeing Your Sandwich
+> Gabbiano che Punta il Tuo Panino
+< Seagulls Eyeing Your Sandwich
+> Gabbiani che Puntano il Tuo Panino
+< Dive-Bomb Snack Raid
+> Picchiata sulla Merenda
+< The pigeons work for it now. It answers to no one.
+> I piccioni ora lavorano per lui. Non risponde a nessuno.
+
+< Puddle-Seeking Driver
+> Automobilista Cercapozzanghere
+< Puddle-Seeking Drivers
+> Automobilisti Cercapozzanghere
+< Tidal Wave
+> Onda Anomala
+< It has not rained in a week. He found the one puddle anyway.
+> Non piove da una settimana. Ha trovato l'unica pozzanghera lo stesso.
+
+< Unlicensed Parking Attendant
+> Parcheggiatore Abusivo
+< Unlicensed Parking Attendants
+> Parcheggiatori Abusivi
+< Coin for the Spot
+> Lascia Qualcosa, Capo
+< Reverse, Reverse, Keep Going...
+> Vieni, Vieni, Tutto a Destra...
+< Whistle for the Cousins
+> Fischio ai Cugini
+< This Is MY Street
+> Questa È la MIA Strada
+< He takes off the hi-vis vest. This is personal now.
+> Si toglie il gilet catarifrangente. Ora è una questione personale.
+< "Hey boss, I'll keep an eye on it for you..."
+> "Capo, la macchina te la guardo io..."
+
+< Influencer Filming a Reel
+> Influencer che Gira un Reel
+< Influencers Filming Reels
+> Influencer che Girano Reel
+< Like and Subscribe
+> Lascia un Like
+< "Can you move? You're in my shot. Actually, stay. Do something weird."
+> "Ti sposti? Sei nell'inquadratura. Anzi no, resta. Fai qualcosa di strano."
+
+< Leaf Blower Guy
+> Tizio col Soffiafoglie
+< Leaf Blower Guys
+> Tizi col Soffiafoglie
+< Sunday, 7 AM
+> Domenica, Ore 7
+< He is moving one leaf from left to right. At 110 decibels.
+> Sta spostando una foglia da sinistra a destra. A 110 decibel.
+
+< Gym Bro Who Won't Share the Bench
+> Palestrato che Non Molla la Panca
+< Gym Bros Who Won't Share the Bench
+> Palestrati che Non Mollano la Panca
+< Unsolicited Form Check
+> Consiglio Non Richiesto
+< "Bro. Bro. You're lifting with your back, bro."
+> "Fra. Fra. Stai tirando con la schiena, fra."
+
+< Charity Clipboard Ambassador
+> Dialogatore con la Cartellina
+< Charity Clipboard Ambassadors
+> Dialogatori con la Cartellina
+< Just Your Bank Details
+> Solo il Tuo IBAN
+< "Hi! Do you like the planet? Great! Sign here. And here."
+> "Ciao! Ti piace il pianeta? Perfetto! Firma qui. E qui."
+
+< Neighbour Drilling on Sunday
+> Vicino che Trapana di Domenica
+< Neighbours Drilling on Sunday
+> Vicini che Trapanano di Domenica
+< Just One More Hole
+> Solo un Altro Buco
+< Nine months of renovation. The shelf is still not up.
+> Nove mesi di lavori. La mensola non è ancora su.
+
+< Customer Who Wants the Manager
+> Cliente che Vuole il Responsabile
+< Customers Who Want the Manager
+> Clienti che Vogliono il Responsabile
+< I Know My Rights
+> Conosco i Miei Diritti
+< "I've been a loyal customer since this morning."
+> "Sono un cliente affezionato da stamattina."
+
+< Double-Wide Pram Phalanx
+> Falange di Passeggini Gemellari
+< Double-Wide Pram Phalanxes
+> Falangi di Passeggini Gemellari
+< Ankle Check
+> Colpo alla Caviglia
+< Two prams, side by side, full pavement width. They will not yield.
+> Due passeggini affiancati, tutto il marciapiede. Non cederanno.
+
+< Food Delivery Rider on the Pavement
+> Rider sul Marciapiede
+< Food Delivery Riders on the Pavement
+> Rider sul Marciapiede
+< Your Order Is Late
+> Il Tuo Ordine È in Ritardo
+< The insulated backpack is the size of a fridge. It is coming at you.
+> Lo zaino termico è grande come un frigo. E ti sta venendo addosso.
+
+< Condo WhatsApp Group Admin
+> Admin del Gruppo WhatsApp del Condominio
+< Condo WhatsApp Group Admins
+> Admin dei Gruppi WhatsApp del Condominio
+< @everyone
+> @tutti
+< "Whoever left the bins open: WE KNOW WHO YOU ARE." (247 unread)
+> "Chi ha lasciato aperti i bidoni: SAPPIAMO CHI SEI." (247 non letti)
+
+< Self-Appointed Traffic Warden
+> Vigile Autoproclamato
+< Self-Appointed Traffic Wardens
+> Vigili Autoproclamati
+< Unofficial Fine
+> Multa Ufficiosa
+< The vest is from a 2009 marathon. The authority is entirely self-issued.
+> Il gilet è di una maratona del 2009. L'autorità se l'è data da solo.
+
+< Crypto Bro
+> Cripto-Guru
+< Crypto Bros
+> Cripto-Guru
+< To the Moon
+> Verso la Luna
+< "Have you heard of Dogecoin's cousin? Get in early. Like, now."
+> "Hai sentito del cugino di Dogecoin? Entra adesso. Tipo, subito."
+
+< Estate Agent With a "Cosy" Studio
+> Agente Immobiliare col Monolocale "Accogliente"
+< Estate Agents With "Cosy" Studios
+> Agenti Immobiliari coi Monolocali "Accoglienti"
+< Agency Fee
+> Provvigione d'Agenzia
+< "Fourteen square metres, but the shower is IN the kitchen. Very efficient."
+> "Quattordici metri quadri, ma la doccia è IN cucina. Molto funzionale."
+
+< Podcast Bro Recording Live
+> Podcaster in Diretta
+< Podcast Bros Recording Live
+> Podcaster in Diretta
+< Three-Hour Episode
+> Puntata di Tre Ore
+< "Quick question, just a quick one, it's actually a two-part question..."
+> "Domanda veloce, velocissima, anzi in realtà sono due domande..."
+
+< Cyclist Who Ignores Red Lights
+> Ciclista che Ignora i Rossi
+< Cyclists Who Ignore Red Lights
+> Ciclisti che Ignorano i Rossi
+< The Rules Are for Cars
+> Le Regole Sono per le Auto
+< Lycra. Clip-in shoes. A deep personal grudge against the highway code.
+> Lycra. Scarpini con gli attacchi. Un rancore personale verso il codice della strada.
+
+< Coworking Startup Founder
+> Founder in Coworking
+< Coworking Startup Founders
+> Founder in Coworking
+< Disruptive Pitch Deck
+> Pitch Deck Disruptivo
+< "It's like Uber, but for queueing. We're pre-revenue. And pre-product."
+> "È come Uber, ma per fare la fila. Siamo pre-fatturato. E pre-prodotto."
+
+< Heap of Rental Scooters
+> Mucchio di Monopattini a Noleggio
+< Heaps of Rental Scooters
+> Mucchi di Monopattini a Noleggio
+< Domino Collapse
+> Effetto Domino
+< Twelve scooters, three companies, one doorway. None of them are charged.
+> Dodici monopattini, tre aziende, un solo portone. Nessuno è carico.
+
+< Tour Group Following an Umbrella
+> Comitiva Dietro all'Ombrello
+< Tour Groups Following Umbrellas
+> Comitive Dietro all'Ombrello
+< Sudden Full Stop
+> Frenata Improvvisa
+< Forty people, one raised umbrella, zero awareness of the pavement.
+> Quaranta persone, un ombrello alzato, zero consapevolezza del marciapiede.
+
+< Wedding Convoy Horn Section
+> Corteo Nuziale a Clacson Spiegati
+< Wedding Convoy Horn Sections
+> Cortei Nuziali a Clacson Spiegati
+< Victory Lap
+> Giro d'Onore
+< Honk. Honk-honk. HONK. Third lap of the roundabout.
+> Pe. Pe-pe. PEEE. Terzo giro della rotonda.
+
+< Ride-Hailing Surge Price
+> Tariffa Dinamica del Taxi
+< Ride-Hailing Surge Prices
+> Tariffe Dinamiche del Taxi
+< 4.7x Demand Is High
+> Richiesta Elevata: 4,7x
+< It is raining. The price knows. The price always knows.
+> Piove. Il prezzo lo sa. Il prezzo lo sa sempre.
+
+< Delivery Robot Stuck on a Kerb
+> Robot delle Consegne Incastrato sul Gradino
+< Delivery Robots Stuck on Kerbs
+> Robot delle Consegne Incastrati sul Gradino
+< Please Help Me, Human
+> Aiutami, Umano
+< It beeps at the kerb. It beeps at you. It is somehow your fault.
+> Bippa al gradino. Bippa a te. In qualche modo è colpa tua.
+
+< Brand Mascot Handing Out Samples
+> Mascotte che Distribuisce Campioncini
+< Brand Mascots Handing Out Samples
+> Mascotte che Distribuiscono Campioncini
+< Mandatory Hug
+> Abbraccio Obbligatorio
+< A two-metre foam bear wants you to try a new energy drink. Now. Hug included.
+> Un orso di gommapiuma alto due metri vuole farti provare un energy drink. Adesso. Abbraccio incluso.
+
+# Zone bosses
+< The Pigeon Godfather
+> Il Padrino dei Piccioni
+< Pigeon Godfathers
+> Padrini dei Piccioni
+< Squadron Bombardment
+> Bombardamento di Squadriglia
+< An Offer You Can't Refuse
+> Un'Offerta che Non Puoi Rifiutare
+< Breadcrumb Tribute
+> Pizzo in Briciole
+< Family Business
+> Affari di Famiglia
+< Forty pigeons land on the railing. Nobody coos.
+> Quaranta piccioni si posano sulla ringhiera. Nessuno tuba.
+< It has a scar, a limp and a reputation. The other pigeons kiss its claw.
+> Ha una cicatrice, zoppica e ha una reputazione. Gli altri piccioni gli baciano l'artiglio.
+
+< Ticket Dispenser Oracle
+> Oracolo Eliminacode
+< Ticket Dispenser Oracles
+> Oracoli Eliminacode
+< Now Serving Number 0
+> Avanti il Numero 0
+< Paper Jam
+> Carta Inceppata
+< Out of Order (Rebooting)
+> Fuori Servizio (Riavvio in Corso)
+< Number Overflow
+> Numeri Esauriti
+< The display shows 999. Then -1. Then a skull.
+> Il display mostra 999. Poi -1. Poi un teschio.
+< It prints tickets nobody asked for. It has never once called a number.
+> Stampa numeri che nessuno ha chiesto. Non ha mai chiamato un numero.
+
+< Condo Board President
+> Amministratore di Condominio
+< Condo Board Presidents
+> Amministratori di Condominio
+< Extraordinary General Assembly
+> Assemblea Straordinaria
+< Fine for Your Balcony Plants
+> Multa per le Piante sul Balcone
+< Point of Order
+> Mozione d'Ordine
+< Motion Carried
+> Mozione Approvata
+< "All in favour? Me. Motion carried."
+> "Favorevoli? Io. Mozione approvata."
+< Re-elected unopposed for 22 years. Nobody else goes to the meetings.
+> Riconfermato da 22 anni senza rivali. Alle assemblee non viene mai nessuno.
+
+< Regional Sales Manager
+> Area Manager Regionale
+< Regional Sales Managers
+> Area Manager Regionali
+< Quarterly Targets
+> Obiettivi Trimestrali
+< Aggressive Upsell
+> Upselling Aggressivo
+< Motivational Speech
+> Discorso Motivazionale
+< End of Quarter
+> Chiusura del Trimestre
+< "Nobody goes home until we hit the number."
+> "Nessuno va a casa finché non facciamo il numero."
+< Lanyard, quarter-zip, a headset he never takes off. He has a funnel and you are in it.
+> Badge al collo, pile con la zip, un auricolare che non toglie mai. Ha un funnel e tu ci sei dentro.
+
+< Owner of Seven Unleashed Dogs
+> Padrone di Sette Cani Sciolti
+< Owners of Seven Unleashed Dogs
+> Padroni di Sette Cani Sciolti
+< Release the Hounds
+> Liberate i Cani
+< "They're Friendly!"
+> "Sono Buoni!"
+< Tangled Leads
+> Guinzagli Aggrovigliati
+< He Never Does This
+> Non l'Ha Mai Fatto
+< The smallest dog snaps its lead. The owner shrugs.
+> Il cane più piccolo spezza il guinzaglio. Il padrone alza le spalle.
+< Seven dogs, zero leads, one man shouting names that none of them answer to.
+> Sette cani, zero guinzagli, un uomo che urla nomi a cui nessuno risponde.
+
+< Permit Office Monolith
+> Monolite dell'Ufficio Permessi
+< Permit Office Monoliths
+> Monoliti dell'Ufficio Permessi
+< Form in Triplicate
+> Modulo in Triplice Copia
+< Missing Stamp
+> Manca il Timbro
+< Closed for Lunch
+> Chiuso per Pranzo
+< Come Back on Tuesday
+> Torni Martedì
+< A shutter slams down. Somewhere, a stamp is inked.
+> Una saracinesca sbatte. Da qualche parte, un timbro si intinge.
+< A concrete block with a counter window. Open Tuesdays 10:00 to 10:15.
+> Un blocco di cemento con uno sportello. Aperto il martedì dalle 10:00 alle 10:15.
+
+< Influencer With a Ring Light Army
+> Influencer con un Esercito di Ring Light
+< Influencers With Ring Light Armies
+> Influencer con Eserciti di Ring Light
+< Going Live
+> In Diretta
+< Cancel Campaign
+> Shitstorm
+< Brand Deal
+> Post Sponsorizzato
+< Ratio'd
+> Risposta per le Rime
+< The comments turn. The ring lights turn red.
+> I commenti si ribaltano. Le ring light diventano rosse.
+< 2.3 million followers, three assistants, one ring light per assistant.
+> 2,3 milioni di follower, tre assistenti, una ring light per assistente.
+
+< Tow Truck Kingpin
+> Boss del Carro Attrezzi
+< Tow Truck Kingpins
+> Boss dei Carri Attrezzi
+< Tow Away
+> Rimozione Forzata
+< Release Fee
+> Spese di Dissequestro
+< Hazard Lights Sweep
+> Raffica di Quattro Frecce
+< Cash Only
+> Solo Contanti
+< "Card machine's broken. Card machine is ALWAYS broken."
+> "Il POS è rotto. Il POS è SEMPRE rotto."
+< He owns the car park, the tow truck and the only cash machine for two kilometres.
+> Possiede il parcheggio, il carro attrezzi e l'unico bancomat nel raggio di due chilometri.
+
+< Unicorn Startup CEO
+> CEO di Startup Unicorno
+< Unicorn Startup CEOs
+> CEO di Startup Unicorno
+< Mandatory Offsite
+> Offsite Obbligatorio
+< Layoff Email
+> Email di Licenziamento
+< Pivot
+> Pivot
+< Series F
+> Round di Serie F
+< "We just raised again. Valuation: vibes."
+> "Abbiamo appena chiuso un altro round. Valutazione: vibes."
+< Valued at four billion. Revenue: a sticker sheet. Hoodie: cashmere.
+> Valutata quattro miliardi. Fatturato: un foglio di adesivi. Felpa: in cashmere.
+
+< Smart City Traffic AI
+> IA del Traffico della Smart City
+< Smart City Traffic AIs
+> IA del Traffico della Smart City
+< All Lights Red
+> Tutto Rosso
+< Congestion Charge
+> Ingresso in Area C
+< Reroute Everything
+> Ricalcolo del Percorso
+< Gridlock Protocol
+> Protocollo Ingorgo
+< Every light in the district blinks amber. Then red. Forever.
+> Ogni semaforo del quartiere lampeggia giallo. Poi rosso. Per sempre.
+< It optimises traffic. Traffic has never been worse. The dashboard says 98% efficient.
+> Ottimizza il traffico. Il traffico non è mai stato peggio. La dashboard dice 98% di efficienza.
+
+< Mayor at a Ribbon Cutting
+> Sindaco al Taglio del Nastro
+< Mayors at Ribbon Cuttings
+> Sindaci al Taglio del Nastro
+< Photo Op
+> Foto di Rito
+< Endless Inauguration Speech
+> Discorso Inaugurale Infinito
+< Giant Ceremonial Scissors
+> Forbici Cerimoniali Giganti
+< Election Year
+> Anno Elettorale
+< A brass band starts playing. The speech has a second part.
+> Parte la banda. Il discorso ha una seconda parte.
+< The bench being inaugurated was installed in 2019. The ceremony is today.
+> La panchina che si inaugura è stata installata nel 2019. La cerimonia è oggi.
+
+< The Sign Guy
+> Quello dei Cartelli
+< Sign Guys
+> Quelli dei Cartelli
+< OUT OF ORDER Sticker
+> Adesivo GUASTO
+< Industrial Tape Roll
+> Rotolo di Nastro Industriale
+< Laminate Everything
+> Plastifica Tutto
+< Fresh Print Run
+> Ristampa Fresca
+< He pulls a second roll of stickers out of his jacket. Still warm.
+> Tira fuori dalla giacca un secondo rotolo di adesivi. Ancora caldo.
+< Hi-vis vest, ladder, sticker gun. Everything he touches stops working.
+> Gilet catarifrangente, scala, sparapunti. Tutto ciò che tocca smette di funzionare.
+
+< The Street Committee Chair
+> Il Presidente del Comitato di Quartiere
+< Street Committee Chairs
+> Presidenti del Comitato di Quartiere
+< Reading of the Minutes
+> Lettura del Verbale
+< Motion to Adjourn You
+> Mozione per Rinviarti
+< Coffee Break (Members Only)
+> Pausa Caffè (Solo Soci)
+< Any Other Business
+> Varie ed Eventuali
+< The Chair bangs the desk bell. The meeting will now run late.
+> Il Presidente suona il campanello. La riunione andrà per le lunghe.
+< "This meeting is now in session. You are not on the agenda."
+> "La seduta è aperta. Tu non sei all'ordine del giorno."

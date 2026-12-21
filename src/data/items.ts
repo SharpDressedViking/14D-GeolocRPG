@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import type { AttrId, PlaceType, ResourceId, Stats } from '../types';
 import { cost } from './economy';
 import { SHOP_PROFILES } from './subtypes';
@@ -184,12 +185,12 @@ export const GEAR_IDS = GEAR.map((g) => g.id);
 /** Grade text for a weapon, e.g. "Audacity A · Reflexes B". */
 export function gearSummary(it: ItemDef, statName: (id: AttrId) => string): string {
   if (it.scaling) {
-    const parts = Object.entries(it.scaling).map(([k, g]) => `${statName(k as AttrId)} ${g}`);
+    const parts = Object.entries(it.scaling).map(([k, g]) => `${tr(statName(k as AttrId))} ${g}`);
     return `Power ${it.power} · ${parts.join(', ')}. ${it.desc}`;
   }
   if (it.attrBonus) {
-    const parts = Object.entries(it.attrBonus).map(([k, v]) => `${statName(k as AttrId)} +${v}`);
-    return `${parts.join(', ')}. ${it.desc}`;
+    const parts = Object.entries(it.attrBonus).map(([k, v]) => `${tr(statName(k as AttrId))} +${v}`);
+    return `${parts.join(', ')}. ${tr(it.desc)}`;
   }
   return it.desc;
 }
