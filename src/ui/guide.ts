@@ -1,5 +1,5 @@
 import type { App } from '../app';
-import { GUIDE_STEPS, guideCardRead, guideObjective, skipGuide } from '../guide';
+import { canReportGuide, GUIDE_STEPS, guideCardRead, guideObjective, guideObjectiveKind, guideReportUnreachable, skipGuide } from '../guide';
 import { closeSheet, h, openSheet, sheetOpen, toast } from './dom';
 
 /** A tutorial card is on screen now. */
@@ -29,6 +29,38 @@ export function openGuideCard(app: App, back?: () => void): void {
   ), () => { close(); after(); }, { modal: true }); // a tap on the map (e.g. on the place just reached) must not throw it away
 }
 
+/** Id of the tutorial's current map objective (place, enemy or zone). */
+function objectiveId(app: App): string | null {
+  const t = app.s.tutorial;
+  switch (guideObjectiveKind(app.s)) {
+    case 'tavern': return t.tavernId;
+    case 'shop': return t.shopId;
+    case 'enemy': return t.spawnId;
+    case 'zone': return t.zone?.id ?? null;
+    default: return null;
+  }
+}
+
+/**
+ * "🚧 Not reachable" for the tutorial's current objective (user, 22/12): it moves somewhere else nearby,
+ * once a day. With `id`, only on that objective's own panel. `after` reopens what fits.
+ */
+export function guideUnreachableButton(app: App, id: string | null, after: () => void): HTMLElement | null {
+  const s = app.s;
+  const target = objectiveId(app);
+  if (!target || (id !== null && id !== target)) return null;
+  if (!canReportGuide(s)) return h('p', { class: 'muted' }, 'Not reachable? You can move this place once a day: try again tomorrow.');
+  return h('button', { class: 'btn', onclick: () => {
+    const name = guideReportUnreachable(s, app.pos, app.pois);
+    if (name) {
+      toast(`🎓 Moved: ${name}. Follow the arrow.`, 4000);
+      app.changed();
+      app.renderAll();
+    }
+    after();
+  } }, '🚧 Not reachable');
+}
+
 let skipArmed = 0;
 
 /** Tutorial panel: the current objective, and a way out. */
@@ -39,6 +71,7 @@ export function openGuide(app: App): void {
     h('p', { class: 'quest-status' }, guideObjective(s, app.pois)),
     // The last card again, in case it was closed too fast.
     s.tutorial.last ? h('div', { class: 'quest-card' }, h('b', null, s.tutorial.last.title), h('p', null, s.tutorial.last.text)) : null,
+    guideUnreachableButton(app, null, () => openGuide(app)),
     h('button', {
       class: 'btn ghost small',
       onclick: () => {

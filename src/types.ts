@@ -247,9 +247,14 @@ export interface TutorialState {
   last?: { title: string; text: string } | null;
   /** One-time cards already shown inside a step (e.g. 'questTaken', 'questReady'). */
   said?: string[];
+  /** Local day each objective ('tavern', 'shop', 'enemy', 'zone') was last reported "not reachable". */
+  reported?: Record<string, string>;
+  /** Real places reported "not reachable", never picked again by the tutorial. */
+  rejected?: string[];
+  /** Tutorial things (place / spawn / zone ids) already checked against the walkable ways. */
+  checked?: string[];
 }
 
-/** A fixed story place: a real place when one fits, otherwise a spot near the Base. */
 /** A story popup: lines to read. `note`: a line along the way, OK just closes it. */
 export interface StoryCard {
   title: string;
@@ -257,6 +262,7 @@ export interface StoryCard {
   note?: boolean;
 }
 
+/** A fixed story place: a real place when one fits, otherwise a spot near the Base. */
 export interface StoryPlace {
   lat: number;
   lon: number;

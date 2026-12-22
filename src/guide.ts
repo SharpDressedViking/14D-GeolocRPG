@@ -1,7 +1,9 @@
 import type { EnemySpec } from './combat';
 import { addLog } from './state';
 import type { GameState, PlaceType, Poi, Quest, Spawn, TutorialState, Zone } from './types';
-import { distance, offset, pick, rand, uid } from './util';
+import { distance, pick, rand, uid } from './util';
+import { knownOffStreet, reachablePoint, spotNear } from './roads';
+import { localDay } from './walk';
 
 /**
  * Guided tutorial before Act I (user, 19/12): first fight, then places (Tavern: rest, a free companion,
@@ -102,27 +104,136 @@ function advance(s: GameState): void {
   addLog(s, `🎓 Tutorial: ${guideStep(s) ?? 'done'}.`);
 }
 
+/** Marks a tutorial thing as checked against the walkable ways (it was placed on one). */
+function markChecked(s: GameState, id: string, onWay: boolean): void {
+  if (onWay) (s.tutorial.checked ??= []).push(id);
+}
+
+/** Tutorial enemies, places and zone go on streets and paths (user, 22/12: the Practice Pub was in a field). */
 function staticSpawn(s: GameState, at: { lat: number; lon: number }, dist: number, enemies: EnemySpec[]): Spawn {
-  const a = rand() * 2 * Math.PI;
-  const p = offset(at, dist * Math.cos(a), dist * Math.sin(a));
+  const { onWay, ...p } = spotNear(at, dist - 10, dist + 10, rand);
   const sp: Spawn = { id: uid('tut'), ...p, enemies, expires: Number.MAX_SAFE_INTEGER, tutorial: true };
   s.spawns.push(sp);
+  markChecked(s, sp.id, onWay);
   return sp;
 }
 
 function fakePlace(s: GameState, at: { lat: number; lon: number }, type: PlaceType, name: string, kind: string): Poi {
   const [lo, hi] = GUIDE.fakePlaceDist;
-  const d = lo + rand() * (hi - lo);
-  const a = rand() * 2 * Math.PI;
-  const p: Poi = { id: uid('tutplace'), name, type, kind, ...offset(at, d * Math.cos(a), d * Math.sin(a)), fake: true };
+  const { onWay, ...at2 } = spotNear(at, lo, hi, rand);
+  const p: Poi = { id: uid('tutplace'), name, type, kind, ...at2, fake: true };
   s.tutorial.places.push(p);
+  markChecked(s, p.id, onWay);
   return p;
 }
 
-function nearestReal(pois: Poi[], at: { lat: number; lon: number }, types: PlaceType[]): Poi | undefined {
+function nearestReal(pois: Poi[], at: { lat: number; lon: number }, types: PlaceType[], rejected: string[] = []): Poi | undefined {
   return pois
-    .filter((p) => types.includes(p.type) && distance(at, p) <= GUIDE.realPlaceDist)
+    .filter((p) => types.includes(p.type) && distance(at, p) <= GUIDE.realPlaceDist && !rejected.includes(p.id) && !knownOffStreet(p))
     .sort((a, b) => distance(at, a) - distance(at, b))[0];
+}
+
+/**
+ * Tutorial things placed before the ways around them were known: once they are, each is moved onto
+ * the nearest street or path, or somewhere else near the player if none is close. True if any moved.
+ */
+function checkPlacement(s: GameState, pos: { lat: number; lon: number }): boolean {
+  const t = s.tutorial;
+  const done = (t.checked ??= []);
+  let moved = false;
+  const check = (id: string, thing: { lat: number; lon: number }, min: number, max: number) => {
+    if (done.includes(id)) return;
+    const to = reachablePoint(thing, () => spotNear(pos, min, max, rand, thing));
+    if (!to) return;
+    done.push(id);
+    if (to.lat === thing.lat && to.lon === thing.lon) return;
+    thing.lat = to.lat;
+    thing.lon = to.lon;
+    moved = true;
+  };
+  const [lo, hi] = GUIDE.fakePlaceDist;
+  for (const p of t.places) check(p.id, p, lo, hi);
+  for (const sp of s.spawns) if (sp.tutorial) check(sp.id, sp, 40, 70);
+  if (t.zone && t.zone.wave === 0 && !t.zone.cleared) check(t.zone.id, t.zone, GUIDE.zoneDist - 25, GUIDE.zoneDist + 25);
+  return moved;
+}
+
+type GuideObjective = 'enemy' | 'tavern' | 'shop' | 'zone';
+
+/** What the tutorial asks to reach right now, if it is something placed on the map. */
+export function guideObjectiveKind(s: GameState): GuideObjective | null {
+  const t = s.tutorial;
+  switch (guideStep(s)) {
+    case 'fight': return t.spawnId ? 'enemy' : null;
+    case 'tavern':
+    case 'recruit': return t.tavernId ? 'tavern' : null;
+    case 'quest': {
+      const q = s.quests.find((x) => x.tutorial);
+      if (q && !q.done && t.spawnId) return 'enemy';
+      return t.tavernId ? 'tavern' : null;
+    }
+    case 'shop': return t.shopId && !t.shopVisited ? 'shop' : null;
+    case 'zone': return t.zone && t.zone.wave === 0 && !t.zone.cleared ? 'zone' : null;
+    default: return null;
+  }
+}
+
+/** "Not reachable" can be used on the tutorial's current objective: once a day each (user, 22/12). */
+export function canReportGuide(s: GameState, now = Date.now()): boolean {
+  const k = guideObjectiveKind(s);
+  return !!k && s.tutorial.reported?.[k] !== localDay(now);
+}
+
+/**
+ * The player can't reach the tutorial's current objective: it moves somewhere else nearby (not
+ * necessarily closer). A real place is swapped for another real one, or a tutorial place.
+ * Returns the new name, or null if nothing changed.
+ */
+export function guideReportUnreachable(s: GameState, pos: { lat: number; lon: number } | null, pois: Poi[], now = Date.now()): string | null {
+  const t = s.tutorial;
+  const k = guideObjectiveKind(s);
+  if (!k || !pos || !canReportGuide(s, now)) return null;
+  let name: string | null = null;
+  const [lo, hi] = GUIDE.fakePlaceDist;
+  const movePlace = (id: string, type: PlaceType, types: PlaceType[], fakeName: string, kind: string): string => {
+    const fake = t.places.find((p) => p.id === id);
+    if (fake) {
+      const { onWay, ...to } = spotNear(pos, lo, hi, rand, fake);
+      Object.assign(fake, to);
+      t.checked = (t.checked ?? []).filter((x) => x !== id);
+      markChecked(s, id, onWay);
+      name = fake.name;
+      return id;
+    }
+    (t.rejected ??= []).push(id);
+    const real = nearestReal(pois, pos, types, t.rejected);
+    const p = real ?? fakePlace(s, pos, type, fakeName, kind);
+    name = p.name;
+    return p.id;
+  };
+  if (k === 'enemy') {
+    const sp = s.spawns.find((x) => x.id === t.spawnId);
+    if (!sp) return null;
+    const { onWay, ...to } = spotNear(pos, 40, 70, rand, sp);
+    Object.assign(sp, to);
+    t.checked = (t.checked ?? []).filter((x) => x !== sp.id);
+    markChecked(s, sp.id, onWay);
+    name = 'the enemy';
+  } else if (k === 'tavern') {
+    t.tavernId = movePlace(t.tavernId!, 'tavern', ['tavern'], 'The Practice Pub', 'Pub');
+  } else if (k === 'shop') {
+    t.shopId = movePlace(t.shopId!, 'emporium', SHOP_TYPES, 'Practice Mini Market', 'Convenience store');
+  } else {
+    const z = t.zone!;
+    const { onWay, ...to } = spotNear(pos, GUIDE.zoneDist - 25, GUIDE.zoneDist + 25, rand, z);
+    Object.assign(z, to);
+    t.checked = (t.checked ?? []).filter((x) => x !== z.id);
+    markChecked(s, z.id, onWay);
+    name = z.name;
+  }
+  (t.reported ??= {})[k] = localDay(now);
+  addLog(s, `🎓 Tutorial objective moved: ${name}.`);
+  return name;
 }
 
 function removePlace(s: GameState, id: string | null): void {
@@ -146,6 +257,7 @@ export function guideTick(
   const t = s.tutorial;
   if (t.done || !pos) return false;
   const hasSpawn = (id: string | null) => !!id && s.spawns.some((sp) => sp.id === id);
+  if (checkPlacement(s, pos)) return true;
   switch (guideStep(s)) {
     case 'fight':
       if (hasSpawn(t.spawnId)) return false;
@@ -159,7 +271,7 @@ export function guideTick(
     case 'tavern': {
       if (!t.tavernId) {
         if (!poisReady) return false;
-        const real = nearestReal(pois, pos, ['tavern']);
+        const real = nearestReal(pois, pos, ['tavern'], t.rejected);
         t.tavernId = (real ?? fakePlace(s, pos, 'tavern', 'The Practice Pub', 'Pub')).id;
         return true;
       }
@@ -214,7 +326,7 @@ export function guideTick(
     case 'shop': {
       if (!t.shopId) {
         if (!poisReady) return false;
-        const real = nearestReal(pois, pos, SHOP_TYPES);
+        const real = nearestReal(pois, pos, SHOP_TYPES, t.rejected);
         t.shopId = (real ?? fakePlace(s, pos, 'emporium', 'Practice Mini Market', 'Convenience store')).id;
         return true;
       }
@@ -254,8 +366,7 @@ export function guideTick(
 }
 
 function makeZone(pos: { lat: number; lon: number }): Zone {
-  const a = rand() * 2 * Math.PI;
-  const p = offset(pos, GUIDE.zoneDist * Math.cos(a), GUIDE.zoneDist * Math.sin(a));
+  const { onWay: _onWay, ...p } = spotNear(pos, GUIDE.zoneDist - 25, GUIDE.zoneDist + 25, rand);
   return { id: 'tutorial-zone', name: 'Practice Zone: The Pigeon Plaza', theme: 'park', place: undefined, ...p, found: true, wave: 0, cleared: false, tutorial: true };
 }
 

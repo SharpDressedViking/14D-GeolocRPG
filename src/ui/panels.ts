@@ -39,6 +39,7 @@ import { UNIQUES } from '../data/uniques';
 import { canReportPlace, currentStep, reportPlaceUnreachable, stepText } from '../campaign';
 import { openStory, storyHudText } from './story';
 import { GUIDE, guideObjective, guideOnBaseSetUp, guidePlaceHint, guideTavernExtras } from '../guide';
+import { guideUnreachableButton } from './guide';
 import { APK_URL, applyUpdateNow, checkForUpdate, update, updateLabel } from '../update';
 
 // ---------- shared bits ----------
@@ -102,6 +103,7 @@ export function openPlace(app: App, poi: Poi): void {
     if (s.settings.debug) {
       body.append(h('button', { class: 'btn', onclick: () => { app.moveTo(poi.lat, poi.lon, { teleport: true }); if (!arrivalCard(app)) openPlace(app, poi); } }, '🐞 Teleport here'));
     }
+    body.append(guideUnreachableButton(app, poi.id, () => closeSheet()) ?? '');
     openSheet(`${def.icon} ${poi.name}`, body);
     setSheetReopen(placeBack);
     return;
@@ -163,6 +165,7 @@ export function openSpawn(app: App, sp: Spawn): void {
   if (s.settings.debug && dist > SPAWN.tapRange) {
     body.append(h('button', { class: 'btn', onclick: () => { app.moveTo(sp.lat, sp.lon, { teleport: true }); openSpawn(app, sp); } }, '🐞 Teleport next to it'));
   }
+  if (sp.tutorial && dist > SPAWN.tapRange) body.append(guideUnreachableButton(app, sp.id, () => closeSheet()) ?? '');
   openSheet(`${lead.icon} ${sp.enemies.length > 1 ? `${lead.name} & co.` : lead.name}`, body);
 }
 
@@ -227,6 +230,7 @@ export function openZone(app: App, z: Zone): void {
       closeSheet();
     } }, '🚧 Not reachable'));
   }
+  if (z.tutorial && !z.cleared && !app.zoneInRange(z)) body.append(guideUnreachableButton(app, z.id, () => closeSheet()) ?? '');
   openSheet(`${z.story ? '📣' : '☠️'} ${z.name}`, body);
 }
 

@@ -133,3 +133,11 @@
 > Gli Armaioli vendono equipaggiamento, con merce diversa ogni giorno. Le lettere di un'arma (A, B, C) dicono quali statistiche ne aumentano i danni: scegline una adatta alle tue statistiche migliori. Gli accessori danno +2 a una statistica e un piccolo vantaggio. Equipaggiali in Gruppo.
 < A few appear every day, hidden until you walk within 200 m. Inside: 3 waves in a row with no rest, the last one is a boss, then a chest. Leaving or losing resets the zone for 30 minutes. Walking away mid-run closes it until tomorrow. Heal up before you go in.
 > Ne compaiono alcune ogni giorno, nascoste finché non arrivi entro 200 m. Dentro: 3 ondate di fila senza riposo, l'ultima è un boss, poi un forziere. Se te ne vai o perdi, la zona si azzera per 30 minuti. Se ti allontani a metà, chiude fino a domani. Curati prima di entrare.
+
+# "Not reachable" on tutorial objectives (22/12)
+< 🎓 Moved: {0}. Follow the arrow.
+> 🎓 Spostato: {0}. Segui la freccia.
+< 🎓 Tutorial objective moved: {0}.
+> 🎓 Obiettivo del tutorial spostato: {0}.
+< the enemy
+> il nemico

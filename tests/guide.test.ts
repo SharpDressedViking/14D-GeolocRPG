@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { GUIDE, guideOnBaseSetUp, guideOnBattleWon, guideOnZoneCleared, guideStep, guideTavernExtras, guideTick, guideZoneWave, skipGuide } from '../src/guide';
+import { canReportGuide, GUIDE_STEPS, guideReportUnreachable, GUIDE, guideOnBaseSetUp, guideOnBattleWon, guideOnZoneCleared, guideStep, guideTavernExtras, guideTick, guideZoneWave, skipGuide } from '../src/guide';
 import { createCharacter } from '../src/character';
 import { placeBase } from '../src/base';
 import { storyStatus } from '../src/campaign';
 import { turnInQuests } from '../src/quests';
 import { updateSpawns } from '../src/spawns';
+import { roadsCovering, setRoads } from '../src/roads';
 import { deserialize, newGame, serialize } from '../src/state';
 import type { Poi } from '../src/types';
 import { distance, offset } from '../src/util';
@@ -23,7 +24,7 @@ describe('guided tutorial', () => {
     // first enemy, ~60 m away, alone on the map
     expect(guideTick(s, HOME, [], none, true)).toBe(true);
     const sp = s.spawns.find((x) => x.tutorial)!;
-    expect(distance(HOME, sp)).toBeCloseTo(GUIDE.firstEnemyDist, 0);
+    expect(Math.abs(distance(HOME, sp) - GUIDE.firstEnemyDist)).toBeLessThanOrEqual(10.5);
     expect(s.tutorial.unread).not.toBeNull();
     s.spawns.push({ id: 'other', ...offset(HOME, 30, 0), enemies: [{ id: 'pigeon', level: 1 }], expires: Date.now() + 60_000 });
     updateSpawns(s, HOME);
@@ -72,7 +73,7 @@ describe('guided tutorial', () => {
     expect(guideStep(s)).toBe('zone');
     const z = s.tutorial.zone!;
     expect(findZone(s, z.id)).toBe(z);
-    expect(distance(HOME, z)).toBeCloseTo(GUIDE.zoneDist, 0);
+    expect(Math.abs(distance(HOME, z) - GUIDE.zoneDist)).toBeLessThanOrEqual(25.5);
     expect(guideZoneWave(s, 1)).toEqual([{ id: 'pigeonDon', level: 1 }]);
     guideOnZoneCleared(s);
     expect(guideStep(s)).toBe('base'); // last step: set up the Base
@@ -124,5 +125,42 @@ describe('tutorial companion', () => {
     expect(s.tutorial.unread).toBeNull();
     expect(s.tutorial.last?.title).toContain('First win');
   });
-});
 
+  it('tutorial places sit on streets, and can be reported once a day', () => {
+    // one street 50 m north of home, running east-west
+    const line = [offset(HOME, 50, -2000), offset(HOME, 50, 2000)].flatMap((p) => [p.lat, p.lon]);
+    const s = newGame('T', 'bard');
+    s.tutorial.step = GUIDE_STEPS.indexOf('tavern');
+    // placed before the ways were known: somewhere in a field
+    setRoads(null);
+    guideTick(s, HOME, [], new Set(), true);
+    const pub = s.tutorial.places.find((p) => p.id === s.tutorial.tavernId)!;
+    expect(pub.name).toBe('The Practice Pub');
+    Object.assign(pub, offset(HOME, -110, 0));
+    // the ways load: the pub moves onto a street
+    setRoads(HOME, [line]);
+    guideTick(s, HOME, [], new Set(), true);
+    expect(Math.abs(distance(pub, offset(HOME, 50, 0)) - distance(pub, HOME))).toBeLessThan(200);
+    const idx = roadsCovering(pub)!;
+    expect(idx.nearest(pub)!.dist).toBeLessThan(1);
+    // "not reachable": moved, once a day
+    const before = { lat: pub.lat, lon: pub.lon };
+    const day = new Date(2026, 11, 22, 10).getTime();
+    expect(canReportGuide(s, day)).toBe(true);
+    expect(guideReportUnreachable(s, HOME, [], day)).toBe('The Practice Pub');
+    expect(distance(before, pub)).toBeGreaterThan(30);
+    expect(idx.nearest(pub)!.dist).toBeLessThan(1);
+    expect(canReportGuide(s, day + 3600_000)).toBe(false);
+    expect(guideReportUnreachable(s, HOME, [], day + 3600_000)).toBeNull();
+    expect(canReportGuide(s, day + 86_400_000)).toBe(true);
+    // a real pub reported unreachable is swapped for a tutorial one, and never picked again
+    const s2 = newGame('T', 'bard');
+    s2.tutorial.step = GUIDE_STEPS.indexOf('tavern');
+    const real = { id: 'realPub', name: 'Bar Sport', type: 'tavern' as const, ...offset(HOME, 52, 40) };
+    guideTick(s2, HOME, [real], new Set(), true);
+    expect(s2.tutorial.tavernId).toBe('realPub');
+    expect(guideReportUnreachable(s2, HOME, [real], day)).toBe('The Practice Pub');
+    expect(s2.tutorial.tavernId).not.toBe('realPub');
+    setRoads(null);
+  });
+});

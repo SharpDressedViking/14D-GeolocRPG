@@ -185,6 +185,40 @@ export function roadsCovering(p: { lat: number; lon: number }): RoadIndex | null
   return index && index.segments > 0 && distance(index.center, p) < ROADS.radius - 60 ? index : null;
 }
 
+/**
+ * A point on a walkable way `min`-`max` metres from `at`, when the ways there are known; else a point
+ * in a random direction (checked later with `snapOffStreet`). Tutorial places and enemies (user, 22/12).
+ */
+export function spotNear(at: { lat: number; lon: number }, min: number, max: number, rng: () => number = Math.random, avoid?: { lat: number; lon: number } | null): { lat: number; lon: number; onWay: boolean } {
+  const idx = roadsCovering(at);
+  for (let i = 0; i < 8 && idx; i++) {
+    const p = idx.randomPoint(at, min, max, rng);
+    if (!p) break;
+    if (!avoid || distance(p, avoid) >= 40) return { ...p, onWay: true };
+  }
+  for (let i = 0; i < 8; i++) {
+    const d = min + rng() * (max - min);
+    const a = rng() * 2 * Math.PI;
+    const k = 111_320;
+    const p = { lat: at.lat + (d * Math.cos(a)) / k, lon: at.lon + (d * Math.sin(a)) / (k * Math.cos((at.lat * Math.PI) / 180)) };
+    if (!avoid || distance(p, avoid) >= 40 || i === 7) return { ...p, onWay: false };
+  }
+  return { ...at, onWay: false };
+}
+
+/**
+ * For something placed before the ways were known: null while they still aren't (check again later),
+ * else where it should be: on the nearest way when one is within `reach`, otherwise `fallback()`
+ * (a field, a fenced yard: pick somewhere else).
+ */
+export function reachablePoint<T extends { lat: number; lon: number }>(p: T, fallback: () => { lat: number; lon: number }, reach = 60): { lat: number; lon: number } | null {
+  const idx = roadsCovering(p);
+  if (!idx) return null;
+  const n = idx.nearest(p);
+  if (n && n.dist <= reach) return n.dist > 8 ? { lat: n.lat, lon: n.lon } : { lat: p.lat, lon: p.lon };
+  return fallback();
+}
+
 /** True only when the ways around `p` are known and none is within `reach` metres (a field, a fenced yard). */
 export function knownOffStreet(p: { lat: number; lon: number }, reach = 60): boolean {
   const idx = roadsCovering(p);
