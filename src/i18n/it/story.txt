@@ -220,3 +220,5 @@
 > Nuovo luogo: {0}.
 < No other place nearby to switch to.
 > Nessun altro luogo qui vicino con cui sostituirlo.
+< 🚧 Not reachable ({0})
+> 🚧 Non raggiungibile ({0})

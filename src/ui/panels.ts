@@ -37,7 +37,7 @@ import { MAP_STYLES } from './map';
 import { ICON_STYLES, setIconPrefs } from './pixelIcons';
 import { UNIQUES } from '../data/uniques';
 import { canReportPlace, currentStep, reportPlaceUnreachable, stepText } from '../campaign';
-import { openStory, storyHudText } from './story';
+import { openStory, storyHudText, storyUnreachableButton } from './story';
 import { GUIDE, guideObjective, guideOnBaseSetUp, guidePlaceHint, guideTavernExtras } from '../guide';
 import { guideUnreachableButton } from './guide';
 import { APK_URL, applyUpdateNow, checkForUpdate, update, updateLabel } from '../update';
@@ -103,7 +103,12 @@ export function openPlace(app: App, poi: Poi): void {
     if (s.settings.debug) {
       body.append(h('button', { class: 'btn', onclick: () => { app.moveTo(poi.lat, poi.lon, { teleport: true }); if (!arrivalCard(app)) openPlace(app, poi); } }, '🐞 Teleport here'));
     }
-    body.append(guideUnreachableButton(app, poi.id, () => closeSheet()) ?? '');
+    // "Not reachable" only on the point itself (user, 22/12): tutorial place, story place, delivery place.
+    body.append(
+      guideUnreachableButton(app, poi.id, () => closeSheet()) ?? '',
+      (s.campaign.place?.poiId === poi.id ? storyUnreachableButton(app, () => closeSheet()) : null) ?? '',
+      ...deliveryUnreachableButtons(app, poi),
+    );
     openSheet(`${def.icon} ${poi.name}`, body);
     setSheetReopen(placeBack);
     return;
@@ -143,6 +148,22 @@ export function openPlace(app: App, poi: Poi): void {
   }
   openSheet(`${def.icon} ${poi.name}`, body);
     setSheetReopen(placeBack);
+}
+
+/** "🚧 Not reachable" for delivery quests whose next place is this one: picks another, once a day per quest (user, 21-22/12). */
+function deliveryUnreachableButtons(app: App, poi: Poi): HTMLElement[] {
+  const s = app.s;
+  const day = localDay(Date.now());
+  return s.quests
+    .filter((q) => q.kind === 'delivery' && !q.done && (q.pickedUp ? q.dropPoi : q.pickupPoi)?.id === poi.id)
+    .map((q) => canReportDelivery(q, day)
+      ? h('button', { class: 'btn', onclick: () => {
+          const p = reportDeliveryUnreachable(q, app.pois, day, (x) => !knownOffStreet(x));
+          toast(p ? `New place: ${p.name}.` : 'No other place nearby to switch to.', 3500);
+          if (p) { app.changed(); app.renderPois(); }
+          closeSheet();
+        } }, `🚧 Not reachable (${q.title})`)
+      : h('p', { class: 'muted' }, 'Not reachable? You can move this place once a day: try again tomorrow.'));
 }
 
 // ---------- map spawns ----------
@@ -865,16 +886,7 @@ export function openQuests(app: App): void {
             h('div', { class: 'quest-status' }, questStatus(q)),
             h('div', { class: 'muted' }, `Reward: 🪙 ${q.rewardCoins} · ⭐ ${q.rewardXp} XP`),
           questBonusLine(q),
-            h('div', { class: 'btn-row' }, q.tutorial ? null : trackBtn(q.id), canReportDelivery(q, localDay(Date.now())) ? h('button', {
-              class: 'btn ghost small',
-              // The next delivery place can't be reached: pick another, once a day per quest (user, 21/12).
-              onclick: () => {
-                const p = reportDeliveryUnreachable(q, app.pois, localDay(Date.now()), (x) => !knownOffStreet(x));
-                toast(p ? `New place: ${p.name}.` : 'No other place nearby to switch to.', 3500);
-                if (p) { app.changed(); app.renderPois(); }
-                openQuests(app);
-              },
-            }, '🚧 Not reachable') : null, h('button', {
+            h('div', { class: 'btn-row' }, q.tutorial ? null : trackBtn(q.id), h('button', {
               class: 'btn ghost small',
               onclick: () => {
                 if (!confirmTwice(`abandon-${q.id}`)) return toast('Tap again to abandon.');

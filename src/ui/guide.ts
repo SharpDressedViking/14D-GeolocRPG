@@ -71,7 +71,6 @@ export function openGuide(app: App): void {
     h('p', { class: 'quest-status' }, guideObjective(s, app.pois)),
     // The last card again, in case it was closed too fast.
     s.tutorial.last ? h('div', { class: 'quest-card' }, h('b', null, s.tutorial.last.title), h('p', null, s.tutorial.last.text)) : null,
-    guideUnreachableButton(app, null, () => openGuide(app)),
     h('button', {
       class: 'btn ghost small',
       onclick: () => {

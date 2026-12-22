@@ -12,7 +12,7 @@ import { removeSpawn, SPAWN, updateSpawns, wanderSpawns } from './spawns';
 import type { GameState, Poi, Spawn, Zone } from './types';
 import { abandonZone, findZone, openChest, updateZones, zoneWave } from './zones';
 import { autoStartStory, checkStoryPlace, completeStep, ensurePlace, storyFightReady, storyFightSpecs, storyOnBattleWon, storyOnPosition, storyOnVisit, storyOnWalked, storyZoneWave, storyZoneWaves } from './campaign';
-import { openStory, openStoryCard } from './ui/story';
+import { openStoryCard, openStoryPoint } from './ui/story';
 import { guideOnBattleWon, guideOnZoneCleared, guidePlaceIds, guideTick, guideZoneWave, GUIDE } from './guide';
 import { guideCardOpen, openGuideCard } from './ui/guide';
 import { hasRewardCard, openRewardCard } from './ui/questReward';
@@ -452,7 +452,7 @@ export class App {
   private onStoryClick(): void {
     if (this.battle) return;
     if (storyFightReady(this.s, this.pos) && !isHumiliated(this.s)) this.startStoryFight();
-    else openStory(this);
+    else openStoryPoint(this);
   }
 
   startStoryFight(): void {

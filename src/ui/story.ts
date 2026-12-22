@@ -82,7 +82,8 @@ export function openStory(app: App): void {
       }
       break;
     case 'active': {
-      body.append(h('h3', null, `${act!.title} · ${c.step + 1}/${act!.steps.length}`), h('p', null, h('b', null, step!.title)), h('p', null, stepText(s)));
+      // Title and counter as separate texts, so the title gets translated (user, 22/12).
+      body.append(h('h3', null, act!.title, ` · ${c.step + 1}/${act!.steps.length}`), h('p', null, h('b', null, step!.title)), h('p', null, stepText(s)));
       body.append(h('div', { class: 'quest-status' }, stepProgress(s, app.pos)));
       const place = c.place;
       if (step!.kind === 'fight' && place) {
@@ -97,18 +98,6 @@ export function openStory(app: App): void {
       if (step!.kind === 'zone' && c.zone) {
         const z = findZone(s, c.zone.id);
         if (z) body.append(h('button', { class: 'btn', onclick: () => openZone(app, z) }, '📣 Open the story zone'));
-      }
-      if (place && step!.place) {
-        // A place that can't be reached (fenced, private, a field): pick another one, once a day (user, 21/12).
-        body.append(canReportPlace(s)
-          ? h('button', { class: 'btn', onclick: () => {
-              if (reportPlaceUnreachable(s, { pos: app.pos, pois: app.pois })) {
-                toast(`📣 New place: ${s.campaign.place!.name}.`, 4000);
-                app.storyPlaceMoved();
-              }
-              openStory(app);
-            } }, '🚧 Not reachable')
-          : h('p', { class: 'muted' }, 'Not reachable? You can move this place once a day: try again tomorrow.'));
       }
       if (place && s.settings.debug) {
         body.append(h('button', { class: 'btn', onclick: () => {
@@ -125,6 +114,47 @@ export function openStory(app: App): void {
   });
   if (done.length) body.append(h('h3', null, 'Done'), h('ul', null, done));
   openSheet('📣 Story', body);
+}
+
+/**
+ * "🚧 Not reachable" for the story place: only on the panel of the point itself (tap on the map), not in
+ * the Story panel (user, 22/12). Picks another place, once a day. Null when it doesn't apply here.
+ */
+export function storyUnreachableButton(app: App, after: () => void): HTMLElement | null {
+  const s = app.s;
+  const c = s.campaign;
+  if (!c.started || !c.place || !currentStep(s)?.place) return null;
+  if (!canReportPlace(s)) return h('p', { class: 'muted' }, 'Not reachable? You can move this place once a day: try again tomorrow.');
+  return h('button', { class: 'btn', onclick: () => {
+    if (reportPlaceUnreachable(s, { pos: app.pos, pois: app.pois })) {
+      toast(`📣 New place: ${s.campaign.place!.name}.`, 4000);
+      app.storyPlaceMoved();
+    }
+    after();
+  } }, '🚧 Not reachable');
+}
+
+/** Panel of the story point on the map (tap on its 📣 marker when it can't be confronted yet). */
+export function openStoryPoint(app: App): void {
+  const s = app.s;
+  const c = s.campaign;
+  const step = currentStep(s);
+  const place = c.place;
+  if (!c.started || !step || !place) return openStory(app);
+  const body = h('div', { class: 'place story' },
+    h('p', { class: 'muted' }, `📣 ${step.title}`),
+    h('p', null, stepText(s)),
+    h('div', { class: 'quest-status' }, stepProgress(s, app.pos)),
+  );
+  if (step.kind === 'fight') body.append(h('p', { class: 'muted' }, `Get within ${STORY_RANGE} m of the 📣 marker.`));
+  if (s.settings.debug) {
+    body.append(h('button', { class: 'btn', onclick: () => {
+      app.moveTo(place.lat, place.lon, { teleport: true });
+      if (!s.campaign.unread) openStoryPoint(app);
+    } }, '🐞 Teleport there'));
+  }
+  body.append(storyUnreachableButton(app, () => openStoryPoint(app)) ?? '', h('button', { class: 'btn ghost small', onclick: () => openStory(app) }, '📣 Story'));
+  openSheet(`📣 ${place.name}`, body);
 }
 
 /** Story lines not read yet; for a beaten act boss, the choice (it can't be skipped). */
