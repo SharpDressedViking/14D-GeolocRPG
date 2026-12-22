@@ -23,8 +23,8 @@
 > Qualcuno presso {0} deve sapere chi stampa questi cartelli. Gli impiegati sanno tutto e non dicono niente.
 < The clerk slides something under the glass: an OUT OF ORDER sign, still warm from the printer.
 > L'impiegata fa scivolare qualcosa sotto il vetro: un cartello GUASTO, ancora caldo di stampante.
-< "They arrive every morning. From the Street Committee," she whispers. "Ask around. Quietly."
-> "Arrivano ogni mattina. Dal Comitato di Quartiere," sussurra. "Chiedi in giro. Con discrezione."
+< "They arrive every morning. From the Street Committee," she whispers. "Ask around, but quietly."
+> "Arrivano ogni mattina. Dal Comitato di Quartiere," sussurra. "Chiedi in giro, ma con discrezione."
 < Ask Around
 > Chiedi in Giro
 < Visit {0} different kinds of places and ask what they know about the Street Committee.

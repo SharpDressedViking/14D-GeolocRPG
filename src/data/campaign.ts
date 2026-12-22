@@ -94,7 +94,7 @@ export const ACTS: StoryAct[] = [
         text: 'Somebody at {P} must know who prints these signs. Clerks know everything and say nothing.',
         outro: [
           'The clerk slides something under the glass: an OUT OF ORDER sign, still warm from the printer.',
-          '"They arrive every morning. From the Street Committee," she whispers. "Ask around. Quietly."',
+          '"They arrive every morning. From the Street Committee," she whispers. "Ask around, but quietly."',
         ],
         pause: [
           'Word travels fast. By the time you leave the counter, every shop in the area knows a stranger is asking about the Committee.',
