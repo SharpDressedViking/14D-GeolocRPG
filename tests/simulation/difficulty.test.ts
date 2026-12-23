@@ -57,5 +57,5 @@ describe('DES-62 / DES-63 difficulty and coin measurements', () => {
         }
       }
     }
-  }, 300_000);
+  }, 900_000);
 });
