@@ -91,6 +91,23 @@ export function setCooldown(s: GameState, key: string, ms: number, now = Date.no
   s.cooldowns[key] = now + ms;
 }
 
+/** Debug helper: clears cooldowns, tavern offers, and Base move lock. */
+export function clearCooldownsAndOffers(s: GameState): void {
+  s.cooldowns = {};
+  s.tavernOffers = {};
+  if (s.base) s.base.movedAt = null;
+}
+
+/** Debug helper: adds coins to the player's purse. */
+export function addCoins(s: GameState, amount: number): void {
+  s.coins += amount;
+}
+
+/** Debug helper: ends active Humiliation immediately. */
+export function endHumiliation(s: GameState, now = Date.now()): void {
+  if (s.humiliatedUntil) s.humiliatedUntil = now;
+}
+
 /**
  * Applies real-time regeneration and ends humiliation when its timer has run out.
  * Safe to call often; it only uses the time elapsed since the last call.

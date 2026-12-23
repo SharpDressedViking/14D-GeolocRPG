@@ -22,7 +22,8 @@ import { resetTips } from '../tutorial';
 import { atBase, BASE, BASE_REST, canPlaceBase, deposit, moveCost, movedThisWeek, nextWeeklyReset, placeBase, storageFull, storeCompanion, swapCompanion, takeCompanion, withdraw } from '../base';
 import { canReportDelivery, generateQuestOffers, questBonusText, questStatus, reportDeliveryUnreachable, turnInQuests } from '../quests';
 import { knownOffStreet } from '../roads';
-import { clearCurrent, replaceCurrent, serialize, writeCurrent } from '../saves';
+import { clearCurrent } from '../saves';
+import { renderRecoveryBlock } from './recovery';
 import {
   addLog, COMPANION_DEPOT, isHumiliated, MAX_ACTIVE_QUESTS, maxCompanions, onCooldown, partyDiscount, party, setCooldown,
 } from '../state';
@@ -949,9 +950,6 @@ export function openMenu(app: App): void {
     },
   }), ' Round background behind icons');
 
-  const exportArea = h('textarea', { class: 'save-text', readonly: true, rows: 3 });
-  const importArea = h('textarea', { class: 'save-text', rows: 3, placeholder: 'Paste a save here…' });
-
   const body = h(
     'div',
     null,
@@ -972,35 +970,7 @@ export function openMenu(app: App): void {
       h('button', { class: 'btn small', onclick: () => { resetTips(s); app.changed(); closeSheet(); toast('Tips will show again.'); } }, '💡 Show tips again'),
       h('button', { class: 'btn small', onclick: () => { app.useRealPois(); closeSheet(); } }, '🔄 Reload places'),
     ),
-    section('Save',
-      h('p', { class: 'muted' }, 'The game saves automatically on this device. Export a copy before uninstalling or clearing browser data.'),
-      h('button', {
-        class: 'btn small',
-        onclick: async () => {
-          writeCurrent(s, null);
-          exportArea.value = serialize(s);
-          exportArea.select();
-          try {
-            await navigator.clipboard.writeText(exportArea.value);
-            toast('Save copied to clipboard.');
-          } catch {
-            toast('Select the text and copy it.');
-          }
-        },
-      }, '📤 Export'),
-      exportArea,
-      importArea,
-      h('button', {
-        class: 'btn small',
-        onclick: () => {
-          const raw = importArea.value.trim();
-          if (!replaceCurrent(raw, 'import')) {
-            return toast('Import failed: invalid save or not enough space.');
-          }
-          location.reload();
-        },
-      }, '📥 Import (replaces current game)'),
-    ),
+    section('Save', renderRecoveryBlock({ mode: 'menu', currentState: s })),
     update.status !== 'off' && section('App updates', appUpdateBox(app)),
     section('Log', h('div', { class: 'log' }, s.log.slice(0, 20).map((l) => h('div', null, l)))),
     section('Danger zone',

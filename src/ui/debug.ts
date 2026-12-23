@@ -6,7 +6,8 @@ import { rollEncounter } from '../combat';
 import { respawnAll } from '../spawns';
 import { GEAR_IDS } from '../data/items';
 import { grantGear, makeGear } from '../gear';
-import { addLog, party } from '../state';
+import { addCoins, addLog, clearCooldownsAndOffers, endHumiliation, party } from '../state';
+import { revealAllZones } from '../zones';
 import { distance, formatDistance, pick } from '../util';
 import { nextDailyGoal, WALK } from '../walk';
 import { $, h, toast } from './dom';
@@ -81,14 +82,12 @@ export function renderDebug(app: App): void {
         toast('New enemies around you.');
       }),
       btn('☠️ Reveal zones', () => {
-        for (const z of s.zones.list) z.found = true;
+        revealAllZones(s);
         app.changed();
         toast(`${s.zones.list.length} zones today in the explored area.`);
       }),
       btn('⏱️ Cooldowns', () => {
-        s.cooldowns = {};
-        s.tavernOffers = {};
-        if (s.base) s.base.movedAt = null;
+        clearCooldownsAndOffers(s);
         app.changed();
         toast('All cooldowns cleared (Base can move again).');
       }),
@@ -100,7 +99,7 @@ export function renderDebug(app: App): void {
         toast(got.join(', '));
       }),
       btn('🪙 +100', () => {
-        s.coins += 100;
+        addCoins(s, 100);
         app.changed();
       }),
       btn('⭐ +50 XP', () => {
@@ -117,7 +116,7 @@ export function renderDebug(app: App): void {
         toast(`Story: day counter reset, ${STEPS_PER_DAY} steps available.`);
       }),
       btn('😖 Unhumiliate', () => {
-        if (s.humiliatedUntil) s.humiliatedUntil = Date.now();
+        endHumiliation(s);
         app.changed();
       }),
       btn(app.poiStatus === 'fake' ? '🗺️ Real POIs' : '🧪 Fake POIs', () => {

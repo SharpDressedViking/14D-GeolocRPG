@@ -4,13 +4,14 @@ import { initLang, setLang, translateStatic } from './i18n';
 import { langRow } from './ui/lang';
 import { CLASS_IDS } from './data/classes';
 import { registerServiceWorker } from './offline';
-import { init as initSaves, loadCurrent, replaceCurrent, startNew } from './saves';
+import { init as initSaves, loadCurrent, startNew } from './saves';
 import { newGame } from './state';
 import * as storage from './storage';
 import type { ClassId } from './types';
 import { classDetail, classTile } from './ui/classCard';
 import { $, h, toast } from './ui/dom';
 import { startPixelIcons } from './ui/pixelIcons';
+import { renderRecoveryBlock } from './ui/recovery';
 import { announceUpdate, scheduleChecks, startUpdater, update } from './update';
 
 function boot(): void {
@@ -28,9 +29,28 @@ function boot(): void {
     const app = new App(s);
     (window as any).app = app; // handy for debugging from the console
     app.start();
+  } else if (loaded.outcome === 'unreadable' || loaded.outcome === 'newer') {
+    showRecoveryBoot(loaded.outcome);
   } else {
     showCreate();
   }
+}
+
+function showRecoveryBoot(mode: 'unreadable' | 'newer'): void {
+  const root = $('#create');
+  root.replaceChildren(
+    h(
+      'div',
+      { class: 'create-inner' },
+      h('h1', { class: 'title' }, h('img', { class: 'logo', src: './logo.png', alt: '' }), 'Urban Quest'),
+      langRow((l) => {
+        setLang(l);
+        showRecoveryBoot(mode);
+      }),
+      renderRecoveryBlock({ mode, onCreateNew: () => showCreate() }),
+    ),
+  );
+  root.classList.remove('hidden');
 }
 
 function showCreate(): void {
@@ -44,7 +64,6 @@ function showCreate(): void {
     detail.replaceChildren(classDetail(chosen));
   };
   render();
-  const importArea = h('textarea', { class: 'save-text', rows: 2, placeholder: 'Paste an exported save…' });
   root.replaceChildren(
     h(
       'div',
@@ -82,21 +101,7 @@ function showCreate(): void {
         'details',
         { class: 'import' },
         h('summary', null, 'Import a save'),
-        importArea,
-        h(
-          'button',
-          {
-            class: 'btn small',
-            onclick: () => {
-              const raw = (importArea as HTMLTextAreaElement).value.trim();
-              if (!replaceCurrent(raw, 'import')) {
-                return toast('Import failed: invalid save or not enough space.');
-              }
-              location.reload();
-            },
-          },
-          'Load',
-        ),
+        renderRecoveryBlock({ mode: 'create' }),
       ),
     ),
   );

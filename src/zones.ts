@@ -118,6 +118,11 @@ export function updateZones(
   return { changed, revealed };
 }
 
+/** Debug helper: reveals all generated daily zones in the explored area. */
+export function revealAllZones(s: GameState): void {
+  for (const z of s.zones.list) z.found = true;
+}
+
 export function zoneTheme(z: Zone): ZoneTheme {
   return ZONE_THEME_BY_KEY[z.theme] ?? ZONE_THEMES[0];
 }

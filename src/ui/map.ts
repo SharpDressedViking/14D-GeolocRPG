@@ -16,6 +16,8 @@ export const MAP_STYLES: { id: MapStyle; name: string }[] = [
 
 export class GameMap {
   map: L.Map;
+  private tileLayer: L.TileLayer;
+  private tilesPaused = false;
   private player: L.Marker;
   private range: L.Circle;
   private poiLayer = L.layerGroup();
@@ -28,7 +30,7 @@ export class GameMap {
   constructor(el: HTMLElement, onMapClick: (lat: number, lon: number) => void, onPoiClick: (p: Poi) => void) {
     this.onPoiClick = onPoiClick;
     this.map = L.map(el, { zoomControl: false, attributionControl: true, zoomSnap: 0.25, bounceAtZoomLimits: false }).setView([45.4642, 9.19], MAP_ZOOM);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    this.tileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; OpenStreetMap contributors',
     }).addTo(this.map);
@@ -63,6 +65,22 @@ export class GameMap {
   }
 
   private onPoiClick: (p: Poi) => void;
+
+  /** Drops the tile layer while tiles are loading so in-flight requests are aborted (DES-22). */
+  pause(): void {
+    if (this.tilesPaused) return;
+    if (this.tileLayer.isLoading()) {
+      this.map.removeLayer(this.tileLayer);
+      this.tilesPaused = true;
+    }
+  }
+
+  /** Restores the tile layer after pause() (DES-22). */
+  resume(): void {
+    if (!this.tilesPaused && this.map.hasLayer(this.tileLayer)) return;
+    this.tilesPaused = false;
+    if (!this.map.hasLayer(this.tileLayer)) this.tileLayer.addTo(this.map);
+  }
 
   /** `snap`: jump there without any pan animation (resume from background, after a fight). */
   setPlayer(lat: number, lon: number, snap = false): void {

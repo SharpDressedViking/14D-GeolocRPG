@@ -65,8 +65,11 @@ export class App {
   private resumeWalk = false;
   private dirty = false;
   private autoTimer: number | undefined;
+  private errorToasted = false;
+  /** True when the last save write failed; stays set until a write succeeds (DES-46). */
+  saveFailed = false;
 
-  constructor(public s: GameState) {
+  constructor(public readonly s: GameState) {
     this.gps = new Gps(
       (f) => this.onGpsFix(f),
       (st) => {
@@ -102,6 +105,8 @@ export class App {
     });
     window.addEventListener('offline', () => this.setOnline(false));
     window.addEventListener('online', () => this.setOnline(true));
+    window.addEventListener('error', (ev) => this.reportUnexpectedError(ev.error ?? ev.message));
+    window.addEventListener('unhandledrejection', (ev) => this.reportUnexpectedError(ev.reason));
     keepScreenOn();
     this.renderAll();
     // A quest reward popup not closed before the app was closed.
@@ -137,14 +142,26 @@ export class App {
     this.renderHud();
   }
 
+  private reportUnexpectedError(e: unknown): void {
+    console.error(e);
+    if (!this.errorToasted) {
+      this.errorToasted = true;
+      toast('Something went wrong. Your game keeps running.', 5000);
+    }
+  }
+
   private onGpsFix(f: Fix): void {
-    if (this.s.settings.debug) return;
-    this.realFix = f;
-    // Movement while the app was in background (or a fix taken then and delivered late)
-    // only moves the player: it is never walked distance.
-    const away = document.visibilityState === 'hidden' || f.time < this.visibleSince || this.resumeWalk;
-    if (document.visibilityState !== 'hidden') this.resumeWalk = false;
-    this.handlePosition({ ...f, teleport: away || undefined });
+    try {
+      if (this.s.settings.debug) return;
+      this.realFix = f;
+      // Movement while the app was in background (or a fix taken then and delivered late)
+      // only moves the player: it is never walked distance.
+      const away = document.visibilityState === 'hidden' || f.time < this.visibleSince || this.resumeWalk;
+      if (document.visibilityState !== 'hidden') this.resumeWalk = false;
+      this.handlePosition({ ...f, teleport: away || undefined });
+    } catch (e) {
+      this.reportUnexpectedError(e);
+    }
   }
 
   /** Back from background: everything jumps to where it is now, nothing animates or counts. */
@@ -579,9 +596,13 @@ export class App {
     if (!b || b.phase !== 'auto') return;
     this.autoTimer = window.setTimeout(() => {
       if (this.battle !== b) return;
-      stepAuto(b, this.s);
-      if (b.outcome === 'win') this.applyWin(b);
-      this.renderCombat();
+      try {
+        stepAuto(b, this.s);
+        if (b.outcome === 'win') this.applyWin(b);
+        this.renderCombat();
+      } catch (e) {
+        this.reportUnexpectedError(e);
+      }
     }, 750);
   }
 
@@ -708,22 +729,36 @@ export class App {
   }
 
   private onTimer(): void {
-    const wasHumiliated = this.s.humiliatedUntil !== null;
-    if (!this.battle) tick(this.s);
-    if (wasHumiliated && this.s.humiliatedUntil === null) {
-      toast('You have recovered your Dignity. Back to the streets!');
-      this.updateRange();
+    try {
+      const wasHumiliated = this.s.humiliatedUntil !== null;
+      if (!this.battle) tick(this.s);
+      if (wasHumiliated && this.s.humiliatedUntil === null) {
+        toast('You have recovered your Dignity. Back to the streets!');
+        this.updateRange();
+      }
+      if (!this.battle) this.updateWorld();
+      else this.checkWalkAway();
+      this.renderHud();
+      renderTip(this);
+    } catch (e) {
+      this.reportUnexpectedError(e);
     }
-    if (!this.battle) this.updateWorld();
-    else this.checkWalkAway();
-    this.renderHud();
-    renderTip(this);
   }
 
   flush(force = false): void {
-    if (this.dirty || force) {
-      writeCurrent(this.s, null);
-      this.dirty = false;
+    if (this.dirty || force || this.saveFailed) {
+      const ok = writeCurrent(this.s, null);
+      if (ok) {
+        const recovered = this.saveFailed;
+        this.saveFailed = false;
+        this.dirty = false;
+        if (recovered && this.map) this.renderHud();
+      } else {
+        const changed = !this.saveFailed;
+        this.saveFailed = true;
+        this.dirty = true;
+        if (changed && this.map) this.renderHud();
+      }
     }
   }
 

@@ -471,3 +471,69 @@
 > Caricamento non riuscito
 < Sepia
 > Seppia
+
+# Notices, errors and recovery (DES-32, DES-46)
+< ⚠️ Game not saved. Free some space on this device.
+> ⚠️ Partita non salvata. Libera spazio su questo dispositivo.
+< Something went wrong. Your game keeps running.
+> Qualcosa è andato storto. La partita continua.
+< Daily copy
+> Copia del giorno
+< Before update
+> Prima dell'aggiornamento
+< Before import
+> Prima dell'importazione
+< Before new game
+> Prima della nuova partita
+< Unreadable save
+> Salvataggio illeggibile
+< External backup
+> Backup esterno
+< Lv
+> Liv
+< Last external backup: none yet.
+> Ultimo backup esterno: nessuno.
+< Last external backup: {0}.
+> Ultimo backup esterno: {0}.
+< File is too large (max 5 MB).
+> Il file è troppo grande (massimo 5 MB).
+< File is corrupted and could not be read.
+> Il file è rovinato e non può essere letto.
+< Save is from a newer version. Update the app to load it.
+> Il salvataggio è di una versione più recente. Aggiorna l'app per caricarlo.
+< This file is not a valid Urban Quest save.
+> Questo file non è un salvataggio valido di Urban Quest.
+< Not enough space to save the restored game. Free some space and try again.
+> Spazio insufficiente per salvare la partita ripristinata. Libera spazio e riprova.
+< Replace your current game with this save?
+> Sostituire la partita attuale con questo salvataggio?
+< Current: 
+> Attuale: 
+< Restore: 
+> Ripristina: 
+< Confirm replace
+> Conferma sostituzione
+< Cancel
+> Annulla
+< Your saved game could not be read. The original text has been kept in an internal copy. Restore a copy, a backup file, or pasted text below.
+> Non è stato possibile leggere il salvataggio. Il testo originale è conservato in una copia interna. Ripristina una copia, un file di backup o il testo incollato qui sotto.
+< Your saved game comes from a newer version of Urban Quest. Update the app to continue playing it, or restore an older copy below.
+> Il salvataggio proviene da una versione più recente di Urban Quest. Aggiorna l'app per continuare a giocarlo, oppure ripristina una copia più vecchia qui sotto.
+< Check for updates
+> Cerca aggiornamenti
+< Checking for updates…
+> Ricerca aggiornamenti…
+< Note: exported saves and external backups contain your Base location.
+> Nota: i salvataggi esportati e i backup esterni contengono la posizione della Base.
+< Internal copies
+> Copie interne
+< No internal copies found.
+> Nessuna copia interna trovata.
+< Restore
+> Ripristina
+< Backup file
+> File di backup
+< Paste save text
+> Incolla testo del salvataggio
+< Create a character
+> Crea un personaggio
