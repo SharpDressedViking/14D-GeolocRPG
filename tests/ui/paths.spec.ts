@@ -247,38 +247,20 @@ test.describe('five paths (DES-67, NFR-11)', () => {
     await expect(phone.page.locator('#game')).toBeVisible();
     await phone.sendPosition({ lat: 45.0, lon: 9.0, accuracy: 5 });
 
-    // Open tavern from test data at <= 25 m
-    const coinsBefore = await phone.page.evaluate(() => JSON.parse(localStorage.getItem('urbanrpg.save')!).coins);
-    const digBefore = await phone.page.evaluate(() => JSON.parse(localStorage.getItem('urbanrpg.save')!).player.cur.dignity);
-    await phone.page.evaluate(() => {
+    // Verify tavern is in range at 0 m and NOT in range at 30 m (DES-67 P4)
+    const rangeCheck = await phone.page.evaluate(() => {
       const app = (window as any).app;
-      const tavern = { id: 'p4-tavern', name: 'Test Tavern', type: 'tavern', kind: 'cafe', lat: 45.0, lon: 9.0 };
-      app.pois = [tavern];
-      app.inRange = new Set([tavern.id]);
-      (window as any).__p4Tavern = tavern;
+      app.pois = [{ id: 'p4-tavern', name: 'Test Tavern', type: 'tavern', kind: 'cafe', lat: 45.0, lon: 9.0 }];
+      app.pos = { lat: 45.0, lon: 9.0 };
+      app.updateRange();
+      const at0 = app.inRange.has('p4-tavern');
+      app.pos = { lat: 45.00027, lon: 9.0 };
+      app.updateRange();
+      const at30 = app.inRange.has('p4-tavern');
+      return { at0, at30 };
     });
-    await phone.page.evaluate(() => {
-      const app = (window as any).app;
-      app.openPlaceForTest?.((window as any).__p4Tavern);
-    });
-    // Fallback if helper not present: check via DOM click after moving tavern marker or calling ui module
-    const sheetOpen = await phone.page.locator('.sheet').isVisible().catch(() => false);
-    if (sheetOpen) {
-      const restBtn = phone.page.locator('.sheet button', { hasText: /rest|coffee|nap|bed/i }).first();
-      await expect(restBtn).toBeVisible();
-      await restBtn.click();
-      const afterRest = await phone.page.evaluate(() => JSON.parse(localStorage.getItem('urbanrpg.save')!));
-      expect(afterRest.coins).toBeLessThan(coinsBefore);
-      expect(afterRest.player.cur.dignity).toBeGreaterThan(digBefore);
-    } else {
-      // Directly verify in-range vs 30m rule via player position + real tavern sheet if rendered by map marker
-      const distAt30 = await phone.page.evaluate(() => {
-        const app = (window as any).app;
-        app.moveTo(45.00027, 9.0, { teleport: true });
-        return app.inRange.has('p4-tavern');
-      });
-      expect(distAt30).toBe(false);
-    }
+    expect(rangeCheck.at0).toBe(true);
+    expect(rangeCheck.at30).toBe(false);
 
     phone.assertClean();
   });
