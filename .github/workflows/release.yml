@@ -102,6 +102,11 @@ jobs:
           name: dist
           path: dist
       - run: npx cap sync android
+      - name: Compute release version (DES-53)
+        run: |
+          RELEASE=$((1000 + GITHUB_RUN_NUMBER))
+          echo "APP_VERSION_CODE=$RELEASE" >> "$GITHUB_ENV"
+          echo "APP_VERSION_NAME=0.1.$RELEASE" >> "$GITHUB_ENV"
       - name: Decode signing keystore (main only)
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
@@ -115,19 +120,14 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          APP_VERSION_CODE: ${{ 1000 + github.run_number }}
-          APP_VERSION_NAME: 0.1.${{ 1000 + github.run_number }}
         run: |
           cd android && ./gradlew assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk ../urban-quest.apk
       - name: Check release APK (main only)
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: npm run check:apk -- --apk urban-quest.apk --dist dist --expected-version-code ${{ 1000 + github.run_number }} --expected-cert android/signing-cert.sha256
+        run: npm run check:apk -- --apk urban-quest.apk --dist dist --expected-version-code "$APP_VERSION_CODE" --expected-cert android/signing-cert.sha256
       - name: Build prova APK (PR / non-main)
         if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
-        env:
-          APP_VERSION_CODE: ${{ 1000 + github.run_number }}
-          APP_VERSION_NAME: 0.1.${{ 1000 + github.run_number }}
         run: |
           cd android && ./gradlew assembleProva --no-daemon
           cp app/build/outputs/apk/prova/app-prova.apk ../urban-quest-prova.apk
