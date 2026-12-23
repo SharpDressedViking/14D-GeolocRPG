@@ -6,6 +6,7 @@ export default defineConfig({
     env: {
       TZ: 'Europe/Rome',
     },
+    fileParallelism: false,
     setupFiles: ['./tests/setup.ts'],
     include: ['tests/simulation/**/*.test.ts'],
   },

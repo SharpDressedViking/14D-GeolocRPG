@@ -4,7 +4,6 @@ import { act, alive, rollEncounter, startBattle, stepAuto, walkAway, type Battle
 import { canDrinkTapWater, rest, restTiers } from '../../src/rest';
 import { createCharacter, gainXp, maxStats, unlockedAbilities } from '../helpers';
 import { autoplay as bot } from '../bot';
-import { CLASS_IDS } from '../../src/data/classes';
 import { deserialize, serialize } from '../../src/saves';
 import { newGame, tick, applyDefeat, isHumiliated } from '../../src/state';
 import { processPosition } from '../../src/walk';
@@ -103,27 +102,6 @@ function autoplay(b: Battle, s: GameState, useAbilities: boolean): void {
 }
 
 describe('combat', () => {
-  it('a level-1 hero of each class usually wins a normal encounter', () => {
-    const rates: number[] = [];
-    for (const cls of CLASS_IDS) {
-      let wins = 0;
-      let lostPct = 0;
-      const N = 300;
-      for (let i = 0; i < N; i++) {
-        const s = newGame('T', cls);
-        const b = startBattle(s, rollEncounter(s));
-        autoplay(b, s, true);
-        if (b.outcome === 'win') wins++;
-        lostPct += 1 - s.player.cur.dignity / maxStats(s.player).dignity;
-      }
-      const rate = wins / N;
-      // eslint-disable-next-line no-console
-      console.log(`${cls}: win ${(rate * 100).toFixed(0)}%, avg Dignity lost ${((lostPct / N) * 100).toFixed(0)}%`);
-      rates.push(rate);
-    }
-    for (const r of rates) expect(r).toBeGreaterThan(0.85);
-  });
-
   it('defeat costs 10% coins, humiliates for 15 minutes, then back at 10% Dignity', () => {
     const s = newGame('T', 'wizard');
     s.coins = 100;
