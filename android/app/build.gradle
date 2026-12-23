@@ -44,6 +44,14 @@ android {
     }
 }
 
+dependencyLocking {
+    lockMode = LockMode.STRICT
+}
+
+configurations.matching { it.name == 'releaseRuntimeClasspath' }.all {
+    resolutionStrategy.activateDependencyLocking()
+}
+
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"

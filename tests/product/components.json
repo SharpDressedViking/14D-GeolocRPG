@@ -1,0 +1,761 @@
+{
+  "npm": {
+    "@capacitor/android": {
+      "behavior": "none",
+      "source": "Capacitor Android bridge runtime (DES-13)",
+      "date": "2026-12-23"
+    },
+    "@capacitor/app": {
+      "behavior": "none",
+      "source": "Capacitor App lifecycle plugin, no network",
+      "date": "2026-12-23"
+    },
+    "@capacitor/core": {
+      "behavior": "none",
+      "source": "Capacitor core runtime, no network",
+      "date": "2026-12-23"
+    },
+    "@capacitor/geolocation": {
+      "behavior": "declared",
+      "source": "Delegates location to play-services-location (DES-24)",
+      "date": "2026-12-23"
+    },
+    "@capacitor/synapse": {
+      "behavior": "none",
+      "source": "Capacitor internal bridge helper, no network",
+      "date": "2026-12-23"
+    },
+    "@capgo/capacitor-updater": {
+      "behavior": "declared",
+      "source": "autoUpdate false, statsUrl empty; downloads only requested URL (DES-24)",
+      "date": "2026-12-23"
+    },
+    "leaflet": {
+      "behavior": "declared",
+      "source": "Requests only tile.openstreetmap.org tiles configured in ui/map.ts (DES-24)",
+      "date": "2026-12-23"
+    },
+    "tslib": {
+      "behavior": "none",
+      "source": "TypeScript runtime helpers, no network",
+      "date": "2026-12-23"
+    }
+  },
+  "native": {
+    "androidx.activity:activity": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.activity:activity-compose": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.activity:activity-ktx": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.annotation:annotation": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.annotation:annotation-experimental": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.annotation:annotation-jvm": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.appcompat:appcompat": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.appcompat:appcompat-resources": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.arch.core:core-common": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.arch.core:core-runtime": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.autofill:autofill": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.collection:collection": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.collection:collection-jvm": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.collection:collection-ktx": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.animation:animation": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.animation:animation-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.animation:animation-core": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.animation:animation-core-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.foundation:foundation": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.foundation:foundation-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.foundation:foundation-layout": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.foundation:foundation-layout-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.material3:material3": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.material3:material3-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.material:material-ripple": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.material:material-ripple-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.runtime:runtime": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.runtime:runtime-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.runtime:runtime-annotation": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.runtime:runtime-annotation-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.runtime:runtime-retain": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.runtime:runtime-retain-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.runtime:runtime-saveable": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.runtime:runtime-saveable-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.ui:ui": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.ui:ui-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.ui:ui-geometry": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.ui:ui-geometry-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.ui:ui-graphics": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.ui:ui-graphics-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.ui:ui-text": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.ui:ui-text-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.ui:ui-unit": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.ui:ui-unit-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.ui:ui-util": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.compose.ui:ui-util-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.concurrent:concurrent-futures": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.concurrent:concurrent-futures-ktx": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.coordinatorlayout:coordinatorlayout": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.core.locationbutton:locationbutton": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.core.locationbutton:locationbutton-compose": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.core:core": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.core:core-ktx": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.core:core-splashscreen": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.core:core-viewtree": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.cursoradapter:cursoradapter": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.customview:customview": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.customview:customview-poolingcontainer": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.drawerlayout:drawerlayout": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.emoji2:emoji2": {
+      "behavior": "declared",
+      "source": "DES-24/DES-57: EmojiCompatInitializer removed via tools:node=remove in AndroidManifest.xml",
+      "date": "2026-12-23"
+    },
+    "androidx.emoji2:emoji2-views-helper": {
+      "behavior": "declared",
+      "source": "DES-24/DES-57: EmojiCompatInitializer removed via tools:node=remove in AndroidManifest.xml",
+      "date": "2026-12-23"
+    },
+    "androidx.fragment:fragment": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.graphics:graphics-path": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.graphics:graphics-shapes": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.graphics:graphics-shapes-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.interpolator:interpolator": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.lifecycle:lifecycle-common": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.lifecycle:lifecycle-common-java8": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.lifecycle:lifecycle-common-jvm": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.lifecycle:lifecycle-livedata": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.lifecycle:lifecycle-livedata-core": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.lifecycle:lifecycle-livedata-core-ktx": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.lifecycle:lifecycle-process": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.lifecycle:lifecycle-runtime": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.lifecycle:lifecycle-runtime-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.lifecycle:lifecycle-runtime-compose": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.lifecycle:lifecycle-runtime-compose-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.lifecycle:lifecycle-runtime-ktx": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.lifecycle:lifecycle-runtime-ktx-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.lifecycle:lifecycle-service": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.lifecycle:lifecycle-viewmodel": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.lifecycle:lifecycle-viewmodel-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.lifecycle:lifecycle-viewmodel-ktx": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.lifecycle:lifecycle-viewmodel-savedstate": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.lifecycle:lifecycle-viewmodel-savedstate-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.loader:loader": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.navigationevent:navigationevent": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.navigationevent:navigationevent-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.navigationevent:navigationevent-compose": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.navigationevent:navigationevent-compose-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.profileinstaller:profileinstaller": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.resourceinspection:resourceinspection-annotation": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.room:room-common": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.room:room-ktx": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.room:room-runtime": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.savedstate:savedstate": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.savedstate:savedstate-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.savedstate:savedstate-compose": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.savedstate:savedstate-compose-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.savedstate:savedstate-ktx": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.sqlite:sqlite": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.sqlite:sqlite-framework": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.startup:startup-runtime": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.tracing:tracing": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.tracing:tracing-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.tracing:tracing-ktx": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.vectordrawable:vectordrawable": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.vectordrawable:vectordrawable-animated": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.versionedparcelable:versionedparcelable": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.viewpager:viewpager": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.webkit:webkit": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.window:window": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.window:window-core": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.window:window-core-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.window:window-java": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "androidx.work:work-runtime": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "com.google.android.gms:play-services-base": {
+      "behavior": "declared",
+      "source": "Google Play Services support library required by play-services-location (DES-24)",
+      "date": "2026-12-23"
+    },
+    "com.google.android.gms:play-services-basement": {
+      "behavior": "declared",
+      "source": "Google Play Services support library required by play-services-location (DES-24)",
+      "date": "2026-12-23"
+    },
+    "com.google.android.gms:play-services-location": {
+      "behavior": "unverified",
+      "source": "DES-24: Google does not document all telemetry; support.google.com/android/answer/3467281",
+      "date": "2026-12-23"
+    },
+    "com.google.android.gms:play-services-tasks": {
+      "behavior": "declared",
+      "source": "Google Play Services task API required by play-services-location (DES-24)",
+      "date": "2026-12-23"
+    },
+    "com.google.android.play:app-update": {
+      "behavior": "declared",
+      "source": "DES-24: Play Store update API brought by capacitor-updater, never called by the game",
+      "date": "2026-12-23"
+    },
+    "com.google.android.play:core-common": {
+      "behavior": "declared",
+      "source": "DES-24: Play Core common support brought by app-update, never called by the game",
+      "date": "2026-12-23"
+    },
+    "com.google.guava:listenablefuture": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "com.squareup.okhttp3:okhttp": {
+      "behavior": "declared",
+      "source": "HTTP client used by capacitor-updater only for requested URLs (DES-24)",
+      "date": "2026-12-23"
+    },
+    "com.squareup.okio:okio": {
+      "behavior": "declared",
+      "source": "I/O buffer library used by okhttp (DES-24)",
+      "date": "2026-12-23"
+    },
+    "com.squareup.okio:okio-jvm": {
+      "behavior": "declared",
+      "source": "JVM artifact of okio used by okhttp (DES-24)",
+      "date": "2026-12-23"
+    },
+    "io.ionic.libs:iongeolocation-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "io.ionic.libs:ionnativeislands-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "org.brotli:dec": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "org.jetbrains.kotlin:kotlin-stdlib": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "org.jetbrains.kotlin:kotlin-stdlib-common": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk7": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk8": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "org.jetbrains.kotlinx:kotlinx-coroutines-android": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "org.jetbrains.kotlinx:kotlinx-coroutines-bom": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "org.jetbrains.kotlinx:kotlinx-coroutines-core": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "org.jetbrains.kotlinx:kotlinx-coroutines-play-services": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "org.jetbrains.kotlinx:kotlinx-serialization-bom": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "org.jetbrains.kotlinx:kotlinx-serialization-core": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "org.jetbrains:annotations": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    },
+    "org.jspecify:jspecify": {
+      "behavior": "none",
+      "source": "Android/Kotlin/UI runtime library with no game-initiated network traffic",
+      "date": "2026-12-23"
+    }
+  }
+}

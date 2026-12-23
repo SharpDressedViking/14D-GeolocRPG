@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite --host",
     "check": "node scripts/check-static.mjs",
+    "check:dist": "node scripts/check-dist.mjs",
     "build": "npm run check && tsc --noEmit && vite build --configLoader native",
     "preview": "vite preview --host",
     "test": "vitest run --configLoader native",
