@@ -201,7 +201,23 @@ jobs:
           target: default
           arch: x86_64
           profile: Nexus 6
-          script: cd android && ./gradlew connectedDebugAndroidTest --no-daemon
+          script: |
+            cd android && ./gradlew connectedDebugAndroidTest --no-daemon
+      - name: Upload androidTest reports
+        if: failure() && steps.check.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-report-${{ matrix.api-level }}
+          path: |
+            android/app/build/reports/androidTests/connected/
+            android/app/build/outputs/androidTest-results/connected/
+          if-no-files-found: ignore
+      - name: Print failing androidTest XML
+        if: failure() && steps.check.outputs.run == 'true'
+        run: |
+          for f in android/app/build/outputs/androidTest-results/connected/debug/*.xml; do
+            [ -f "$f" ] && echo "=== $f ===" && cat "$f"
+          done
 
   pubblica:
     needs: [regole, web, apk, nativo]
