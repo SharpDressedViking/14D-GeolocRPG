@@ -8,7 +8,7 @@ import { poiRetryIn, resetPoiBackoff } from './overpass';
 import { cacheCenter, cachedPois, ensureRoads, fetchPois, stalePois } from './places';
 import { fakePois, REFETCH_DISTANCE } from './pois';
 import { onBattleWon, onVisit, onWalked } from './quests';
-import { save } from './saves';
+import { writeCurrent } from './saves';
 import { addLog, isHumiliated, onCooldown, tick } from './state';
 import { removeSpawn, SPAWN, updateSpawns, wanderSpawns } from './spawns';
 import type { GameState, Poi, Spawn, Zone } from './types';
@@ -722,7 +722,7 @@ export class App {
 
   flush(force = false): void {
     if (this.dirty || force) {
-      save(this.s);
+      writeCurrent(this.s, null);
       this.dirty = false;
     }
   }

@@ -1,5 +1,6 @@
 import type { Journal } from './journal';
 import type { AffixId, Rarity } from './data/gear';
+import type { SavedBattle } from './savedBattle';
 
 /** One piece of equipment: a base item (ITEMS id) with a rarity and its random suffixes. */
 export interface Gear {
@@ -168,6 +169,8 @@ export interface Zone {
   story?: boolean;
   /** Tutorial practice zone (src/guide.ts). */
   tutorial?: boolean;
+  /** True while a zone run is in progress (DES-41). */
+  run?: boolean;
 }
 
 export interface ZoneState {
@@ -225,6 +228,10 @@ export interface GameState {
   campaign: CampaignState;
   /** Guided tutorial before Act I (src/guide.ts). */
   tutorial: TutorialState;
+  /** Timestamp of the last write (DES-3). */
+  savedAt: number;
+  /** Saved in-progress battle (DES-2), null outside combat or in a Zone. */
+  battle: SavedBattle | null;
 }
 
 export interface TutorialState {

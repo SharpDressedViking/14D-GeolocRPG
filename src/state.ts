@@ -3,7 +3,7 @@ import { newJournal } from './journal';
 import { newTutorial } from './guide';
 import type { CampaignState, Character, ClassId, GameState } from './types';
 
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 /** Saves older than this are wiped on load (2026-12-14: progress reset after the XP curve change). */
 export const MIN_SAVE_VERSION = 2;
 
@@ -64,6 +64,8 @@ export function newGame(name: string, classId: ClassId): GameState {
     reserve: [],
     campaign: newCampaign(),
     tutorial: newTutorial(),
+    savedAt: now,
+    battle: null,
   };
 }
 
@@ -120,4 +122,47 @@ export function applyDefeat(s: GameState, now = Date.now()): number {
   for (const c of party(s)) c.cur.dignity = 0;
   addLog(s, `Defeated! You lost ${lost} coins and are Humiliated.`);
   return lost;
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+const MIN_MS = 60 * 1000;
+
+/**
+ * Clamp saved timestamps that lie in the future back into their maximum valid window (DES-49, INV-20).
+ * Called on game start, on returning to foreground, and when a tick sees `now` < previous `now`.
+ */
+export function fixClock(s: GameState, now = Date.now()): void {
+  if (s.lastRegenAt > now) s.lastRegenAt = now;
+  if (s.lastSpawnAt > now) s.lastSpawnAt = now;
+  if (s.walk.lastFixAt !== undefined && s.walk.lastFixAt > now) s.walk.lastFixAt = now;
+  if (s.base && s.base.movedAt !== null && s.base.movedAt > now) s.base.movedAt = now;
+  if (s.walk.anchor && s.walk.anchor.t > now) s.walk.anchor = null;
+
+  const maxHumiliated = now + 15 * MIN_MS;
+  if (s.humiliatedUntil !== null && s.humiliatedUntil > maxHumiliated) {
+    s.humiliatedUntil = maxHumiliated;
+  }
+
+  const nextMidnightDate = new Date(now);
+  nextMidnightDate.setHours(24, 0, 0, 0);
+  const nextMidnight = nextMidnightDate.getTime();
+  for (const key of Object.keys(s.cooldowns)) {
+    const val = s.cooldowns[key];
+    const maxVal = key.startsWith('travel:')
+      ? now + HOUR_MS
+      : key.startsWith('zone:')
+        ? now + 30 * MIN_MS
+        : nextMidnight;
+    if (val > maxVal) s.cooldowns[key] = maxVal;
+  }
+
+  const maxOffer = now + 2 * HOUR_MS;
+  for (const offer of Object.values(s.tavernOffers)) {
+    if (offer.expires > maxOffer) offer.expires = maxOffer;
+  }
+
+  const maxSpawn = now + 20 * MIN_MS;
+  for (const sp of s.spawns) {
+    if (!sp.tutorial && sp.expires > maxSpawn) sp.expires = maxSpawn;
+  }
 }

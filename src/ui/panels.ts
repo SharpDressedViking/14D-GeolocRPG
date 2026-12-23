@@ -22,7 +22,7 @@ import { resetTips } from '../tutorial';
 import { atBase, BASE, BASE_REST, canPlaceBase, deposit, moveCost, movedThisWeek, nextWeeklyReset, placeBase, storageFull, storeCompanion, swapCompanion, takeCompanion, withdraw } from '../base';
 import { canReportDelivery, generateQuestOffers, questBonusText, questStatus, reportDeliveryUnreachable, turnInQuests } from '../quests';
 import { knownOffStreet } from '../roads';
-import { deserialize, replaceSave, save, serialize, wipeSave } from '../saves';
+import { clearCurrent, replaceCurrent, serialize, writeCurrent } from '../saves';
 import {
   addLog, COMPANION_DEPOT, isHumiliated, MAX_ACTIVE_QUESTS, maxCompanions, onCooldown, partyDiscount, party, setCooldown,
 } from '../state';
@@ -977,7 +977,7 @@ export function openMenu(app: App): void {
       h('button', {
         class: 'btn small',
         onclick: async () => {
-          save(s);
+          writeCurrent(s, null);
           exportArea.value = serialize(s);
           exportArea.select();
           try {
@@ -993,13 +993,11 @@ export function openMenu(app: App): void {
       h('button', {
         class: 'btn small',
         onclick: () => {
-          try {
-            const ns = deserialize(importArea.value.trim());
-            replaceSave(ns);
-            location.reload();
-          } catch (e) {
-            toast(`Import failed: ${(e as Error).message}`);
+          const raw = importArea.value.trim();
+          if (!replaceCurrent(raw, 'import')) {
+            return toast('Import failed: invalid save or not enough space.');
           }
+          location.reload();
         },
       }, '📥 Import (replaces current game)'),
     ),
@@ -1010,7 +1008,7 @@ export function openMenu(app: App): void {
         class: 'btn ghost small',
         onclick: () => {
           if (!confirmTwice('reset')) return toast('Tap again to delete your character forever.');
-          wipeSave();
+          if (!clearCurrent()) return toast('Could not back up your game. Free some space and try again.');
           location.reload();
         },
       }, '🗑️ New game (deletes save)'),

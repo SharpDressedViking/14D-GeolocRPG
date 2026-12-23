@@ -1,53 +1,118 @@
-import { describe, expect, it } from 'vitest';
-import { deserialize, serialize } from '../../src/saves';
-import raw from '../saves/v10.json?raw';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  clearCurrent,
+  init,
+  listCopies,
+  loadCurrent,
+  readCopy,
+  readSave,
+  replaceCurrent,
+  startNew,
+  stopWriting,
+  writeCurrent,
+} from '../../src/saves';
+import { newGame } from '../../src/state';
 
-function collectCoords(obj: unknown, path = '$', out: { path: string; lat: number; lon: number }[] = []): { path: string; lat: number; lon: number }[] {
-  if (!obj || typeof obj !== 'object') return out;
-  if (Array.isArray(obj)) {
-    obj.forEach((item, i) => collectCoords(item, `${path}[${i}]`, out));
-    return out;
-  }
-  const rec = obj as Record<string, unknown>;
-  if (typeof rec.lat === 'number' && typeof rec.lon === 'number') {
-    out.push({ path, lat: rec.lat, lon: rec.lon });
-  }
-  for (const [k, v] of Object.entries(rec)) {
-    collectCoords(v, `${path}.${k}`, out);
-  }
-  return out;
+function makeMemoryStorage(): Storage {
+  const map = new Map<string, string>();
+  return {
+    get length() { return map.size; },
+    clear() { map.clear(); },
+    getItem(k: string) { return map.has(k) ? map.get(k)! : null; },
+    key(i: number) { return [...map.keys()][i] ?? null; },
+    removeItem(k: string) { map.delete(k); },
+    setItem(k: string, v: string) { map.set(k, String(v)); },
+  };
 }
 
-describe('sample save v10.json', () => {
-  const parsed = JSON.parse(raw);
-
-  it('has version 10 and every content required by DES-11', () => {
-    expect(parsed.version).toBe(10);
-    expect(parsed.companions.length).toBeGreaterThan(0);
-    expect(parsed.reserve.length).toBeGreaterThan(0);
-    expect(parsed.gear.some((g: { affixes?: string[] }) => (g.affixes?.length ?? 0) > 0)).toBe(true);
-    expect(parsed.base).not.toBeNull();
-    expect(parsed.base.storage.some((g: { affixes?: string[] }) => (g.affixes?.length ?? 0) > 0)).toBe(true);
-    expect(parsed.quests.some((q: { done: boolean }) => !q.done)).toBe(true);
-    expect(parsed.campaign.started).toBe(true);
-    expect(parsed.zones.day).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(parsed.zones.list.length).toBeGreaterThan(0);
-    expect(parsed.journal.fightsWon).toBeGreaterThan(0);
-    expect(parsed.journal.places.length).toBeGreaterThan(0);
-    expect(Object.keys(parsed.journal.defeated).length).toBeGreaterThan(0);
+describe('saves contract (DES-31)', () => {
+  let mem: Storage;
+  beforeEach(() => {
+    mem = makeMemoryStorage();
+    vi.stubGlobal('localStorage', mem);
+    init('build-a');
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
-  it('keeps every coordinate within 0.1 degrees of 45.0 / 9.0', () => {
-    const coords = collectCoords(parsed);
-    expect(coords.length).toBeGreaterThan(0);
-    for (const c of coords) {
-      expect(Math.abs(c.lat - 45.0), `${c.path}.lat`).toBeLessThanOrEqual(0.1);
-      expect(Math.abs(c.lon - 9.0), `${c.path}.lon`).toBeLessThanOrEqual(0.1);
-    }
+  it('returns none when storage is empty', () => {
+    expect(loadCurrent()).toEqual({ outcome: 'none' });
   });
 
-  it('round-trips through deserialize and serialize identically', () => {
-    const s = deserialize(raw);
-    expect(JSON.parse(serialize(s))).toEqual(parsed);
+  it('startNew writes a game and loadCurrent reads it back as ok', () => {
+    const s = newGame('Aldo', 'warrior');
+    expect(startNew(s)).toBe(true);
+    const loaded = loadCurrent();
+    expect(loaded.outcome).toBe('ok');
+    if (loaded.outcome !== 'ok') return;
+    expect(loaded.state.player.name).toBe('Aldo');
+    expect(loaded.battleDropped).toBe(false);
+  });
+
+  it('writeCurrent updates savedAt and returns false on write failure', () => {
+    const s = newGame('Aldo', 'warrior');
+    expect(writeCurrent(s, null)).toBe(true);
+    expect(s.savedAt).toBe(Date.now());
+
+    const setSpy = vi.spyOn(mem, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    expect(writeCurrent(s, null)).toBe(false);
+    setSpy.mockRestore();
+  });
+
+  it('stopWriting blocks subsequent writes', () => {
+    const s = newGame('Aldo', 'warrior');
+    stopWriting();
+    expect(writeCurrent(s, null)).toBe(false);
+    expect(startNew(s)).toBe(false);
+    expect(replaceCurrent(JSON.stringify(s), 'import')).toBe(false);
+    expect(clearCurrent()).toBe(false);
+  });
+
+  it('replaceCurrent copies existing save, replaces it, and blocks subsequent writes', () => {
+    const s1 = newGame('Aldo', 'warrior');
+    expect(startNew(s1)).toBe(true);
+
+    const s2 = newGame('Bea', 'bard');
+    expect(replaceCurrent(JSON.stringify(s2), 'import')).toBe(true);
+
+    // Further writes blocked until reload
+    expect(writeCurrent(s1, null)).toBe(false);
+
+    // Copy exists with original save
+    const copies = listCopies();
+    expect(copies.some((c) => c.reason === 'import')).toBe(true);
+    const imp = copies.find((c) => c.reason === 'import')!;
+    expect(readCopy(imp.key)).toContain('"Aldo"');
+    expect(readSave(readCopy(imp.key)!).outcome).toBe('ok');
+
+    // Current save is Bea
+    init('build-a');
+    const loaded = loadCurrent();
+    expect(loaded.outcome).toBe('ok');
+    if (loaded.outcome === 'ok') expect(loaded.state.player.name).toBe('Bea');
+  });
+
+  it('replaceCurrent returns false for invalid save text without changing anything', () => {
+    const s1 = newGame('Aldo', 'warrior');
+    expect(startNew(s1)).toBe(true);
+    expect(replaceCurrent('{bad json', 'import')).toBe(false);
+    const loaded = loadCurrent();
+    expect(loaded.outcome).toBe('ok');
+    if (loaded.outcome === 'ok') expect(loaded.state.player.name).toBe('Aldo');
+  });
+
+  it('clearCurrent copies existing save, removes urbanrpg.save, and blocks subsequent writes', () => {
+    const s = newGame('Aldo', 'warrior');
+    expect(startNew(s)).toBe(true);
+    expect(clearCurrent()).toBe(true);
+    expect(localStorage.getItem('urbanrpg.save')).toBeNull();
+    expect(writeCurrent(s, null)).toBe(false);
+
+    const copies = listCopies();
+    expect(copies.some((c) => c.reason === 'newgame')).toBe(true);
+    expect(readCopy(copies.find((c) => c.reason === 'newgame')!.key)).toContain('"Aldo"');
   });
 });

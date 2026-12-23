@@ -453,6 +453,14 @@
 > Non è un salvataggio valido.
 < Save is from a newer version ({0}).
 > Il salvataggio è di una versione più recente ({0}).
+< Save is from a newer version.
+> Il salvataggio è di una versione più recente.
+< Could not save your game. Free some space and try again.
+> Impossibile salvare la partita. Libera spazio e riprova.
+< Import failed: invalid save or not enough space.
+> Importazione non riuscita: salvataggio non valido o spazio insufficiente.
+< Could not back up your game. Free some space and try again.
+> Impossibile creare una copia della partita. Libera spazio e riprova.
 < Hero
 > Eroe
 < Save failed

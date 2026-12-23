@@ -4,7 +4,7 @@ import { initLang, setLang, translateStatic } from './i18n';
 import { langRow } from './ui/lang';
 import { CLASS_IDS } from './data/classes';
 import { registerServiceWorker } from './offline';
-import { deserialize, load, save } from './saves';
+import { init as initSaves, loadCurrent, replaceCurrent, startNew } from './saves';
 import { newGame } from './state';
 import * as storage from './storage';
 import type { ClassId } from './types';
@@ -14,7 +14,9 @@ import { startPixelIcons } from './ui/pixelIcons';
 import { announceUpdate, scheduleChecks, startUpdater, update } from './update';
 
 function boot(): void {
-  const s = load();
+  initSaves('dev');
+  const loaded = loadCurrent();
+  const s = loaded.outcome === 'ok' ? loaded.state : null;
   initLang(
     !!s,
     () => storage.get('urbanrpg.lang'),
@@ -67,7 +69,7 @@ function showCreate(): void {
             const name = (nameInput as HTMLInputElement).value.trim();
             if (!name) return toast('Every hero needs a name.');
             const s = newGame(name, chosen);
-            save(s);
+            if (!startNew(s)) return toast('Could not save your game. Free some space and try again.');
             root.classList.add('hidden');
             const app = new App(s);
             (window as any).app = app;
@@ -86,12 +88,11 @@ function showCreate(): void {
           {
             class: 'btn small',
             onclick: () => {
-              try {
-                save(deserialize((importArea as HTMLTextAreaElement).value.trim()));
-                location.reload();
-              } catch (e) {
-                toast(`Import failed: ${(e as Error).message}`);
+              const raw = (importArea as HTMLTextAreaElement).value.trim();
+              if (!replaceCurrent(raw, 'import')) {
+                return toast('Import failed: invalid save or not enough space.');
               }
+              location.reload();
             },
           },
           'Load',
