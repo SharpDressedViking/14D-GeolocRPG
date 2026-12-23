@@ -184,6 +184,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Install dependencies
+        if: steps.check.outputs.run == 'true'
+        run: npm ci
       - name: Enable KVM group perms
         if: steps.check.outputs.run == 'true'
         run: |

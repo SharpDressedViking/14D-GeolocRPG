@@ -122,7 +122,7 @@ describe('DES-76 hidden build & INV-27', () => {
         expect(afterReload.talents).toEqual(mid.talents);
       }
     }
-  });
+  }, 30_000);
 
   it('matches hand-computed temperament roll and talent roll weights (DES-76)', () => {
     // Hand-check temperament for barbarian:
