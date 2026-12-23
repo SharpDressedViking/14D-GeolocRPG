@@ -1,7 +1,8 @@
 import { it } from 'vitest';
 import { rollEncounter, startBattle } from '../../src/combat';
 import { autoplay } from '../bot';
-import { autoSpend, gainXp, maxStats, xpToNext, createCharacter } from '../../src/character';
+import { autoSpend } from '../../src/build';
+import { gainXp, maxStats, xpToNext, createCharacter } from '../../src/character';
 import { CLASSES, CLASS_IDS } from '../../src/data/classes';
 import { newGame } from '../../src/state';
 import { zoneWave } from '../../src/zones';

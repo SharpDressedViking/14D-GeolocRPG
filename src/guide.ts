@@ -70,7 +70,7 @@ export function guidePlaceHint(s: GameState, poiId: string): string | null {
   if (!step) return null;
   if (poiId === t.tavernId) {
     if (step === 'tavern' || step === 'recruit') {
-      return s.companions.length ? null : 'Someone here wants to join you, free this once. Scroll down to "Companions for hire" and tap Recruit. ' +
+      return s.companions.length ? null : 'Someone here wants to join you, free this once. Scroll down to "Companions for hire", tap them, then tap Recruit. ' +
         'Resting (top of this panel) gives back Dignity, Caffeine and Patience for coins.';
     }
     if (step === 'quest') {

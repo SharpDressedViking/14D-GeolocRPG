@@ -3,12 +3,11 @@ import { cost } from './data/economy';
 import { GRADE, ITEMS, FIST_POWER, type GearEffect } from './data/items';
 import { AFFIXES, KNOCKOFF } from './data/gear';
 import { charAffix, effectMult } from './gear';
-import { STAT, STAT_IDS, STAT_PIVOT } from './data/stats';
-import { ABILITIES, coneCost, coneRoot, hexDistance, TALENTS, type TalentDef } from './data/talents';
-import { EPITHETS, FIRST_NAMES } from './data/text';
+import { STAT, STAT_PIVOT } from './data/stats';
+import { ABILITIES, coneCost, coneRoot, TALENTS, type TalentDef } from './data/talents';
 import { UNIQUES } from './data/uniques';
 import type { AttrId, Attributes, Character, ClassId, GameState, ResourceId, Stats } from './types';
-import { pick, uid } from './util';
+import { uid } from './util';
 
 export const RESOURCES: ResourceId[] = ['dignity', 'caffeine', 'patience'];
 
@@ -178,14 +177,6 @@ export function createCharacter(name: string, classId: ClassId, level = 1): Char
   return c;
 }
 
-export function randomCompanion(aroundLevel: number, forceClass?: ClassId): Character {
-  const classId = forceClass ?? pick(Object.keys(CLASSES) as ClassId[]);
-  const level = Math.max(1, Math.min(MAX_LEVEL, aroundLevel + pick([-1, 0, 0, 1])));
-  const c = createCharacter(`${pick(FIRST_NAMES)} ${pick(EPITHETS)}`, classId, level);
-  autoSpend(c);
-  return c;
-}
-
 /** Adds XP, handles level-ups. Returns messages describing level-ups. */
 export function gainXp(c: Character, amount: number): string[] {
   const msgs: string[] = [];
@@ -286,19 +277,6 @@ export function applyUniqueProgress(c: Character): string[] {
   return learned;
 }
 
-/** Bots and companions: points alternate between the class's two best stats, talents follow their own cone. */
-export function autoSpend(c: Character): void {
-  if (c.unique) {
-    applyUniqueProgress(c);
-    return;
-  }
-  const start = CLASSES[c.classId].attrs;
-  const best = [...STAT_IDS].sort((x, y) => start[y] - start[x]).slice(0, 2);
-  let i = 0;
-  while (c.statPoints > 0) spendPoint(c, best[i++ % 2]);
-  autoTalents(c);
-}
-
 // ---------- talents ----------
 
 export interface LearnCheck {
@@ -335,18 +313,6 @@ export function learnTalent(c: Character, id: string): boolean {
   const after = maxStats(c);
   for (const r of RESOURCES) c.cur[r] += Math.max(0, after[r] - before[r]);
   return true;
-}
-
-/** Companions: learn what they can in their own cone, inner rings first, actives first. */
-export function autoTalents(c: Character): void {
-  const order = Object.values(TALENTS)
-    .filter((t) => hexDistance(c.classId, t.cone) === 0)
-    .sort((a, b) => a.ring - b.ring || (a.kind === b.kind ? 0 : a.kind === 'active' ? -1 : 1));
-  let learned = true;
-  while (learned && c.talentPoints > 0) {
-    learned = false;
-    for (const t of order) if (learnTalent(c, t.id)) { learned = true; break; }
-  }
 }
 
 /** Older saves: stats from the class start, talents = own root, points for the levels already done. */

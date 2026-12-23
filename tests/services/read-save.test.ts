@@ -256,4 +256,64 @@ describe('readSave (DES-7, DES-11, DES-50)', () => {
     );
     expect(readSave(JSON.stringify(dupQuest)).outcome).toBe('unreadable');
   });
+
+  it('DES-11: only companions missing attrs or talents (v2/v3) auto-spend on conversion with DES-76; tavern offers stay stable', () => {
+    const base = makeValidDoc();
+    // v3 companion missing talents
+    const v3Doc = structuredClone(base) as any;
+    v3Doc.version = 3;
+    const oldComp = {
+      id: 'c-old',
+      name: 'Oldie',
+      classId: 'barbarian',
+      level: 6,
+      xp: 0,
+      cur: { dignity: 100, caffeine: 50, patience: 50 },
+      weapon: null,
+      accessory: null,
+    };
+    const offerComp = structuredClone(oldComp);
+    offerComp.id = 'c-offer-old';
+    v3Doc.companions = [oldComp];
+    v3Doc.tavernOffers = {
+      t1: { expires: Date.now() + 60_000, companions: [offerComp], quests: [] },
+    };
+
+    const r1 = readSave(JSON.stringify(v3Doc));
+    const r2 = readSave(JSON.stringify(v3Doc));
+    expect(r1.outcome).toBe('ok');
+    expect(r2.outcome).toBe('ok');
+    if (r1.outcome !== 'ok' || r2.outcome !== 'ok') return;
+    // Old companion spent its points deterministically
+    expect(r1.state.companions[0].statPoints).toBe(0);
+    expect(r1.state.companions[0].talents.length).toBeGreaterThan(1);
+    expect(r1.state.companions[0]).toEqual(r2.state.companions[0]);
+    // Tavern offer companion spent deterministically and does not change across reads
+    expect(r1.state.tavernOffers.t1.companions[0]).toEqual(r2.state.tavernOffers.t1.companions[0]);
+
+    // v10 companion with attrs and talents MUST keep unspent points untouched
+    const v10Doc = structuredClone(base) as any;
+    v10Doc.version = 10;
+    const modernComp = {
+      ...structuredClone(base.player),
+      id: 'c-modern',
+      level: 6,
+      statPoints: 10,
+      talentPoints: 2,
+      talents: ['roadRage'],
+      classId: 'barbarian',
+    };
+    v10Doc.companions = [modernComp];
+    v10Doc.tavernOffers = {
+      t1: { expires: Date.now() + 60_000, companions: [{ ...structuredClone(modernComp), id: 'c-offer-mod' }], quests: [] },
+    };
+    const r10 = readSave(JSON.stringify(v10Doc));
+    expect(r10.outcome).toBe('ok');
+    if (r10.outcome !== 'ok') return;
+    expect(r10.state.companions[0].statPoints).toBe(10);
+    expect(r10.state.companions[0].talentPoints).toBe(2);
+    expect(r10.state.companions[0].talents).toEqual(['roadRage']);
+    expect(r10.state.tavernOffers.t1.companions[0].statPoints).toBe(10);
+    expect(r10.state.tavernOffers.t1.companions[0].talentPoints).toBe(2);
+  });
 });

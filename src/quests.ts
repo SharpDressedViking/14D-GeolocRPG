@@ -5,7 +5,8 @@ import { ENEMIES, enemiesForLevel } from './data/enemies';
 import { PLACES } from './data/places';
 import { QUEST_TEXTS, QUEST_TITLES } from './data/text';
 import { DELIVERY_CARGO, GUILD_BONUS, QUEST_GIVERS } from './data/subtypes';
-import { autoSpend, baseShareXp, createCharacter, gainXp, questCoinMult, recruitCost } from './character';
+import { createCompanion } from './build';
+import { baseShareXp, gainXp, questCoinMult, recruitCost } from './character';
 import { CLASSES } from './data/classes';
 import { DROP_ODDS } from './data/gear';
 import { EPITHETS, FIRST_NAMES } from './data/text';
@@ -175,8 +176,7 @@ export function questBonusText(b: QuestBonus): string {
 /** Hands over a quest's bonus. A companion who can't fit in the party leaves a finder's fee instead. */
 function grantBonus(s: GameState, b: QuestBonus): string {
   if (b.kind === 'gear') return `Bonus: ${grantGear(s, b.gear)}.`;
-  const c = createCharacter(b.name, b.classId, s.player.level);
-  autoSpend(c);
+  const c = createCompanion(b.name, b.classId, s.player.level);
   if (s.companions.length < maxCompanions(s)) {
     s.companions.push(c);
     return `Bonus: ${b.name} (${CLASSES[b.classId].name}) joined the party!`;

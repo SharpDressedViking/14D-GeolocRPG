@@ -4,7 +4,8 @@ import type { App } from '../app';
 import { cost, income } from '../data/economy';
 import { applyItem, foeLevel } from '../combat';
 import { applyEvent } from '../events';
-import { accessoryBonus, autoSpend, clampToMax, gearAttack, gearAttrBonus, maxStats, priceMult, randomCompanion, recruitCost, spendPoint, unlockedAbilities, xpToNext, RESOURCES } from '../character';
+import { autoSpend, randomCompanion, temperament } from '../build';
+import { accessoryBonus, clampToMax, gearAttack, gearAttrBonus, maxStats, priceMult, recruitCost, spendPoint, unlockedAbilities, xpToNext, RESOURCES } from '../character';
 import { ABILITIES, CLASSES, MAX_LEVEL } from '../data/classes';
 import { localDay } from '../walk';
 import { TRAVEL_EVENTS, type TravelEvent } from '../data/events';
@@ -374,34 +375,80 @@ function questBoard(app: App, poi: Poi, reopen: () => void): HTMLElement {
   return section('Quest board', ...(intro ? [h('p', { class: 'muted' }, intro)] : []), ...list);
 }
 
-function recruitSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
+const TEMPERAMENT_TEXT: Record<ReturnType<typeof temperament>, string> = {
+  attack: 'Looks ready to fight over a parking spot.',
+  resistance: 'Looks like someone who can take a hit.',
+  healing: 'Seems to carry half a pharmacy around.',
+  support: 'Looks like a team player.',
+  disruption: 'Looks like someone who enjoys wasting your time.',
+};
+
+function openRecruitSheet(app: App, poi: Poi, c: Character, offer: TavernOffer, back: () => void, reopen: () => void): void {
   const s = app.s;
-  const offer = tavernOffer(app, poi);
   const full = s.companions.length >= maxCompanions(s);
+  const cost = offer.freeId === c.id ? 0 : recruitCost(c, s.player, partyDiscount(s, 'tavern'));
+  const activeIds = unlockedAbilities(c);
+  const passiveIds = c.talents.filter((id) => TALENTS[id]?.kind === 'passive');
+  const talentsList = h(
+    'ul',
+    { class: 'abilities' },
+    ...activeIds.map((id) => h('li', null, h('b', null, ABILITIES[id].name), ` · ${ABILITIES[id].desc}`)),
+    ...passiveIds.map((id) => h('li', { class: 'locked' }, h('b', null, TALENTS[id].name), ` · ${TALENTS[id].desc}`)),
+  );
+  const body = h(
+    'div',
+    { class: 'party-card recruit-detail' },
+    memberLine(c),
+    h('div', { class: 'muted' }, CLASSES[c.classId].style),
+    h('div', { class: 'muted small' }, TEMPERAMENT_TEXT[temperament(c)]),
+    h('div', { class: 'stats-box' },
+      h('div', { class: 'muted' }, 'Stats'),
+      statRows(c.attrs, { start: CLASSES[c.classId].attrs }),
+    ),
+    h('div', { class: 'class-effect' }, CLASSES[c.classId].effect),
+    talentsList,
+    h(
+      'button',
+      {
+        class: 'btn primary',
+        disabled: full || s.coins < cost,
+        onclick: () => {
+          const curOffer = s.tavernOffers[poi.id];
+          if (!curOffer || !curOffer.companions.some((x) => x.id === c.id)) return;
+          if (s.companions.length >= maxCompanions(s)) return;
+          const curCost = curOffer.freeId === c.id ? 0 : recruitCost(c, s.player, partyDiscount(s, 'tavern'));
+          if (s.coins < curCost) return;
+          s.coins -= curCost;
+          s.companions.push(c);
+          curOffer.companions = curOffer.companions.filter((x) => x.id !== c.id);
+          addLog(s, `${c.name} joined the party.`);
+          toast(`${c.name} joined the party!`);
+          close();
+          reopen();
+        },
+      },
+      full ? 'Party full' : cost === 0 ? 'Recruit (free this once)' : `Recruit for 🪙 ${cost}`,
+    ),
+  );
+  const close = pushSheet(`${charIcon(c)} ${c.name}`, body, back);
+}
+
+function recruitSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
+  const offer = tavernOffer(app, poi);
+  const back = () => openPlace(app, poi);
   const list = offer.companions.length
     ? offer.companions.map((c) => {
-        const cost = offer.freeId === c.id ? 0 : recruitCost(c, s.player, partyDiscount(s, 'tavern'));
         return h(
           'div',
-          { class: 'recruit' },
+          {
+            class: 'recruit',
+            role: 'button',
+            tabindex: 0,
+            onclick: () => openRecruitSheet(app, poi, c, offer, back, reopen),
+          },
           memberLine(c),
           h('div', { class: 'muted' }, CLASSES[c.classId].style),
-          h(
-            'button',
-            {
-              class: 'btn',
-              disabled: full || s.coins < cost,
-              onclick: () => {
-                s.coins -= cost;
-                s.companions.push(c);
-                offer.companions = offer.companions.filter((x) => x !== c);
-                addLog(s, `${c.name} joined the party.`);
-                toast(`${c.name} joined the party!`);
-                reopen();
-              },
-            },
-            full ? 'Party full' : cost === 0 ? 'Recruit (free this once)' : `Recruit for 🪙 ${cost}`,
-          ),
+          h('div', { class: 'muted small' }, TEMPERAMENT_TEXT[temperament(c)]),
         );
       })
     : [h('p', { class: 'muted' }, 'Nobody else is looking for work.')];
@@ -607,6 +654,7 @@ function openCharacter(app: App, c: Character, back: () => void): void {
     wrap.replaceChildren(h('div', { class: 'party-card character-sheet' },
       memberLine(c),
       h('div', { class: 'muted' }, `${c.level >= MAX_LEVEL ? 'Max level' : `XP ${c.xp}/${xpToNext(c.level)}`} · ⚔️ Attack ${gearAttack(c)}`),
+      h('div', { class: 'class-effect' }, c.unique ? UNIQUES[c.unique].effect : CLASSES[c.classId].effect),
       h('div', { class: 'equip' }, slotButton(app, c, 'weapon', render), slotButton(app, c, 'accessory', render)),
       h('ul', { class: 'abilities' }, abil),
       c.unique ? h('p', { class: 'muted' }, `Unique companion: fixed progression. ${uniqueNext(c)}`) : null,
@@ -617,12 +665,13 @@ function openCharacter(app: App, c: Character, back: () => void): void {
         ? h('button', {
             class: 'btn ghost small',
             onclick: () => {
-              autoSpend(c);
-              addLog(s, `${c.name} spent the points with the class default.`);
+              const spent = autoSpend(c);
+              if (spent) addLog(s, `${c.name} spent the points their own way.`);
+              if (c.talentPoints === 1) toast(`${c.name} is saving a talent point for later.`);
               app.changed();
               render();
             },
-          }, '🤖 Auto-spend (class default)')
+          }, '🤖 Auto-spend (their own way)')
         : null,
       h('div', { class: 'stats-box' },
         h('div', { class: 'muted' }, 'Stats'),

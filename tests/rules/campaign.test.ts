@@ -4,7 +4,8 @@ import {
   resetStoryDay, stepsDoneToday, storyOnBattleWon, storyOnVisit, storyOnWalked, storyStatus, storyZoneWave,
 } from '../../src/campaign';
 import { placeBase, storeCompanion, swapCompanion, takeCompanion } from '../../src/base';
-import { autoSpend, createCharacter, gainXp, maxStats, xpToNext } from '../../src/character';
+import { autoSpend } from '../../src/build';
+import { createCharacter, gainXp, maxStats, xpToNext } from '../../src/character';
 import { startBattle } from '../../src/combat';
 import { ACTS } from '../../src/data/campaign';
 import { trackTarget } from '../../src/tracking';

@@ -155,10 +155,22 @@
 > {0} punti statistica da spendere
 < {0} stat point to spend
 > {0} punto statistica da spendere
-< {0} spent the points with the class default.
-> {0} ha speso i punti secondo lo schema della classe.
-< 🤖 Auto-spend (class default)
-> 🤖 Spendi in automatico (schema della classe)
+< {0} spent the points their own way.
+> {0} ha speso i punti a modo suo.
+< {0} is saving a talent point for later.
+> {0} tiene da parte un punto talento.
+< 🤖 Auto-spend (their own way)
+> 🤖 Spendi in automatico (a modo suo)
+< Looks ready to fight over a parking spot.
+> Ha l'aria di chi litiga per un parcheggio.
+< Looks like someone who can take a hit.
+> Ha l'aria di chi incassa bene.
+< Seems to carry half a pharmacy around.
+> Sembra portarsi dietro mezza farmacia.
+< Looks like a team player.
+> Ha l'aria di chi fa squadra.
+< Looks like someone who enjoys wasting your time.
+> Ha l'aria di chi ama far perdere tempo.
 < Tap again to dismiss.
 > Tocca di nuovo per congedarlo.
 < {0} left the party.

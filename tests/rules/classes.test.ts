@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeGear } from '../../src/gear';
-import { attackPower, autoSpend, baseShareXp, canLearn, createCharacter, gainXp, learnTalent, maxStats, spendPoint, unlockedAbilities, xpToNext } from '../../src/character';
+import { autoSpend } from '../../src/build';
+import { attackPower, baseShareXp, canLearn, createCharacter, gainXp, learnTalent, maxStats, spendPoint, unlockedAbilities, xpToNext } from '../../src/character';
 import { ITEMS, shopStock } from '../../src/data/items';
 import { CLASSES, CLASS_IDS } from '../../src/data/classes';
 import { coneCost, coneTalents, TALENTS } from '../../src/data/talents';

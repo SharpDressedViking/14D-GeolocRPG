@@ -151,6 +151,10 @@
 > Te ne vai a metà scontro. Nessuno ti segue. Nessuno applaude, però.
 < The zone closes behind you. No second attempt today.
 > La zona si chiude alle tue spalle. Niente secondo tentativo oggi.
+< Used this fight
+> Già usata in questo scontro
+< Nobody to pick up
+> Nessuno da rialzare
 < Not waiting for input
 > Non è il momento di agire
 < Invalid target

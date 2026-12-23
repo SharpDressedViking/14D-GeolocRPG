@@ -1,4 +1,5 @@
-import { autoSpend, clampToMax, ensureProgress } from './character';
+import { autoSpend } from './build';
+import { clampToMax, ensureProgress } from './character';
 import type { Battle } from './combat';
 import { ACTS } from './data/campaign';
 import { CLASS_IDS } from './data/classes';

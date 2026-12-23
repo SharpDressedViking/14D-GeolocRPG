@@ -105,7 +105,7 @@ describe('guided tutorial', () => {
 describe('tutorial companion', () => {
   it('is of the class across the hexagon', async () => {
     const { oppositeClass } = await import('../../src/data/talents');
-    const { randomCompanion } = await import('../../src/character');
+    const { randomCompanion } = await import('../../src/build');
     expect(oppositeClass('barbarian')).toBe('bard');
     expect(oppositeClass('rogue')).toBe('wizard');
     expect(oppositeClass('cleric')).toBe('warrior');
