@@ -143,7 +143,7 @@ export class GameMap {
   private spawnMarkers = new Map<string, { m: L.Marker; key: string; sp: Spawn }>();
 
   /** Updates spawn markers in place so wandering groups glide instead of flickering. */
-  setSpawns(spawns: Spawn[], inRange: Set<string>, onClick: (sp: Spawn) => void): void {
+  setSpawns(spawns: Spawn[], inRange: Set<string>, onClick: (sp: Spawn) => void, levelOf: (level: number) => number = (l) => l): void {
     const alive = new Set(spawns.map((sp) => sp.id));
     for (const [id, e] of this.spawnMarkers) {
       if (!alive.has(id)) {
@@ -154,7 +154,7 @@ export class GameMap {
     for (const sp of spawns) {
       const lead = ENEMIES[sp.enemies[0].id];
       const n = sp.enemies.length;
-      const lvl = Math.max(...sp.enemies.map((e) => e.level));
+      const lvl = Math.max(...sp.enemies.map((e) => levelOf(e.level)));
       const cls = ['spawn-marker', inRange.has(sp.id) ? 'in-range' : ''].filter(Boolean).join(' ');
       const html = `<div class="spawn-icon">${lead.icon}</div><div class="spawn-badge">${n > 1 ? `×${n} ` : ''}L${lvl}</div>`;
       const key = cls + html;

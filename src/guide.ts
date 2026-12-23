@@ -451,6 +451,10 @@ export function skipGuide(s: GameState): void {
   addLog(s, '🎓 Tutorial skipped.');
 }
 
+export function guideOnQuestTurnedIn(s: GameState): void {
+  if (s.tutorial) s.tutorial.questDone = true;
+}
+
 export function guidePlaceIds(s: GameState): Set<string> {
   const t = s.tutorial;
   const out = new Set<string>();

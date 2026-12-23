@@ -381,8 +381,8 @@ describe('map spawns', () => {
         return east <= 72 && north <= 145;
       }).length;
     }
-    expect(inView / N).toBeGreaterThan(2.5);
-    expect(inView / N).toBeLessThan(4);
+    expect(inView / N).toBeGreaterThan(1.5);
+    expect(inView / N).toBeLessThan(3);
   });
 
   it('with road data, spawns on ways and wanders without leaving them', () => {

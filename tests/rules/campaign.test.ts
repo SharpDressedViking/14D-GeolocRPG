@@ -7,6 +7,7 @@ import { placeBase, storeCompanion, swapCompanion, takeCompanion } from '../../s
 import { autoSpend, createCharacter, gainXp, maxStats, xpToNext } from '../../src/character';
 import { startBattle } from '../../src/combat';
 import { ACTS } from '../../src/data/campaign';
+import { trackTarget } from '../../src/tracking';
 import { localDay } from '../../src/walk';
 import { ENEMIES, REGULAR_ENEMY_IDS, ZONE_BOSS_IDS } from '../../src/data/enemies';
 import { makeGear } from '../../src/gear';
@@ -367,5 +368,15 @@ describe('story day counter', () => {
     expect(canReportPlace(s, DAY1 + 3600_000)).toBe(false);
     expect(reportPlaceUnreachable(s, { pos: HOME, pois: more }, DAY1 + 3600_000, roads)).toBe(false);
     expect(canReportPlace(s, DAY1 + DAY)).toBe(true);
+  });
+
+  it('with the story place still unknown, active objective has neither ring nor arrow', () => {
+    const s = game();
+    s.tutorial.done = true;
+    s.campaign.started = true;
+    s.campaign.step = 0;
+    s.campaign.place = null;
+    s.tracked = 'story';
+    expect(trackTarget(s, HOME, [])).toBeNull();
   });
 });

@@ -2,7 +2,8 @@ import { setLang, translateStatic } from '../i18n';
 import { langRow } from './lang';
 import type { App } from '../app';
 import { cost, income } from '../data/economy';
-import { applyItem } from '../combat';
+import { applyItem, foeLevel } from '../combat';
+import { applyEvent } from '../events';
 import { accessoryBonus, autoSpend, clampToMax, gearAttack, gearAttrBonus, maxStats, priceMult, randomCompanion, recruitCost, spendPoint, unlockedAbilities, xpToNext, RESOURCES } from '../character';
 import { ABILITIES, CLASSES, MAX_LEVEL } from '../data/classes';
 import { localDay } from '../walk';
@@ -179,7 +180,7 @@ export function openSpawn(app: App, sp: Spawn): void {
     'div',
     { class: 'place' },
     h('p', { class: 'muted' }, lead.line),
-    h('ul', null, sp.enemies.map((e) => h('li', null, `${ENEMIES[e.id].icon} ${ENEMIES[e.id].name} Lv${e.level}`))),
+    h('ul', null, sp.enemies.map((e) => h('li', null, `${ENEMIES[e.id].icon} ${ENEMIES[e.id].name} Lv${foeLevel(s, e.level)}`))),
     sp.tutorial ? h('p', { class: 'muted' }, 'It will wait for you.') : h('p', { class: 'muted' }, `Leaves in ${formatDuration(sp.expires - Date.now())}.`),
   );
   if (isHumiliated(s)) body.append(h('p', null, 'You are in no state to pick a fight. Recover your Dignity first.'));
@@ -544,7 +545,7 @@ function travelSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
           onclick: () => {
             const good = c.chance === undefined || chance(c.chance);
             const res = good ? { outcome: c.outcome, effects: c.effects } : c.fail!;
-            const summary = applyEventEffects(s, res.effects);
+            const summary = applyEvent(s, res.effects);
             setCooldown(s, key, COOLDOWNS_MS.travel);
             travelEventFor.delete(poi.id);
             addLog(s, `${event.title}: ${res.outcome}`);
@@ -560,28 +561,6 @@ function travelSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
     ),
   );
   void reopen;
-}
-
-function applyEventEffects(s: GameState, effects: Partial<Record<string, number>>): string {
-  const p = s.player;
-  const m = maxStats(p);
-  const parts: string[] = [];
-  const icons: Record<string, string> = { dignity: '🎩', caffeine: '☕', patience: '🧘', coins: '🪙' };
-  for (const [k, v] of Object.entries(effects)) {
-    if (!v) continue;
-    if (k === 'coins') {
-      const before = s.coins;
-      s.coins = Math.max(0, s.coins + v);
-      parts.push(`${icons.coins} ${s.coins - before >= 0 ? '+' : ''}${s.coins - before}`);
-    } else if ((RESOURCES as string[]).includes(k)) {
-      const r = k as keyof typeof m;
-      const before = p.cur[r];
-      p.cur[r] = Math.max(r === 'dignity' ? 1 : 0, Math.min(m[r], p.cur[r] + v));
-      const diff = Math.round(p.cur[r] - before);
-      parts.push(`${icons[k]} ${diff >= 0 ? '+' : ''}${diff}`);
-    }
-  }
-  return parts.join('  ');
 }
 
 // ---------- bottom bar sheets ----------

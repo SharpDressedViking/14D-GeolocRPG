@@ -3,7 +3,37 @@ import type { PlaceType, Poi } from './types';
 import { distance, offset } from './util';
 
 export const POI_RADIUS = 500;
+export const FAR_SHOP_RADIUS = 1000;
+export const FAR_SHOP_TYPES: PlaceType[] = ['alchemist', 'emporium', 'armorer'];
+export const STORY_RADIUS = 1000;
+export const STORY_REFETCH_DISTANCE = 50;
 export const REFETCH_DISTANCE = 250;
+
+const TYPE_FILTERS: Record<Exclude<PlaceType, 'hostile'>, string[]> = {
+  tavern: ['nwr["amenity"~"^(cafe|bar|pub|restaurant|ice_cream)$"]', 'nwr["shop"="ice_cream"]'],
+  alchemist: ['nwr["amenity"="pharmacy"]', 'nwr["shop"~"^(chemist|herbalist|cosmetics|medical_supply|health_food)$"]'],
+  emporium: ['nwr["shop"~"^(supermarket|convenience|bakery)$"]'],
+  armorer: ['nwr["shop"~"^(hardware|doityourself|tobacco|stationery|newsagent|kiosk|bicycle|sports|outdoor)$"]'],
+  guild: ['nwr["amenity"~"^(bank|post_office)$"]'],
+  travel: ['node["highway"="bus_stop"]', 'nwr["railway"="station"]'],
+};
+
+/** Overpass query for distant missing shops (DES-26: 1000 m, only requested types). */
+export function buildShopQuery(lat: number, lon: number, types: PlaceType[], r = FAR_SHOP_RADIUS): string {
+  const a = `(around:${r},${lat.toFixed(6)},${lon.toFixed(6)})`;
+  const lines = types
+    .filter((t): t is Exclude<PlaceType, 'hostile'> => t !== 'hostile')
+    .flatMap((t) => TYPE_FILTERS[t].map((f) => `  ${f}${a};`));
+  return `[out:json][timeout:15];\n(\n${lines.join('\n')}\n);\nout center tags;`;
+}
+
+/** Overpass query for story places (DES-26: 1000 m around Base/player, all types except hostile). */
+export function buildStoryQuery(lat: number, lon: number, r = STORY_RADIUS): string {
+  const a = `(around:${r},${lat.toFixed(6)},${lon.toFixed(6)})`;
+  const lines = (Object.keys(TYPE_FILTERS) as Exclude<PlaceType, 'hostile'>[])
+    .flatMap((t) => TYPE_FILTERS[t].map((f) => `  ${f}${a};`));
+  return `[out:json][timeout:15];\n(\n${lines.join('\n')}\n);\nout center tags;`;
+}
 
 export function buildQuery(lat: number, lon: number, r = POI_RADIUS): string {
   const a = `(around:${r},${lat.toFixed(6)},${lon.toFixed(6)})`;
@@ -56,7 +86,7 @@ export const SAME_TYPE_MIN_GAP = 50;
  * kept only the places nearest to where they were loaded, leaving streets further away with bus stops only).
  */
 export const MIN_GAP_BY_TYPE: Partial<Record<PlaceType, number>> = {
-  tavern: 120, emporium: 100, alchemist: 100, armorer: 100, guild: 120, travel: 100, hostile: 150,
+  tavern: 120, emporium: 150, alchemist: 150, armorer: 150, guild: 120, travel: 100, hostile: 150,
 };
 
 /**

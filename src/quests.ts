@@ -1,4 +1,5 @@
-import { noteCoins } from './journal';
+import { guideOnQuestTurnedIn } from './guide';
+import { noteCoins, noteQuestDone } from './journal';
 import { income } from './data/economy';
 import { ENEMIES, enemiesForLevel } from './data/enemies';
 import { PLACES } from './data/places';
@@ -286,7 +287,7 @@ function complete(s: GameState, q: Quest, headline: string, mult: { coins: numbe
   const msgs = [headline, `Quest reward: +${coins} coins, +${xp} XP.`];
   s.coins += coins;
   noteCoins(s, coins);
-  s.journal.questsDone++;
+  noteQuestDone(s);
   const levelUps: string[] = [];
   for (const c of party(s)) if (c.cur.dignity > 0) levelUps.push(...gainXp(c, xp));
   if (s.player.cur.dignity > 0) levelUps.push(...baseShareXp(s, xp));
@@ -314,7 +315,7 @@ export function turnInQuests(s: GameState, at?: Poi): string[] {
   const msgs: string[] = [];
   const bonus = (at?.type === 'guild' && at.kind && GUILD_BONUS[at.kind]) || undefined;
   for (const q of ready) msgs.push(...complete(s, q, `Quest complete: ${q.title}!`, bonus));
-  if (ready.some((q) => q.tutorial) && s.tutorial) s.tutorial.questDone = true;
+  if (ready.some((q) => q.tutorial)) guideOnQuestTurnedIn(s);
   s.quests = s.quests.filter((q) => !ready.includes(q));
   return msgs;
 }

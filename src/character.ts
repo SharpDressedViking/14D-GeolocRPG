@@ -149,7 +149,7 @@ const XP_SLOWDOWN = 1.15;
 function baseXpToNext(level: number): number {
   const n = level - 1;
   // Up to Lv10: quick first levels (~4 fights), ~17 solo fights at Lv9 (before XP_SLOWDOWN).
-  if (level < 10) return 50 + 23 * n * n;
+  if (level < 10) return 70 + 23 * n * n;
   // After: about 17 fights at Lv10 growing to ~30 at Lv32 (a won fight gives roughly 8.85 x (level + 1) XP).
   const fights = 17 + 0.6 * (level - 9);
   return fights * 8.85 * (level + 1);
@@ -374,7 +374,7 @@ export function scaleMult(c: Character, id: AttrId): number {
   return Math.max(0.9, 1 + STAT.scalePct * above(c, id));
 }
 export function initiative(c: Character): number {
-  return 25 + STAT.initPer * effAttrs(c).reflexes + 2 * c.level;
+  return STAT.initBase + STAT.initPer * effAttrs(c).reflexes + 2 * c.level;
 }
 export function dodgeChance(c: Character): number {
   return clamp(STAT.dodgePer * above(c, 'reflexes') + 0.1 * gearMult(c, 'dodge') + charAffix(c, 'slippery') / 100, 0, 0.35);
@@ -387,7 +387,7 @@ export function damageTakenMult(c: Character): number {
   return m;
 }
 export function costMult(c: Character): number {
-  return clamp(1 - STAT.costPct * above(c, 'bureaucratese'), 0.6, 1.1);
+  return clamp(1 - STAT.costPct * above(c, 'bureaucratese'), 1 - STAT.maxCostCut, 1.1);
 }
 export function critChance(c: Character): number {
   return clamp(0.03 + STAT.critPer * above(c, 'streetSmarts') + 0.1 * gearMult(c, 'crit') + charAffix(c, 'lucky') / 100, 0, 0.5);
@@ -403,7 +403,7 @@ export function socialBonus(c: Character): number {
   let b = STAT.socialPer * above(c, 'smallTalk');
   if (hasTalent(c, 'nameDropper')) b += 0.2;
   b += 0.15 * gearMult(c, 'debuff');
-  return clamp(b, -0.2, 0.5);
+  return clamp(b, -0.2, STAT.maxSocial);
 }
 export function fleeBonus(c: Character): number {
   return STAT.fleePer * above(c, 'reflexes');

@@ -1,6 +1,6 @@
 import { grantItem } from './gear';
 import { income } from './data/economy';
-import { noteCoins, noteWalk } from './journal';
+import { noteCoins, noteFind, noteWalk } from './journal';
 import { baseShareXp, gainXp, maxStats } from './character';
 import { DAILY_GOALS, FINDS, type FindDef } from './data/finds';
 import { party } from './state';
@@ -130,7 +130,7 @@ function pickFind(): FindDef {
 
 /** Applies a find to the state and returns the message to show. */
 export function applyFind(s: GameState, f: FindDef): string {
-  s.journal.finds++;
+  noteFind(s);
   let reward = '';
   if (f.coins) {
     const n = income(randInt(f.coins[0], f.coins[1]));

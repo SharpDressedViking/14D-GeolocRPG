@@ -1,11 +1,11 @@
 import { maxStats } from './character';
-import { act, startBattle, stepAuto, walkAway, type Action, type Battle, type BattleOpts, type EnemySpec } from './combat';
+import { act, foeLevel, startBattle, stepAuto, walkAway, type Action, type Battle, type BattleOpts, type EnemySpec } from './combat';
 import { PLACES } from './data/places';
 import { ZONE_RULES } from './data/zones';
-import { noteBattle, notePlace } from './journal';
+import { noteBattle, notePlace, noteZoneCleared } from './journal';
 import { isOnline } from './offline';
 import { retryIn, resetRetry } from './overpass';
-import { cacheCenter, cachedPois, ensureRoads, fetchPois, stalePois } from './places';
+import { cacheCenter, cachedPois, cachedStoryPois, cacheFar, ensureRoads, fetchFarShops, fetchPois, fetchStoryPois, stalePois, staleStoryPois } from './places';
 import { fakePois, REFETCH_DISTANCE } from './pois';
 import { onBattleWon, onVisit, onWalked } from './quests';
 import { writeCurrent } from './saves';
@@ -13,7 +13,7 @@ import { addLog, isHumiliated, onCooldown, tick } from './state';
 import { removeSpawn, SPAWN, updateSpawns, wanderSpawns } from './spawns';
 import type { GameState, Poi, Spawn, Zone } from './types';
 import { abandonZone, findZone, openChest, updateZones, zoneWave } from './zones';
-import { autoStartStory, checkStoryPlace, completeStep, ensurePlace, storyFightReady, storyFightSpecs, storyOnBattleWon, storyOnPosition, storyOnVisit, storyOnWalked, storyZoneWave, storyZoneWaves } from './campaign';
+import { autoStartStory, checkStoryPlace, completeStep, currentStep, ensurePlace, storyCentre, storyFightReady, storyFightSpecs, storyOnBattleWon, storyOnPosition, storyOnVisit, storyOnWalked, storyZoneWave, storyZoneWaves } from './campaign';
 import { openStoryCard, openStoryPoint } from './ui/story';
 import { guideOnBattleWon, guideOnZoneCleared, guidePlaceIds, guideTick, guideZoneWave, GUIDE } from './guide';
 import { guideCardOpen, openGuideCard } from './ui/guide';
@@ -54,6 +54,9 @@ export class App {
   /** False when the phone reports no connection: the game keeps going on cached data. */
   online = isOnline();
   private poiCenter: { lat: number; lon: number } | null = null;
+  private storyPois: Poi[] = [];
+  private storyStatus: 'idle' | 'loading' | 'ok' | 'stale' | 'error' = 'idle';
+  private storyCenter: { lat: number; lon: number } | null = null;
   private poiFailToasted = false;
   battle: Battle | null = null;
   lastWalk: WalkResult | null = null;
@@ -232,6 +235,18 @@ export class App {
       this.poiStatus = 'ok';
       this.poiCenter = cacheCenter() ?? at;
       this.renderPois();
+      if (!cacheFar() && this.online && retryIn('places') === 0) {
+        fetchFarShops(this.poiCenter).then((updated) => {
+          if (updated) {
+            this.pois = updated;
+            this.inRange.clear();
+            this.updateRange();
+            this.updateWorld();
+            this.renderPois();
+            this.renderHud();
+          }
+        });
+      }
       return;
     }
     // No connection: use the last known places, try again when the connection is back.
@@ -294,6 +309,55 @@ export class App {
     this.updateWorld();
     this.renderPois();
     this.renderHud();
+  }
+
+  /** Dedicated Overpass search for story places around the Base (DES-26, INV-13). */
+  private ensureStoryPois(): void {
+    const centre = storyCentre(this.s, this.pos);
+    if (!centre || this.storyStatus === 'loading') return;
+    if (this.storyStatus === 'ok' && this.storyCenter && distance(this.storyCenter, centre) <= 50) return;
+    const cached = cachedStoryPois(centre);
+    if (cached) {
+      this.storyPois = cached;
+      this.storyStatus = 'ok';
+      this.storyCenter = centre;
+      return;
+    }
+    if (!this.online || retryIn('places') > 0) {
+      const stale = staleStoryPois(centre);
+      if (stale) {
+        this.storyPois = stale;
+        this.storyStatus = 'stale';
+        this.storyCenter = centre;
+      } else {
+        this.storyPois = [];
+        this.storyStatus = 'error';
+        this.storyCenter = centre;
+      }
+      return;
+    }
+    this.storyStatus = 'loading';
+    this.storyCenter = centre;
+    fetchStoryPois(centre)
+      .then((pois) => {
+        this.storyPois = pois;
+        this.storyStatus = 'ok';
+      })
+      .catch(() => {
+        const stale = staleStoryPois(centre);
+        if (stale) {
+          this.storyPois = stale;
+          this.storyStatus = 'stale';
+        } else {
+          this.storyPois = [];
+          this.storyStatus = 'error';
+        }
+      })
+      .finally(() => {
+        if (ensurePlace(this.s, this.pos, this.storyPois, this.storyStatus === 'ok' || this.storyStatus === 'stale')) {
+          this.storyPlaceMoved();
+        }
+      });
   }
 
   private setOnline(on: boolean): void {
@@ -397,9 +461,13 @@ export class App {
     }
     // Story steps after the first start by themselves (also on a new day), with a card for the objective.
     this.storyAutoStart();
-    // A started story step fixes its place once places are known (around the Base), then checks it
-    // is near a street or path once the ways there are loaded.
-    if (ensurePlace(this.s, this.pos, this.pois, ready) || (ready && checkStoryPlace(this.s, this.pos, this.pois))) {
+    // A started story step fixes its place from the dedicated story search (DES-26, INV-13).
+    const step = currentStep(this.s);
+    if (this.s.campaign.started && step?.place && !this.s.campaign.place) {
+      this.ensureStoryPois();
+    }
+    const storyReady = this.storyStatus === 'ok' || this.storyStatus === 'stale';
+    if (ensurePlace(this.s, this.pos, this.storyPois, storyReady) || (ready && checkStoryPlace(this.s, this.pos, this.pois))) {
       this.storyPlaceMoved();
     }
     this.guide(ready);
@@ -525,7 +593,7 @@ export class App {
     z.wave = b.zone!.wave + 1;
     if (z.wave >= b.zone!.waves) {
       z.cleared = true;
-      this.s.journal.zonesCleared++;
+      noteZoneCleared(this.s);
       b.extra = [`☠️ ${z.name} cleared!`, ...openChest(this.s)];
       if (z.story) b.extra.push(...completeStep(this.s));
       else if (z.tutorial) guideOnZoneCleared(this.s);
@@ -689,7 +757,7 @@ export class App {
   }
 
   renderSpawns(): void {
-    this.map?.setSpawns(this.s.spawns, this.spawnsInRange, (sp) => this.onSpawnClick(sp));
+    this.map?.setSpawns(this.s.spawns, this.spawnsInRange, (sp) => this.onSpawnClick(sp), (l) => foeLevel(this.s, l));
     this.renderTrack();
   }
 

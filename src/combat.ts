@@ -2,6 +2,7 @@ import { noteCoins } from './journal';
 import { income } from './data/economy';
 import { anyHas, attackPower, baseShareXp, costMult, critChance, damageTakenMult, defense, dodgeChance, fleeBonus, gainXp, gearHas, gearMult, hasTalent, initiative, maxStats, resistChance, scaleMult, socialBonus } from './character';
 import { ABILITIES, MAX_LEVEL } from './data/classes';
+import { difficultyAt, FOE_LEVEL_BONUS_3, FOE_LEVEL_BONUS_4, FOE_LEVEL_MIN_PLAYER } from './data/difficulty';
 import { ENEMIES, enemiesForLevel, enemyScale, type EnemyMove } from './data/enemies';
 import { UNIQUES } from './data/uniques';
 import { CONSUMABLE_IDS, GEAR_IDS, ITEMS } from './data/items';
@@ -389,6 +390,13 @@ export interface EnemySpec {
  */
 export const PARTY_SCALE = { hp: 0.3, power: 0.2 };
 
+/** Effective enemy level including party-size scaling from level 5 (FR-19, DES-18). No upper cap. */
+export function foeLevel(s: GameState, level: number): number {
+  const size = party(s).length;
+  if (s.player.level < FOE_LEVEL_MIN_PLAYER || size <= 2) return level;
+  return level + (size >= 4 ? FOE_LEVEL_BONUS_4 : FOE_LEVEL_BONUS_3);
+}
+
 /** Chance per enemy slot that it is the target of an open Pest Control quest. */
 export const PEST_BIAS = 0.2;
 
@@ -430,20 +438,25 @@ export function startBattle(s: GameState, specs: EnemySpec[], opts: BattleOpts =
   }));
   const counts: Record<string, number> = {};
   const comps = p.length - 1;
+  const diff = difficultyAt(s.player.level, comps);
+  const isZone = !!(opts.hostile || opts.zone);
+  const hpMult = isZone ? diff.zoneHp : diff.hp;
+  const powMult = isZone ? diff.zonePower : diff.power;
   const e: Combatant[] = specs.map((spec, i) => {
     const def = ENEMIES[spec.id];
     const total = specs.filter((x) => x.id === spec.id).length;
     counts[spec.id] = (counts[spec.id] ?? 0) + 1;
     const suffix = total > 1 ? ` ${String.fromCharCode(64 + counts[spec.id])}` : '';
-    const mhp = Math.round(def.hp * enemyScale(spec.level, 'hp') * (1 + PARTY_SCALE.hp * comps));
+    const lv = foeLevel(s, spec.level);
+    const mhp = Math.round(def.hp * enemyScale(lv, 'hp') * (1 + PARTY_SCALE.hp * comps) * hpMult);
     return {
       key: `e${i}`,
       side: 'enemy',
       name: def.name + suffix,
       icon: def.icon,
-      level: spec.level,
+      level: lv,
       enemyId: spec.id,
-      powerMult: 1 + PARTY_SCALE.power * comps,
+      powerMult: (1 + PARTY_SCALE.power * comps) * powMult,
       hp: mhp,
       maxHp: mhp,
       statuses: {},
@@ -589,6 +602,7 @@ function grantRewards(b: Battle, s: GameState): Rewards {
   // Bigger parties meet bigger groups: share the XP a bit so companions don't double the pace.
   xp = Math.round(xp / Math.sqrt(b.party.length));
   if (b.hostile) coins = Math.round(coins * 1.5);
+  coins = Math.round(coins * difficultyAt(s.player.level, b.party.length - 1).coins);
   const chars = b.party.map((c) => c.char!);
   if (anyHas(chars, 'loyaltyCard')) coins = Math.round(coins * 1.15);
   const haggler = chars.reduce((a, c) => a + charAffix(c, 'haggler'), 0);
