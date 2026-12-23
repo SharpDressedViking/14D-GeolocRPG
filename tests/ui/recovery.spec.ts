@@ -92,7 +92,7 @@ test('Menu -> Save shows external backup date, Base location warning, file/text 
 
   await phone.page.locator('#btn-menu').click();
   const block = phone.page.locator('#sheet .recovery-block');
-  await expect(block).toContainText('Last external backup: 2026-06-14.');
+  await expect(block).toContainText('Last external backup: 2026-06-15.');
   await expect(block).toContainText(/contain your Base location/i);
 
   const originalSave = await phone.page.evaluate(() => localStorage.getItem('urbanrpg.save'));

@@ -14,6 +14,7 @@ export interface RecoveryOptions {
   mode: RecoveryMode;
   currentState?: GameState | null;
   onCreateNew?: () => void;
+  onBeforeExport?: () => void;
 }
 
 const REASON_LABELS: Record<CopyReason, string> = {
@@ -56,13 +57,17 @@ function lastExternalBackupText(): string {
   const raw = storage.get('urbanrpg.backup');
   if (!raw) return tr('Last external backup: none yet.');
   try {
-    const obj = JSON.parse(raw) as { day?: unknown; savedAt?: unknown };
-    if (typeof obj?.day === 'string' && obj.day) {
-      return tr(`Last external backup: ${obj.day}.`);
-    }
-    if (typeof obj?.savedAt === 'number' && Number.isFinite(obj.savedAt)) {
-      return tr(`Last external backup: ${localDay(obj.savedAt)}.`);
-    }
+    const obj = JSON.parse(raw) as { day?: unknown; at?: unknown; savedAt?: unknown; error?: unknown };
+    const date = typeof obj?.day === 'string' && obj.day
+      ? obj.day
+      : typeof obj?.at === 'number' && Number.isFinite(obj.at)
+        ? localDay(obj.at)
+        : typeof obj?.savedAt === 'number' && Number.isFinite(obj.savedAt)
+          ? localDay(obj.savedAt)
+          : '';
+    const err = typeof obj?.error === 'string' && obj.error ? obj.error : '';
+    const base = date ? tr(`Last external backup: ${date}.`) : tr('Last external backup: none yet.');
+    return err ? `${base} (${tr(err)})` : base;
   } catch {
     if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return tr(`Last external backup: ${raw}.`);
   }
@@ -179,6 +184,7 @@ export function renderRecoveryBlock(opts: RecoveryOptions): HTMLElement {
       h('button', {
         class: 'btn small',
         onclick: async () => {
+          opts.onBeforeExport?.();
           writeCurrent(currentState, null);
           exportArea.value = serialize(currentState);
           exportArea.select();

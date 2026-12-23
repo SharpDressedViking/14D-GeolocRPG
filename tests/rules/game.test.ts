@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { cost } from '../../src/data/economy';
-import { act, alive, rollEncounter, startBattle, stepAuto, walkAway, type Battle } from '../../src/combat';
+import { act, alive, canFlee, fleeChance, rollEncounter, startBattle, stepAuto, walkAway, type Battle } from '../../src/combat';
 import { canDrinkTapWater, rest, restTiers } from '../../src/rest';
 import { createCharacter, gainXp, maxStats, unlockedAbilities } from '../helpers';
 import { autoplay as bot } from '../bot';
@@ -185,8 +185,21 @@ describe('combat', () => {
   it('the boss cannot be fled', () => {
     const s = newGame('T', 'bard');
     const b = startBattle(s, [{ id: 'attendant', level: 1 }]);
+    expect(canFlee(b)).toBe(false);
     while (b.phase === 'auto') stepAuto(b, s);
     if (b.phase === 'input') expect(() => act(b, s, { type: 'flee' })).toThrow();
+  });
+
+  it('fleeChance is clamped between 0.2 and 0.95 (DES-40)', () => {
+    const s = newGame('T', 'rogue');
+    s.player.cur.patience = -1000;
+    expect(fleeChance(s.player)).toBe(0.2);
+    s.player.cur.patience = 100000;
+    expect(fleeChance(s.player)).toBe(0.95);
+    s.player.cur.patience = 10;
+    const mid = fleeChance(s.player);
+    expect(mid).toBeGreaterThanOrEqual(0.2);
+    expect(mid).toBeLessThanOrEqual(0.95);
   });
 });
 

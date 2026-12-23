@@ -108,27 +108,48 @@ export function endHumiliation(s: GameState, now = Date.now()): void {
   if (s.humiliatedUntil) s.humiliatedUntil = now;
 }
 
-/**
- * Applies real-time regeneration and ends humiliation when its timer has run out.
- * Safe to call often; it only uses the time elapsed since the last call.
- */
-export function tick(s: GameState, now = Date.now()): void {
-  if (s.humiliatedUntil !== null) {
-    if (now < s.humiliatedUntil) {
-      s.lastRegenAt = now;
-      return;
-    }
-    // Humiliation over: everyone back at 10% Dignity.
-    for (const c of party(s)) c.cur.dignity = Math.max(c.cur.dignity, Math.round(maxStats(c).dignity * HUMILIATION_RECOVERY));
-    s.humiliatedUntil = null;
-    addLog(s, 'You have recovered your Dignity. Mostly.');
-  }
-  const minutes = (now - s.lastRegenAt) / 60000;
+function regenFor(s: GameState, minutes: number): void {
   if (minutes <= 0) return;
   for (const c of party(s)) {
     const m = maxStats(c);
     for (const r of RESOURCES) c.cur[r] = Math.min(m[r], c.cur[r] + m[r] * REGEN_PER_MIN[r] * minutes);
   }
+}
+
+/**
+ * Applies real-time regeneration and ends humiliation when its timer has run out (DES-37).
+ * When `blocked` is true (active battle without outcome or running zone), advances `lastRegenAt`
+ * without changing resources. Safe to call often; uses only the time elapsed since `lastRegenAt`.
+ */
+export function tick(s: GameState, now = Date.now(), blocked = false): void {
+  if (blocked) {
+    s.lastRegenAt = now;
+    return;
+  }
+  if (now <= s.lastRegenAt) {
+    if (s.humiliatedUntil !== null && now >= s.humiliatedUntil) {
+      for (const c of party(s)) {
+        c.cur.dignity = Math.max(c.cur.dignity, Math.round(maxStats(c).dignity * HUMILIATION_RECOVERY));
+      }
+      s.humiliatedUntil = null;
+      addLog(s, 'You have recovered your Dignity. Mostly.');
+    }
+    s.lastRegenAt = now;
+    return;
+  }
+  if (s.humiliatedUntil !== null && now >= s.humiliatedUntil) {
+    const split = Math.max(s.lastRegenAt, Math.min(s.humiliatedUntil, now));
+    regenFor(s, (split - s.lastRegenAt) / 60000);
+    for (const c of party(s)) {
+      c.cur.dignity = Math.max(c.cur.dignity, Math.round(maxStats(c).dignity * HUMILIATION_RECOVERY));
+    }
+    s.humiliatedUntil = null;
+    addLog(s, 'You have recovered your Dignity. Mostly.');
+    regenFor(s, (now - split) / 60000);
+    s.lastRegenAt = now;
+    return;
+  }
+  regenFor(s, (now - s.lastRegenAt) / 60000);
   s.lastRegenAt = now;
 }
 

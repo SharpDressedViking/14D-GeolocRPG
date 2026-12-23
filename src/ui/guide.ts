@@ -8,25 +8,21 @@ export function guideCardOpen(): boolean {
 }
 
 /** The waiting tutorial card (one at a time, read once). */
-export function openGuideCard(app: App, back?: () => void): void {
+export function openGuideCard(app: App, onDone?: () => void): void {
   const t = app.s.tutorial;
   const u = t.unread;
   if (!u) return;
-  const close = () => {
+  const finish = () => {
     guideCardRead(app.s);
     app.changed();
-  };
-  // Several cards at once: "Got it" shows the next one, then whatever was open before.
-  const after = () => {
-    if (t.unread && !app.battle) openGuideCard(app, back);
-    else back?.();
+    onDone?.();
   };
   const next = t.queue?.length ? '' : guideObjective(app.s, app.pois);
   openSheet(u.title, h('div', { class: 'place guide guide-card' },
     h('p', null, u.text),
     next ? h('p', { class: 'quest-status' }, `🎓 ${next}`) : null,
-    h('button', { class: 'btn primary', onclick: () => { closeSheet(); close(); after(); } }, t.queue?.length ? 'Next' : 'Got it'),
-  ), () => { close(); after(); }, { modal: true }); // a tap on the map (e.g. on the place just reached) must not throw it away
+    h('button', { class: 'btn primary', onclick: () => { closeSheet(); finish(); } }, t.queue?.length ? 'Next' : 'Got it'),
+  ), finish, { modal: true }); // a tap on the map (e.g. on the place just reached) must not throw it away
 }
 
 /** Id of the tutorial's current map objective (place, enemy or zone). */

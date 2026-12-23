@@ -2,25 +2,28 @@ import { maxStats } from './character';
 import { act, foeLevel, startBattle, stepAuto, walkAway, type Action, type Battle, type BattleOpts, type EnemySpec } from './combat';
 import { PLACES } from './data/places';
 import { ZONE_RULES } from './data/zones';
-import { noteBattle, notePlace, noteZoneCleared } from './journal';
+import { notePlace } from './journal';
 import { isOnline } from './offline';
+import { settle } from './outcome';
+import { askBackupPermission, backupStatus, writeBackup } from './backup';
+import * as storage from './storage';
 import { retryIn, resetRetry } from './overpass';
 import { cacheCenter, cachedPois, cachedStoryPois, cacheFar, ensureRoads, fetchFarShops, fetchPois, fetchStoryPois, stalePois, staleStoryPois } from './places';
 import { fakePois, REFETCH_DISTANCE } from './pois';
-import { onBattleWon, onVisit, onWalked } from './quests';
-import { writeCurrent } from './saves';
+import { onVisit, onWalked } from './quests';
+import { serialize, stopWriting, writeCurrent } from './saves';
 import { addLog, isHumiliated, onCooldown, tick } from './state';
-import { removeSpawn, SPAWN, updateSpawns, wanderSpawns } from './spawns';
+import { SPAWN, updateSpawns, wanderSpawns } from './spawns';
 import type { GameState, Poi, Spawn, Zone } from './types';
-import { abandonZone, findZone, openChest, updateZones, zoneWave } from './zones';
-import { autoStartStory, checkStoryPlace, completeStep, currentStep, ensurePlace, storyCentre, storyFightReady, storyFightSpecs, storyOnBattleWon, storyOnPosition, storyOnVisit, storyOnWalked, storyZoneWave, storyZoneWaves } from './campaign';
+import { abandonZone, closeInterruptedZones, findZone, isZoneRunning, startZoneRun, updateZones, zoneWave } from './zones';
+import { autoStartStory, checkStoryPlace, currentStep, ensurePlace, storyCentre, storyFightReady, storyFightSpecs, storyOnPosition, storyOnVisit, storyOnWalked, storyZoneWave, storyZoneWaves } from './campaign';
 import { openStoryCard, openStoryPoint } from './ui/story';
-import { guideOnBattleWon, guideOnZoneCleared, guidePlaceIds, guideTick, guideZoneWave, GUIDE } from './guide';
-import { guideCardOpen, openGuideCard } from './ui/guide';
+import { guidePlaceIds, guideTick, guideZoneWave, GUIDE } from './guide';
+import { openGuideCard } from './ui/guide';
 import { hasRewardCard, openRewardCard } from './ui/questReward';
 import { trackTarget } from './tracking';
 import { renderTracker } from './ui/tracker';
-import { $, closeSheet, reopenableSheet, sheetOpen, toast } from './ui/dom';
+import { $, closeSheet, h, openSheet, reopenableSheet, toast } from './ui/dom';
 import { Gps, keepScreenOn, type Fix, type GpsStatus } from './ui/gps';
 import { GameMap } from './ui/map';
 import { renderHud } from './ui/hud';
@@ -32,7 +35,38 @@ import { openJournal } from './ui/journal';
 import { renderTip } from './ui/tips';
 import { distance, offset } from './util';
 import { setIconPrefs } from './ui/pixelIcons';
-import { processPosition, type WalkResult } from './walk';
+import { localDay, processPosition, type WalkResult } from './walk';
+
+export interface AppNotice {
+  title: string;
+  lines: string[];
+  button?: string;
+  onClose?: () => void;
+}
+
+interface BackupMeta {
+  day?: string;
+  at?: number;
+  error?: string | null;
+  errorAt?: number;
+  asked?: boolean;
+}
+
+function readBackupMeta(): BackupMeta {
+  const raw = storage.get('urbanrpg.backup');
+  if (!raw) return {};
+  try {
+    const obj = JSON.parse(raw);
+    if (obj && typeof obj === 'object' && !Array.isArray(obj)) return obj as BackupMeta;
+  } catch {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return { day: raw };
+  }
+  return {};
+}
+
+function saveBackupMeta(meta: BackupMeta): void {
+  storage.set('urbanrpg.backup', JSON.stringify(meta));
+}
 
 const DEFAULT_POS = { lat: 45.4642, lon: 9.19 };
 /** Walking away mid-fight: warning distance, flee distance (metres) and how long you must stay beyond it. */
@@ -71,6 +105,20 @@ export class App {
   private errorToasted = false;
   /** True when the last save write failed; stays set until a write succeeds (DES-46). */
   saveFailed = false;
+  /** In-memory notice queue (priority 1 of DES-43). */
+  private notices: AppNotice[] = [];
+  /** True while a reading card opened by `nextCard` is on screen (DES-43). */
+  private cardOpen = false;
+  /** Reopenable panel (place or Base) covered by the active reading-card sequence. */
+  private cardBack: (() => void) | null = null;
+  /** Timestamp and simulation flag of the latest accepted position fix (DES-40). */
+  private lastPosTime: number | null = null;
+  private lastPosSimulated = false;
+  /** External backup state (DES-45). */
+  private lastExternalText: string | null = null;
+  private externalAttemptedDay: string | null = null;
+  private externalWriting = false;
+  private externalPending: { text: string; day: string; at: number } | null = null;
 
   constructor(public readonly s: GameState) {
     this.gps = new Gps(
@@ -95,15 +143,14 @@ export class App {
     $('#btn-quests').onclick = () => openQuests(this);
     $('#btn-journal').onclick = () => openJournal(this);
     $('#btn-center').onclick = () => this.map.recenter();
-    tick(this.s);
-    // A run can't survive a reload (no resting between waves by closing the app).
-    for (const z of this.s.zones.list) if (z.wave > 0 && !z.cleared) abandonZone(this.s, z);
-    if (this.s.campaign.zone && this.s.campaign.zone.wave > 0) abandonZone(this.s, this.s.campaign.zone);
+    tick(this.s, Date.now(), !!this.battle || isZoneRunning(this.s));
+    // A run can't survive a reload (no resting between waves by closing the app; DES-41).
+    closeInterruptedZones(this.s);
     this.applyMode();
     window.setInterval(() => this.onTimer(), 1000);
     window.setInterval(() => this.flush(), 5000);
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') this.flush(true);
+      if (document.visibilityState === 'hidden') this.flush(true, true);
       else this.onResume();
     });
     window.addEventListener('offline', () => this.setOnline(false));
@@ -112,9 +159,9 @@ export class App {
     window.addEventListener('unhandledrejection', (ev) => this.reportUnexpectedError(ev.reason));
     keepScreenOn();
     this.renderAll();
-    // A quest reward popup not closed before the app was closed.
-    if (hasRewardCard(this)) openRewardCard(this);
-    else if (this.s.campaign.unread) openStoryCard(this);
+    this.flush(true);
+    void this.checkBackupPermission();
+    this.nextCard();
   }
 
   // ---------- mode: real GPS vs debug simulation ----------
@@ -202,6 +249,8 @@ export class App {
       return;
     }
     this.pos = { lat: f.lat, lon: f.lon, accuracy: f.accuracy };
+    this.lastPosTime = f.time;
+    this.lastPosSimulated = !!f.simulated;
     const snap = this.snapNext || !!f.teleport || res.reason === 'gap' || document.visibilityState === 'hidden';
     this.snapNext = false;
     if (snap) this.map.snap();
@@ -426,7 +475,7 @@ export class App {
       // A delivery handed in on the spot gets the reward popup instead of toasts.
       if (hasRewardCard(this) && !this.battle) {
         this.flush(true);
-        openRewardCard(this, reopenableSheet() ?? undefined);
+        this.nextCard(reopenableSheet() ?? undefined);
       } else for (const m of msgs) toast(m);
       this.storyNews(storyOnVisit(this.s, p));
     }
@@ -471,9 +520,65 @@ export class App {
       this.storyPlaceMoved();
     }
     this.guide(ready);
+    this.nextCard();
   }
 
-  /** Tutorial step machine; shows its card when one is waiting (not during a fight). */
+  /** Enqueue an in-memory game notice (priority 1 of DES-43). */
+  enqueueNotice(notice: AppNotice): void {
+    this.notices.push(notice);
+    this.nextCard();
+  }
+
+  /**
+   * Single entry point that opens reading cards in strict DES-43 order:
+   *  1. in-memory game notice (cancelled combat, backup permission)
+   *  2. quest reward (`rewardCards`)
+   *  3. story (`campaign.unread`, then `pendingChoice`)
+   *  4. tutorial (`tutorial.unread`)
+   * Reopens a covered place/Base panel once the queue is empty.
+   */
+  nextCard(back?: () => void): void {
+    if (this.battle || this.cardOpen) return;
+    const hasNotice = this.notices.length > 0;
+    const hasReward = hasRewardCard(this);
+    const hasStory = !!this.s.campaign.unread || this.s.campaign.pendingChoice !== null;
+    const hasGuide = !!this.s.tutorial.unread;
+
+    if (!hasNotice && !hasReward && !hasStory && !hasGuide) {
+      const fn = this.cardBack ?? back ?? null;
+      this.cardBack = null;
+      if (fn) fn();
+      return;
+    }
+
+    if (!this.cardBack) {
+      this.cardBack = back ?? reopenableSheet() ?? null;
+    }
+
+    const done = () => {
+      this.cardOpen = false;
+      this.nextCard();
+    };
+
+    this.cardOpen = true;
+    if (hasNotice) {
+      const n = this.notices.shift()!;
+      const body = h('div', { class: 'place notice-card' },
+        ...n.lines.map((l) => h('p', null, l)),
+        h('button', { class: 'btn primary', onclick: () => { closeSheet(); n.onClose?.(); done(); } }, n.button ?? 'OK'),
+      );
+      openSheet(n.title, body, () => { n.onClose?.(); done(); }, { modal: true });
+    } else if (hasReward) {
+      openRewardCard(this, done);
+    } else if (hasStory) {
+      this.flush(true);
+      openStoryCard(this, done);
+    } else if (hasGuide) {
+      openGuideCard(this, done);
+    }
+  }
+
+  /** Tutorial step machine; opens its card via `nextCard` when one is waiting. */
   guide(poisReady = this.poiStatus === 'ok' || this.poiStatus === 'stale' || this.poiStatus === 'fake' || this.poiStatus === 'error'): void {
     if (this.s.tutorial.done && !this.s.tutorial.unread) return;
     if (!this.battle && guideTick(this.s, this.pos, this.pois, this.inRange, poisReady)) {
@@ -483,18 +588,14 @@ export class App {
       this.renderZones();
       this.renderHud();
     }
-    if (!this.s.tutorial.unread || this.battle) return;
-    // A tutorial card never waits behind another panel (user, 19-20/12): it covers it, and "Got it" brings a
-    // place back. Only a quest reward or a story card, which must be read too, go first.
-    if (sheetOpen() && (guideCardOpen() || hasRewardCard(this) || this.s.campaign.unread)) return;
-    openGuideCard(this, reopenableSheet() ?? undefined);
+    this.nextCard();
   }
 
-  /** After an action inside a place: a tutorial card that it triggered shows first, then the place again. */
+  /** After an action inside a place: checks tutorial and opens any waiting card via `nextCard`. */
   guideFromPlace(back: () => void): boolean {
     this.guide();
     if (!this.s.tutorial.unread || this.battle) return false;
-    openGuideCard(this, back);
+    this.nextCard(back);
     return true;
   }
 
@@ -502,13 +603,13 @@ export class App {
    * Starts the next story step when it may (not while a story card is unread): its objective card opens,
    * and places the player is already standing at count for it right away (cards queue behind it).
    */
-  storyAutoStart(): boolean {
+  storyAutoStart(openCard = true): boolean {
     if (this.battle || isHumiliated(this.s) || !autoStartStory(this.s, { pos: this.pos, pois: this.pois })) return false;
     const here = this.allPois().filter((p) => this.inRange.has(p.id));
     for (const p of here) for (const m of storyOnVisit(this.s, p)) toast(m, 4000);
     this.storyPlaceMoved();
     this.renderHud();
-    this.showStoryCard();
+    if (openCard) this.showStoryCard();
     return true;
   }
 
@@ -519,12 +620,9 @@ export class App {
     this.renderZones();
   }
 
-  /** Opens the unread story card, unless a fight runs or a quest reward card is showing (it opens after that one). */
+  /** Requests opening the unread story card through `App.nextCard` (DES-43). */
   showStoryCard(): void {
-    if (!this.s.campaign.unread || this.battle) return;
-    if (hasRewardCard(this) && sheetOpen()) return;
-    this.flush(true);
-    openStoryCard(this);
+    this.nextCard();
   }
 
   /** Story progress messages; a finished step opens its card (outro, or the boss choice). */
@@ -563,8 +661,9 @@ export class App {
     }
   }
 
-  /** Start (or continue) a run in a Hostile Zone. */
+  /** Start (or continue) a run in a Hostile Zone (DES-41). */
   startZoneWave(z: Zone): void {
+    if (!z.run) startZoneRun(z);
     if (z.tutorial) {
       this.startEncounter(guideZoneWave(this.s, z.wave), { hostile: true, zone: { id: z.id, wave: z.wave, waves: GUIDE.zoneWaves } });
       return;
@@ -576,31 +675,15 @@ export class App {
     this.startEncounter(zoneWave(this.s, z, z.wave), { hostile: true, zone: { id: z.id, wave: z.wave, waves: ZONE_RULES.waves } });
   }
 
-  /** Any win: zone progress, or the end of a story fight. */
-  private applyWin(b: Battle): void {
-    if (b.story && !b.extra) {
-      b.extra = completeStep(this.s);
-      this.flush(true);
-      return;
-    }
-    this.applyZoneWin(b);
-  }
-
-  /** After a zone wave is won: record progress, and open the chest after the last wave. */
-  private applyZoneWin(b: Battle): void {
-    const z = b.zone && findZone(this.s, b.zone.id);
-    if (!z || b.extra) return;
-    z.wave = b.zone!.wave + 1;
-    if (z.wave >= b.zone!.waves) {
-      z.cleared = true;
-      noteZoneCleared(this.s);
-      b.extra = [`☠️ ${z.name} cleared!`, ...openChest(this.s)];
-      if (z.story) b.extra.push(...completeStep(this.s));
-      else if (z.tutorial) guideOnZoneCleared(this.s);
-      else for (const m of onBattleWon(this.s, [], true)) b.extra.push(m);
-      addLog(this.s, `Cleared ${z.story ? 'story zone' : 'Hostile Zone'}: ${z.name}.`);
-    } else {
-      b.extra = [`Wave ${z.wave}/${b.zone!.waves} cleared. No time to rest.`];
+  /** Settles a finished battle once and writes immediately with battle = null (DES-39). */
+  private settleBattle(b: Battle): void {
+    if (!b.outcome) return;
+    try {
+      settle(this.s, b);
+    } catch (e) {
+      stopWriting();
+      window.location.reload();
+      throw e;
     }
     this.flush(true);
   }
@@ -629,13 +712,16 @@ export class App {
     }
     this.farSince ??= now;
     if (now - this.farSince >= WALK_AWAY.holdMs) {
+      const fresh = this.s.settings.debug || this.lastPosSimulated || (this.lastPosTime !== null && now - this.lastPosTime < 20_000);
+      if (!fresh) return;
       walkAway(b);
+      this.settleBattle(b);
       this.renderCombat();
     }
   }
 
   startEncounter(specs: EnemySpec[], opts: BattleOpts = {}): void {
-    if (this.battle) return;
+    if (this.battle || isHumiliated(this.s) || this.cardOpen) return;
     closeSheet();
     this.battle = startBattle(this.s, specs, opts);
     // In a zone, distance counts from the zone's centre, so later waves don't move the goalposts.
@@ -643,6 +729,7 @@ export class App {
     this.battleOrigin = zone ? { lat: zone.lat, lon: zone.lon } : this.pos ? { lat: this.pos.lat, lon: this.pos.lon } : null;
     this.farSince = null;
     this.warnedFar = false;
+    this.flush(true);
     navigator.vibrate?.(200);
     this.renderCombat();
   }
@@ -651,7 +738,7 @@ export class App {
     if (!this.battle) return;
     try {
       act(this.battle, this.s, a);
-      if (this.battle.outcome === 'win') this.applyWin(this.battle);
+      if (this.battle.outcome) this.settleBattle(this.battle);
     } catch (e) {
       toast((e as Error).message);
     }
@@ -666,7 +753,7 @@ export class App {
       if (this.battle !== b) return;
       try {
         stepAuto(b, this.s);
-        if (b.outcome === 'win') this.applyWin(b);
+        if (b.outcome) this.settleBattle(b);
         this.renderCombat();
       } catch (e) {
         this.reportUnexpectedError(e);
@@ -674,18 +761,10 @@ export class App {
     }, 750);
   }
 
-  /** Close the result screen. In a zone, `next` starts the following wave right away. */
+  /** Close the result screen. Does not mutate game state except when choosing between zone waves (DES-39). */
   endBattle(next = false): void {
     const b = this.battle;
     if (!b) return;
-    if (b.outcome) noteBattle(this.s, b.outcome, b.rewards?.defeated, b.boss);
-    if (b.outcome === 'win') {
-      const msgs = onBattleWon(this.s, b.rewards!.defeated);
-      for (const m of msgs) addLog(this.s, m);
-      if (!b.story) for (const m of storyOnBattleWon(this.s)) addLog(this.s, m);
-      guideOnBattleWon(this.s, b.spawnId);
-    }
-    if (b.spawnId && b.outcome !== 'lose') removeSpawn(this.s, b.spawnId);
     const z = b.zone && findZone(this.s, b.zone.id);
     this.battle = null;
     closeStatusLegend();
@@ -693,19 +772,16 @@ export class App {
     // The map was hidden during the fight: show it as it is now, without enemies rushing into place.
     this.snapNext = true;
     this.map.snap();
-    if (z && !z.cleared) {
-      if (b.outcome === 'win' && next && !isHumiliated(this.s)) {
+    if (z && !z.cleared && b.outcome === 'win') {
+      if (next && !isHumiliated(this.s)) {
         this.startZoneWave(z);
         return;
       }
       abandonZone(this.s, z);
-      if (b.walkedAway && !z.story && !z.tutorial) z.lost = true;
+      this.flush(true);
     }
-    this.flush(true);
     this.renderAll();
-    if (this.s.campaign.unread) openStoryCard(this);
-    else if (this.s.tutorial.unread) this.guide();
-    else if (hasRewardCard(this)) openRewardCard(this);
+    this.nextCard();
   }
 
   // ---------- rendering ----------
@@ -799,7 +875,7 @@ export class App {
   private onTimer(): void {
     try {
       const wasHumiliated = this.s.humiliatedUntil !== null;
-      if (!this.battle) tick(this.s);
+      tick(this.s, Date.now(), !!this.battle || isZoneRunning(this.s));
       if (wasHumiliated && this.s.humiliatedUntil === null) {
         toast('You have recovered your Dignity. Back to the streets!');
         this.updateRange();
@@ -813,7 +889,77 @@ export class App {
     }
   }
 
-  flush(force = false): void {
+  /** Asks for Android 8/9 external backup permission once via priority-1 notice (DES-45). */
+  private async checkBackupPermission(): Promise<void> {
+    const meta = readBackupMeta();
+    if (meta.asked) return;
+    const status = await backupStatus();
+    if (status !== 'prompt') return;
+    this.enqueueNotice({
+      title: 'Backup folder permission',
+      lines: ['Allow Urban Quest to save a daily backup copy in your Downloads folder so your progress survives reinstalls.'],
+      button: 'Allow',
+      onClose: () => {
+        saveBackupMeta({ ...readBackupMeta(), asked: true });
+        void askBackupPermission();
+      },
+    });
+  }
+
+  /** Schedules an external backup file write (DES-45): one in flight, keeps only latest text. */
+  private scheduleExternalWrite(text: string, day: string, at: number): void {
+    this.externalPending = { text, day, at };
+    if (this.externalWriting) return;
+    void this.drainExternalWrites();
+  }
+
+  private async drainExternalWrites(): Promise<void> {
+    this.externalWriting = true;
+    try {
+      while (this.externalPending) {
+        const next = this.externalPending;
+        this.externalPending = null;
+        const res = await writeBackup({
+          format: 1,
+          reason: 'external',
+          seq: 0,
+          savedAt: next.at,
+          day: next.day,
+          build: '1',
+          hero: {
+            name: this.s.player.name,
+            classId: this.s.player.classId,
+            level: this.s.player.level,
+          },
+          text: next.text,
+        });
+        if (res.ok) {
+          this.lastExternalText = next.text;
+          saveBackupMeta({ ...readBackupMeta(), day: next.day, at: next.at, error: null });
+        } else {
+          saveBackupMeta({ ...readBackupMeta(), error: res.error, errorAt: Date.now() });
+        }
+      }
+    } finally {
+      this.externalWriting = false;
+    }
+  }
+
+  private maybeWriteExternal(text: string, isBackground: boolean): void {
+    const now = Date.now();
+    const day = localDay(now);
+    const meta = readBackupMeta();
+    if (isBackground && text !== this.lastExternalText) {
+      this.scheduleExternalWrite(text, day, now);
+      return;
+    }
+    if (meta.day !== day && this.externalAttemptedDay !== day) {
+      this.externalAttemptedDay = day;
+      this.scheduleExternalWrite(text, day, now);
+    }
+  }
+
+  flush(force = false, isBackground = false): void {
     if (this.dirty || force || this.saveFailed) {
       const ok = writeCurrent(this.s, null);
       if (ok) {
@@ -821,11 +967,17 @@ export class App {
         this.saveFailed = false;
         this.dirty = false;
         if (recovered && this.map) this.renderHud();
+        this.maybeWriteExternal(serialize(this.s), isBackground);
       } else {
         const changed = !this.saveFailed;
         this.saveFailed = true;
         this.dirty = true;
         if (changed && this.map) this.renderHud();
+      }
+    } else if (isBackground && this.lastExternalText !== null) {
+      const text = serialize(this.s);
+      if (text !== this.lastExternalText) {
+        this.scheduleExternalWrite(text, localDay(Date.now()), Date.now());
       }
     }
   }

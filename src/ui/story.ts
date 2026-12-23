@@ -36,11 +36,11 @@ export function openStory(app: App): void {
     openStory(app);
   };
   body.append(h('p', { class: 'muted' }, `Out of Order · main story. ${STEPS_PER_DAY} steps a day; the places are around your Base.`));
-  if (c.unread) body.append(h('button', { class: 'btn primary', onclick: () => openStoryCard(app) }, '📣 Read the new lines'));
+  if (c.unread) body.append(h('button', { class: 'btn primary', onclick: () => app.nextCard() }, '📣 Read the new lines'));
 
   switch (st.kind) {
     case 'choice':
-      body.append(h('p', null, 'The boss is beaten. Their fate is in your hands.'), h('button', { class: 'btn primary', onclick: () => openStoryCard(app) }, 'Decide'));
+      body.append(h('p', null, 'The boss is beaten. Their fate is in your hands.'), h('button', { class: 'btn primary', onclick: () => app.nextCard() }, 'Decide'));
       break;
     case 'end':
       body.append(h('p', null, 'To be continued: the next act is still being written.'));
@@ -157,8 +157,8 @@ export function openStoryPoint(app: App): void {
   openSheet(`📣 ${place.name}`, body);
 }
 
-/** Story lines not read yet; for a beaten act boss, the choice (it can't be skipped). */
-export function openStoryCard(app: App): void {
+/** Story lines not read yet; for a beaten act boss, the choice (cannot be closed or skipped). */
+export function openStoryCard(app: App, onDone?: () => void): void {
   const s = app.s;
   const c = s.campaign;
   const u = c.unread;
@@ -173,7 +173,8 @@ export function openStoryCard(app: App): void {
       for (const m of msgs.slice(1)) toast(m, 4000);
       app.flush(true);
       app.changed();
-      openStoryCard(app);
+      closeSheet();
+      onDone?.();
     };
     body.append(
       h('div', { class: 'quest-card' },
@@ -189,20 +190,18 @@ export function openStoryCard(app: App): void {
         h('button', { class: 'btn primary', onclick: () => pick('item') }, 'Take it'),
       ),
     );
-    openSheet(`📣 ${u?.title ?? act.title}`, body, undefined, { modal: true });
+    openSheet(`📣 ${u?.title ?? act.title}`, body, undefined, { modal: true, noClose: true });
     return;
   }
-  // Closing it shows the next waiting card, or starts the next step (which waited for this card to be read).
-  const close = () => {
+  // Closing removes the card from its source, tries auto-starting the next step if none remain,
+  // and returns control to App.nextCard() (DES-43).
+  const finish = () => {
     nextStoryCard(s);
     app.changed();
+    if (!s.campaign.unread) app.storyAutoStart(false);
+    onDone?.();
   };
-  const then = (fallback: () => void) => {
-    if (s.campaign.unread) openStoryCard(app);
-    else if (!app.storyAutoStart()) fallback();
-  };
-  const note = !!u?.note;
-  body.append(h('button', { class: 'btn primary', onclick: () => { close(); then(() => (note ? closeSheet() : openStory(app))); } }, 'OK'));
+  body.append(h('button', { class: 'btn primary', onclick: () => { closeSheet(); finish(); } }, 'OK'));
   navigator.vibrate?.(60);
-  openSheet(`📣 ${u?.title ?? 'Story'}`, body, () => { close(); then(() => {}); }, { modal: true });
+  openSheet(`📣 ${u?.title ?? 'Story'}`, body, finish, { modal: true });
 }

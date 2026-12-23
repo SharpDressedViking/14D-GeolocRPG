@@ -35,7 +35,6 @@ import { statRows } from './classCard';
 import { openTalents } from './talents';
 import { oppositeClass, TALENTS } from '../data/talents';
 import { activeTrack, setTrack, STORY_TRACK } from '../tracking';
-import { openRewardCard } from './questReward';
 import { bar, closeSheet, h, openSheet, pushSheet, setSheetReopen, toast } from './dom';
 import { MAP_STYLES } from './map';
 import { ICON_STYLES, setIconPrefs } from './pixelIcons';
@@ -331,8 +330,8 @@ function handInSection(app: App, reopen: () => void, at?: Poi): HTMLElement {
           const msgs = turnInQuests(s, at);
           for (const m of msgs) addLog(s, m);
           app.flush(true);
-          // The reward popup first; closing it brings the place back (or the tutorial card).
-          openRewardCard(app, reopen);
+          // The reward popup goes through App.nextCard; closing it brings the place back.
+          app.nextCard(reopen);
         },
       },
       `📜 Hand in ${ready.length} completed quest${ready.length > 1 ? 's' : ''}`,
@@ -998,7 +997,7 @@ export function openMenu(app: App): void {
       h('button', { class: 'btn small', onclick: () => { resetTips(s); app.changed(); closeSheet(); toast('Tips will show again.'); } }, '💡 Show tips again'),
       h('button', { class: 'btn small', onclick: () => { app.useRealPois(); closeSheet(); } }, '🔄 Reload places'),
     ),
-    section('Save', renderRecoveryBlock({ mode: 'menu', currentState: s })),
+    section('Save', renderRecoveryBlock({ mode: 'menu', currentState: s, onBeforeExport: () => app.flush(true) })),
     update.status !== 'off' && section('App updates', appUpdateBox(app)),
     section('Log', h('div', { class: 'log' }, s.log.slice(0, 20).map((l) => h('div', null, l)))),
     section('Danger zone',
@@ -1030,6 +1029,7 @@ function baseMenuSection(app: App): HTMLElement {
     const r = placeBase(s, here);
     if (!r.ok) return toast(r.reason);
     toast(r.cost ? `Base moved here (−🪙 ${r.cost}). Your storage came along.` : '🛋️ Base set up here!');
+    app.flush(true);
     app.changed();
     if (!first) return openMenu(app);
     guideOnBaseSetUp(s);
@@ -1069,10 +1069,12 @@ export function openBase(app: App): void {
     body.append(h('p', null, `You are ${formatDistance(dist)} away. Get within ${BASE.radius} m to use it. Storage ${base.storage.length}/${BASE.storageMax}.`));
     if (s.settings.debug) body.append(h('button', { class: 'btn', onclick: () => { app.moveTo(base.lat, base.lon, { teleport: true }); if (!arrivalCard(app)) openBase(app); } }, '🐞 Teleport here'));
     openSheet('🛋️ Base', body);
+    setSheetReopen(() => openBase(app));
     return;
   }
   body.append(restSection(app, BASE_REST, undefined, reopen), companionSection(app, reopen), storageSection(app, reopen));
   openSheet('🛋️ Base', body);
+  setSheetReopen(() => openBase(app));
 }
 
 /** Companions waiting at the Base (max COMPANION_DEPOT, on top of the party). The player always stays. */

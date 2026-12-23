@@ -80,7 +80,7 @@ export function updateZones(
 ): { changed: boolean; revealed: Zone[] } {
   let changed = false;
   const day = localDay(now);
-  if (s.zones.day !== day) {
+  if (s.zones.day !== day && !s.zones.list.some((z) => z.run)) {
     s.zones = { day, cells: [], list: [] };
     changed = true;
   }
@@ -149,10 +149,47 @@ export function zoneBossFor(t: ZoneTheme, level: number): string {
   return pick(fitting.length ? fitting : band);
 }
 
-/** Ends the current run without clearing: progress resets and the zone needs a while to fill up again. */
+/** True if any daily, story, or tutorial zone has a run in progress (DES-41). */
+export function isZoneRunning(s: GameState): boolean {
+  if (s.campaign?.zone?.run) return true;
+  if (s.tutorial?.zone?.run) return true;
+  return s.zones.list.some((z) => z.run === true);
+}
+
+/** Marks a zone run as started (DES-41). */
+export function startZoneRun(z: Zone): void {
+  z.run = true;
+  z.wave = 0;
+}
+
+/** Ends the current run without clearing: progress resets and the zone needs a while to fill up again (DES-41). */
 export function abandonZone(s: GameState, z: Zone, now = Date.now()): void {
+  z.run = false;
   z.wave = 0;
   setCooldown(s, `zone:${z.id}`, z.tutorial ? 60_000 : ZONE_RULES.retryMs, now);
+}
+
+/**
+ * On startup, closes every non-cleared zone with `run` true or `wave > 0` (DES-41).
+ * If any zone was closed and someone in the party is standing, brings party members at 0 Dignity up to 1.
+ */
+export function closeInterruptedZones(s: GameState, now = Date.now()): boolean {
+  let closed = false;
+  const check = (z: Zone | null | undefined) => {
+    if (z && !z.cleared && (z.run || z.wave > 0)) {
+      abandonZone(s, z, now);
+      closed = true;
+    }
+  };
+  for (const z of s.zones.list) check(z);
+  check(s.campaign?.zone);
+  check(s.tutorial?.zone);
+  if (closed && party(s).some((c) => c.cur.dignity > 0)) {
+    for (const c of party(s)) {
+      if (c.cur.dignity <= 0) c.cur.dignity = 1;
+    }
+  }
+  return closed;
 }
 
 /** Opens the chest of a cleared zone: applies rewards and returns the lines to show. */
