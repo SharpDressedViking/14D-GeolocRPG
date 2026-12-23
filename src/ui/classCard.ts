@@ -103,7 +103,7 @@ export function classDetail(id: ClassId): HTMLElement {
       const root = coneRoot(id);
       const def = ABILITIES[root.id];
       const cost = abilityCost(ch, root.id);
-      const costTxt = [cost.caffeine ? `☕${cost.caffeine}` : '', cost.patience ? `🧘${cost.patience}` : '', def.cost.dignityPct ? `🎩${def.cost.dignityPct}%` : '']
+      const costTxt = [cost.caffeine ? `☕${cost.caffeine}` : '', cost.patience ? `🧘${cost.patience}` : '', def.cost.dignityPct ? `🎩${def.cost.dignityPct}%` : cost.dignity ? `🎩${cost.dignity}` : '']
         .filter(Boolean)
         .join(' ');
       return h(

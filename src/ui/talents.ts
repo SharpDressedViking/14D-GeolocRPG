@@ -52,7 +52,7 @@ function node(app: App, c: Character, t: TalentDef, editable: boolean, refresh: 
   let costTxt = '';
   if (ab) {
     const cost = abilityCost(c, t.id);
-    costTxt = [cost.caffeine ? `☕${cost.caffeine}` : '', cost.patience ? `🧘${cost.patience}` : '', ab.cost.dignityPct ? `🎩${ab.cost.dignityPct}%` : ''].filter(Boolean).join(' ');
+    costTxt = [cost.caffeine ? `☕${cost.caffeine}` : '', cost.patience ? `🧘${cost.patience}` : '', ab.cost.dignityPct ? `🎩${ab.cost.dignityPct}%` : cost.dignity ? `🎩${cost.dignity}` : ''].filter(Boolean).join(' ');
   }
   const state = owned ? 'owned' : chk.ok ? 'ready' : 'locked';
   return h(

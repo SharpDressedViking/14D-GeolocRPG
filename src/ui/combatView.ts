@@ -249,7 +249,7 @@ function actionPanel(app: App, b: Battle, actor: Combatant): HTMLElement {
       const cost = [
         real.caffeine ? `☕${real.caffeine}` : '',
         real.patience ? `🧘${real.patience}` : '',
-        def.cost.dignityPct ? `🎩${def.cost.dignityPct}%` : '',
+        def.cost.dignityPct ? `🎩${def.cost.dignityPct}%` : real.dignity ? `🎩${real.dignity}` : '',
       ].filter(Boolean).join(' ');
       const ok = canAfford(ch, id);
       const onclick = () => {

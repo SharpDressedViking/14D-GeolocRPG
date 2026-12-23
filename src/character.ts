@@ -381,7 +381,7 @@ export function dodgeChance(c: Character): number {
 }
 export function damageTakenMult(c: Character): number {
   let m = clamp(1 - STAT.armorPct * above(c, 'thickSkin'), 0.6, 1.1);
-  if (hasTalent(c, 'blockedReported')) m *= 0.85;
+  if (hasTalent(c, 'blockedReported')) m *= 0.72;
   if (hasTalent(c, 'insuranceFraud') && c.cur.dignity < maxStats(c).dignity * 0.25) m *= 0.8;
   m *= Math.max(0.5, 1 - charAffix(c, 'padded') / 100);
   return m;

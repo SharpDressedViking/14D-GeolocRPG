@@ -76,6 +76,22 @@ describe('savedBattle (DES-2)', () => {
     expect(back.enemies).toEqual(b.enemies);
   });
 
+  it('preserves threat (DES-81) and lastWord (DES-80) across save and restore', () => {
+    const s = newGame('Aldo', 'warrior');
+    const b = makeSampleBattle(s);
+    b.party[0].threat = [{ at: 100, value: 0.5, draw: true }, { at: 90, value: 1.2 }];
+    b.party[0].lastWord = 0.22;
+    const before = captureBefore(s);
+
+    const sb = toSavedBattle(b, null, before, 'build-1')!;
+    expect(sb.party[0].threat).toEqual(b.party[0].threat);
+    expect(sb.party[0].lastWord).toBe(0.22);
+
+    const back = fromSavedBattle(sb, s);
+    expect(back.party[0].threat).toEqual(b.party[0].threat);
+    expect(back.party[0].lastWord).toBe(0.22);
+  });
+
   it('returns null for zone battles or finished battles', () => {
     const s = newGame('Aldo', 'warrior');
     const b = makeSampleBattle(s);

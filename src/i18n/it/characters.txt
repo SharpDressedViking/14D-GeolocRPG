@@ -180,3 +180,19 @@
 > Può imparare anche da {0} e {1} (1 punto ciascuno) e dalle due classi oltre (2 punti). Mai da {2}, la classe opposta.
 < {0} Scales with {1}.
 > {0} Scala con {1}.
+
+# Class effects (DES-80) and unique companion effect (DES-83)
+< The more Dignity they lose, the harder they hit: up to +40% damage.
+> Più Dignità perde, più colpisce forte: fino a +40% danni.
+< Every enemy they knock out gives the whole party 4% Dignity back.
+> Ogni nemico che mette KO ridà a tutto il gruppo il 4% di Dignità.
+< Their heals are up to 25% stronger, the worse the patient is.
+> Le sue cure rendono fino al 25% in più, quanto peggio sta chi le riceve.
+< At the start of their turn the whole party recovers 2% Dignity.
+> All'inizio del suo turno tutto il gruppo recupera il 2% di Dignità.
+< Always acts first. Their debuffs have a 33% chance to spread to each other enemy.
+> Agisce sempre per primo. I suoi malus hanno il 33% di estendersi a ogni altro nemico.
+< Every hit taken adds 11% damage to their next attack, up to +50%.
+> Ogni colpo subito aggiunge l'11% di danni al prossimo attacco, fino a +50%.
+< Quorum: while the whole party is standing, it takes 10% less damage.
+> Numero Legale: finché tutto il gruppo è in piedi, subisce il 10% di danni in meno.

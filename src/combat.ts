@@ -1,7 +1,7 @@
 import { noteCoins } from './journal';
 import { income } from './data/economy';
 import { anyHas, attackPower, baseShareXp, costMult, critChance, damageTakenMult, defense, dodgeChance, fleeBonus, gainXp, gearHas, gearMult, hasTalent, initiative, maxStats, resistChance, scaleMult, socialBonus } from './character';
-import { ABILITIES, MAX_LEVEL } from './data/classes';
+import { ABILITIES, CLASS_EFFECTS, MAX_LEVEL } from './data/classes';
 import { difficultyAt, FOE_LEVEL_BONUS_3, FOE_LEVEL_BONUS_4, FOE_LEVEL_MIN_PLAYER } from './data/difficulty';
 import { ENEMIES, enemiesForLevel, enemyScale, type EnemyMove } from './data/enemies';
 import { UNIQUES } from './data/uniques';
@@ -19,16 +19,16 @@ export const STATUS_INFO: Record<StatusId, { name: string; icon: string; desc: s
   heatwave: { name: 'Heatwave', icon: '🥵', desc: 'Loses 5% Caffeine each turn' },
   exhaustion: { name: 'Exhaustion', icon: '😩', desc: '25% chance to skip the turn' },
   embarrassed: { name: 'Embarrassed', icon: '😳', desc: 'Damage taken +25%' },
-  pumped: { name: 'Selfie Glow', icon: '🤳', desc: 'Damage dealt +20%' },
-  taunt: { name: 'Double Parked', icon: '🚧', desc: 'Draws attacks, damage taken -40%' },
+  pumped: { name: 'Selfie Glow', icon: '🤳', desc: 'Damage dealt +30%' },
+  taunt: { name: 'Double Parked', icon: '🚧', desc: 'Draws most attacks, damage taken -60%' },
   stunned: { name: 'Stuck in Small Talk', icon: '💬', desc: 'Loses the next turn' },
-  spotlight: { name: 'Actually Correct', icon: '☝️', desc: 'Enemies must attack them' },
+  spotlight: { name: 'Actually Correct', icon: '☝️', desc: 'Enemies are much more likely to attack them' },
   hyped: { name: 'Karaoke Hype', icon: '🎤', desc: 'Damage dealt +40%' },
-  toasted: { name: 'Cheers', icon: '🥂', desc: 'Damage taken -15%' },
+  toasted: { name: 'Cheers', icon: '🥂', desc: 'Damage taken -25%' },
   sanitized: { name: 'Sanitized', icon: '🧼', desc: 'Immune to status effects' },
-  confused: { name: 'Circular Reference', icon: '🔁', desc: '40% chance to hit itself' },
+  confused: { name: 'Circular Reference', icon: '🔁', desc: '80% chance to hit itself' },
   poisoned: { name: 'Side Effects', icon: '🤢', desc: 'Loses Dignity every turn' },
-  weakened: { name: 'Put in Their Place', icon: '📉', desc: 'Damage dealt -30%' },
+  weakened: { name: 'Put in Their Place', icon: '📉', desc: 'Damage dealt -50%' },
   exposed: { name: 'Exposed', icon: '🔍', desc: 'Defence ignored: takes full damage' },
   tagged: { name: 'Security Tag', icon: '🏷️', desc: 'The next attacker gets stuck' },
   dugIn: { name: 'Dug In', icon: '🛡️', desc: 'Damage taken reduced' },
@@ -61,6 +61,49 @@ export interface Combatant {
   acted?: number;
   /** Statuses that count down on the turns of whoever applied them (see SOURCE_TICK), by applier key. */
   statusSrc?: Partial<Record<StatusId, string>>;
+  /** Threat entries accumulated this fight/wave (DES-81). */
+  threat?: { at: number; value: number; draw?: boolean }[];
+  /** Keyboard Warrior class effect bonus accumulated from enemy hits (DES-80). */
+  lastWord?: number;
+}
+
+/** Threat entries older than THREAT_ROUNDS * ROUND_TIME are ignored (DES-81). */
+export const THREAT_ROUNDS = 3;
+
+function hasClassEffect(c: Character | undefined, classId: Character['classId']): boolean {
+  return !!c && !c.unique && c.classId === classId;
+}
+
+/** True when The Committee Chair is in the party and every party member is standing (DES-83). */
+export function hasQuorum(b: Battle): boolean {
+  return b.party.some((p) => p.char?.unique === 'committeeChair') && b.party.every(alive);
+}
+
+function addThreat(b: Battle, c: Combatant, value: number, draw = false): void {
+  if (value <= 0) return;
+  (c.threat ??= []).push(draw ? { at: b.time, value, draw: true } : { at: b.time, value });
+}
+
+function currentThreat(b: Battle, c: Combatant): number {
+  if (!c.threat?.length) return 0;
+  const maxAge = THREAT_ROUNDS * ROUND_TIME;
+  let sum = 0;
+  for (const e of c.threat) {
+    if (b.time - e.at <= maxAge) sum += e.value;
+  }
+  return sum;
+}
+
+/** Drawing aggro (DES-81): halve others' non-draw threat, replace own draw entry with 0.5. */
+function drawAggro(b: Battle, actor: Combatant): void {
+  for (const p of b.party) {
+    if (p === actor || !p.threat) continue;
+    for (const e of p.threat) {
+      if (!e.draw) e.value *= 0.5;
+    }
+  }
+  actor.threat = (actor.threat ?? []).filter((e) => !e.draw);
+  addThreat(b, actor, 0.5, true);
 }
 
 /**
@@ -142,6 +185,11 @@ function setHp(c: Combatant, v: number): void {
   else c.hp = val;
 }
 function addStatus(c: Combatant, s: StatusId, turns = STATUS_TURNS, src?: Combatant): void {
+  if (s === 'stunned') {
+    c.statuses.stunned = Math.max(c.statuses.stunned ?? 0, turns);
+    if (c.statusSrc) delete c.statusSrc.stunned;
+    return;
+  }
   if (src && src.side !== c.side && SOURCE_TICK.has(s)) {
     // Applied during the source's turn, which then ticks once: +1 so it covers its next `turns` turns.
     c.statuses[s] = Math.max(turns + 1, c.statusSrc?.[s] === src.key ? c.statuses[s] ?? 0 : 0);
@@ -236,7 +284,7 @@ export function computeDamage(
   attacker: Combatant,
   target: Combatant,
   mult = 1,
-  opts: { ignoreDefense?: boolean; scale?: AttrId; type?: DamageType; crit?: boolean; basic?: boolean } = {},
+  opts: { ignoreDefense?: boolean; scale?: AttrId; type?: DamageType; crit?: boolean; basic?: boolean; quorum?: boolean } = {},
 ): number {
   let dmg = power(attacker) * mult * (0.8 + rand() * 0.4);
   const ch = attacker.char;
@@ -248,20 +296,28 @@ export function computeDamage(
       if (hasTalent(ch, 'leadedFuel')) dmg *= 1.1;
       dmg *= 1 + 0.1 * gearMult(ch, 'physDmg') + charAffix(ch, 'heavy') / 100;
     } else {
-      if (hasTalent(ch, 'pivotTable')) dmg *= 1.15;
+      if (hasTalent(ch, 'pivotTable')) dmg *= 1.2;
       dmg *= 1 + 0.1 * gearMult(ch, 'mentalDmg') + charAffix(ch, 'condescending') / 100;
     }
     dmg *= 1 + charAffix(ch, 'sharp') / 100;
+    if (hasClassEffect(ch, 'barbarian')) {
+      const share = hp(attacker) / maxHp(attacker);
+      dmg *= 1 + Math.min(CLASS_EFFECTS.barbarianMaxBonus, CLASS_EFFECTS.barbarianPerMissing * (1 - share));
+    }
+    if (hasClassEffect(ch, 'warrior') && (attacker.lastWord ?? 0) > 0) {
+      dmg *= 1 + attacker.lastWord!;
+    }
   }
   if (opts.crit) dmg *= CRIT_MULT;
   if (has(attacker, 'backPain')) dmg *= 0.7;
-  if (has(attacker, 'weakened')) dmg *= 0.7;
-  if (has(attacker, 'pumped')) dmg *= 1.2;
+  if (has(attacker, 'weakened')) dmg *= 0.5;
+  if (has(attacker, 'pumped')) dmg *= 1.3;
   if (has(attacker, 'hyped')) dmg *= 1.4;
   if (!opts.ignoreDefense && !has(target, 'exposed')) dmg -= defOf(target);
   if (has(target, 'embarrassed')) dmg *= 1.25;
-  if (has(target, 'taunt')) dmg *= 0.6;
-  if (has(target, 'toasted')) dmg *= 0.85;
+  if (has(target, 'taunt')) dmg *= 0.4;
+  if (has(target, 'toasted')) dmg *= 0.75;
+  if (opts.quorum) dmg *= 0.9;
   if (has(target, 'dugIn')) dmg *= 1 - (target.dugIn ?? 0);
   if (target.char) {
     dmg *= damageTakenMult(target.char);
@@ -312,8 +368,10 @@ function hit(b: Battle, attacker: Combatant, target: Combatant, mult = 1, opts: 
     if (attacker.flags?.nextCrit) crit = true;
     attacker.flags = { ...attacker.flags, honked: true, nextCrit: false };
   }
-  const dmg = computeDamage(attacker, target, mult, { ...opts, crit });
-  let after = hp(target) - dmg;
+  const hpBefore = hp(target);
+  const quorum = attacker.side === 'enemy' && target.side === 'party' && hasQuorum(b);
+  const dmg = computeDamage(attacker, target, mult, { ...opts, crit, quorum });
+  let after = hpBefore - dmg;
   if (tc && after <= 0 && hasTalent(tc, 'placebo') && !target.flags?.placebo) {
     target.flags = { ...target.flags, placebo: true };
     after = 1;
@@ -321,8 +379,21 @@ function hit(b: Battle, attacker: Combatant, target: Combatant, mult = 1, opts: 
   }
   setHp(target, after);
   say(b, `${crit ? 'Critical! ' : ''}${target.name} loses ${dmg} Dignity.`);
+  // Threat from damage dealt to an enemy (DES-81).
+  if (attacker.side === 'party' && target.side === 'enemy' && dmg > 0 && b.enemies.length > 0) {
+    const dealt = Math.min(hpBefore, dmg);
+    const avgMax = b.enemies.reduce((sum, e) => sum + maxHp(e), 0) / b.enemies.length;
+    if (avgMax > 0) addThreat(b, attacker, dealt / avgMax);
+  }
   if (target.side === 'enemy') checkEnrage(b, target);
   if (!alive(target)) say(b, target.side === 'enemy' ? `${target.name} gives up and leaves.` : `${target.name} is KO!`);
+  // Rogue class effect: knocking out an enemy restores 4% max Dignity to every living party member (DES-80).
+  if (ac && hasClassEffect(ac, 'rogue') && target.side === 'enemy' && !alive(target)) {
+    for (const p of b.party) {
+      if (!alive(p)) continue;
+      setHp(p, hp(p) + Math.round(maxHp(p) * CLASS_EFFECTS.rogueKoHealPct));
+    }
+  }
   // Smug suffix: knocking out an enemy gives some Dignity back.
   if (ac && target.side === 'enemy' && !alive(target) && alive(attacker)) {
     const pct = charAffix(ac, 'smug');
@@ -334,6 +405,10 @@ function hit(b: Battle, attacker: Combatant, target: Combatant, mult = 1, opts: 
         say(b, `${attacker.name} looks smug (+${gain} Dignity).`);
       }
     }
+  }
+  // Warrior class effect: every hit taken while staying standing adds +11% to next attack (DES-80).
+  if (attacker.side === 'enemy' && tc && hasClassEffect(tc, 'warrior') && alive(target)) {
+    target.lastWord = Math.min(CLASS_EFFECTS.warriorMaxBonus, (target.lastWord ?? 0) + CLASS_EFFECTS.warriorPerHit);
   }
   // Reactions of a party member who was hit.
   if (attacker.side === 'enemy' && tc && alive(attacker)) {
@@ -434,6 +509,8 @@ export function startBattle(s: GameState, specs: EnemySpec[], opts: BattleOpts =
     hp: 0,
     maxHp: 0,
     statuses: {},
+    threat: [],
+    lastWord: 0,
     next: 0,
   }));
   const counts: Record<string, number> = {};
@@ -487,6 +564,24 @@ export function startBattle(s: GameState, specs: EnemySpec[], opts: BattleOpts =
   say(b, firstDef.line);
   // Everyone starts somewhere in their first interval: the quick ones tend to open the fight.
   for (const c of all(b)) c.next = actionDelay(c) * (0.5 + 0.5 * rand());
+  // Wizard class effect: always acts first (multiple Wizards keep party order) (DES-80).
+  for (const mem of b.party) {
+    if (!hasClassEffect(mem.char, 'wizard')) continue;
+    const minNext = Math.min(...all(b).map((x) => x.next));
+    mem.next = minNext - 0.001;
+  }
+  // Chair's Desk Bell: 30% chance one non-boss enemy loses its first turn (once per fight/wave) (DES-83).
+  if (b.party.some((mem) => alive(mem) && mem.char?.weapon?.base === 'chairBell')) {
+    const eligible = b.enemies.filter((en) => {
+      const d = en.enemyId ? ENEMIES[en.enemyId] : undefined;
+      return d && !d.boss && !d.zoneBoss && alive(en);
+    });
+    if (eligible.length > 0 && chance(0.3)) {
+      const stunned = pick(eligible);
+      addStatus(stunned, 'stunned', 1);
+      say(b, `${stunned.name} is called to order before the fight begins.`);
+    }
+  }
   pickActor(b);
   beginTurn(b, s);
   return b;
@@ -504,6 +599,18 @@ function beginTurn(b: Battle, s: GameState): void {
     return;
   }
   b.skip = undefined;
+  // Bard class effect: at the start of their turn (even if skipped, not on bonusTurn),
+  // the whole living party recovers 2% Dignity. Multiple Bards: first living in party order only (DES-80).
+  if (
+    hasClassEffect(c.char, 'bard') &&
+    b.bonusTurn !== c.key &&
+    b.party.find((mem) => alive(mem) && hasClassEffect(mem.char, 'bard')) === c
+  ) {
+    for (const mem of b.party) {
+      if (!alive(mem)) continue;
+      setHp(mem, hp(mem) + Math.round(maxHp(mem) * CLASS_EFFECTS.bardTurnHealPct));
+    }
+  }
   if (has(c, 'heatwave') && c.char) {
     const loss = Math.round(maxStats(c.char).caffeine * 0.05);
     c.char.cur.caffeine = Math.max(0, c.char.cur.caffeine - loss);
@@ -521,7 +628,9 @@ function beginTurn(b: Battle, s: GameState): void {
     }
   }
   if (has(c, 'stunned')) {
-    delete c.statuses.stunned;
+    const left = (c.statuses.stunned ?? 1) - 1;
+    if (left > 0) c.statuses.stunned = left;
+    else delete c.statuses.stunned;
     b.skip = `${c.name} is still stuck in small talk and loses the turn.`;
   } else if (has(c, 'exhaustion') && chance(0.25)) {
     b.skip = `${c.name} is too exhausted to act.`;
@@ -645,22 +754,27 @@ export function walkAway(b: Battle): void {
 
 // ---------- player actions ----------
 
-/** Actual Caffeine/Patience cost after Bureaucratese and talents. */
-export function abilityCost(c: Character, abilityId: string): { caffeine: number; patience: number } {
+/** Actual Caffeine/Patience/Dignity cost after Bureaucratese and talents. */
+export function abilityCost(c: Character, abilityId: string): { caffeine: number; patience: number; dignity: number } {
   const def = ABILITIES[abilityId];
   let m = costMult(c);
   if (hasTalent(c, 'touchGrass') && c.cur.dignity < maxStats(c).dignity * 0.25) m *= 0.5;
-  if (def.type === 'mental' && hasTalent(c, 'keyboardShortcuts')) m *= 0.85;
+  if ((def.type === 'mental' || abilityId === 'circularRef' || abilityId === 'mandatoryMeeting') && hasTalent(c, 'keyboardShortcuts')) m *= 0.7;
   const f = (v: number | undefined) => (v ? Math.max(1, Math.round(v * m)) : 0);
-  return { caffeine: f(def.cost.caffeine), patience: f(def.cost.patience) };
+  let dignity = 0;
+  if (def.cost.dignity) {
+    dignity = Math.floor(def.cost.dignity.base + def.cost.dignity.perLevel * c.level + 0.5);
+  } else if (def.cost.dignityPct) {
+    dignity = Math.ceil((maxStats(c).dignity * def.cost.dignityPct) / 100);
+  }
+  return { caffeine: f(def.cost.caffeine), patience: f(def.cost.patience), dignity };
 }
 
 export function canAfford(c: Character, abilityId: string): boolean {
-  const cost = ABILITIES[abilityId].cost;
   const real = abilityCost(c, abilityId);
   if (real.caffeine > c.cur.caffeine) return false;
   if (real.patience > c.cur.patience) return false;
-  if (cost.dignityPct && c.cur.dignity <= Math.ceil((maxStats(c).dignity * cost.dignityPct) / 100)) return false;
+  if (real.dignity > 0 && c.cur.dignity <= real.dignity) return false;
   return true;
 }
 
@@ -669,7 +783,6 @@ export function canFlee(b: Battle): boolean {
 }
 
 export function fleeChance(c: Character): number {
-  if (hasTalent(c, 'talksWayOut')) return 1;
   return Math.max(0.2, Math.min(0.95, 0.4 + 0.3 * (c.cur.patience / maxStats(c).patience) + fleeBonus(c)));
 }
 
@@ -683,7 +796,8 @@ export function act(b: Battle, s: GameState, a: Action): void {
       const t = find(b, a.target);
       if (!t || !alive(t) || t.side !== 'enemy') throw new Error('Invalid target');
       say(b, `${actor.name} attacks ${t.name}.`);
-      hit(b, actor, t, 1, { basic: true });
+      const dmg = hit(b, actor, t, 1, { basic: true });
+      if (dmg > 0 && hasClassEffect(ch, 'warrior')) actor.lastWord = 0;
       break;
     }
     case 'ability':
@@ -728,27 +842,49 @@ export function applyItem(c: Character, itemId: string, mult = 1): void {
   }
 }
 
-/** Debuff on an enemy: duration +1 with Calendar Invite. */
-function debuff(actor: Combatant, target: Combatant, st: StatusId, turns: number): void {
-  addStatus(target, st, turns + (actor.char && hasTalent(actor.char, 'calendarInvite') ? 1 : 0), actor);
+/** Debuff on an enemy: duration +1 with Calendar Invite. Wizard spreads non-stun debuffs at 33% (DES-80). */
+function debuff(b: Battle, actor: Combatant, target: Combatant, st: StatusId, turns: number): void {
+  const dur = turns + (actor.char && hasTalent(actor.char, 'calendarInvite') ? 1 : 0);
+  addStatus(target, st, dur, actor);
+  if (target.side === 'enemy') addThreat(b, actor, 0.25);
+  if (hasClassEffect(actor.char, 'wizard') && st !== 'stunned' && target.side === 'enemy') {
+    for (const other of b.enemies) {
+      if (other === target || !alive(other)) continue;
+      if (chance(CLASS_EFFECTS.wizardSpreadChance)) {
+        addStatus(other, st, dur, actor);
+        if (st === 'poisoned' && target.poison !== undefined) other.poison = target.poison;
+        say(b, `${other.name} also catches ${STATUS_INFO[st].name}.`);
+      }
+    }
+  }
 }
 /** Bard-style buff on allies: duration +1 with Bottomless Spritz. */
 function buff(actor: Combatant, target: Combatant, st: StatusId, turns: number): void {
   addStatus(target, st, turns + (actor.char && hasTalent(actor.char, 'bottomlessSpritz') ? 1 : 0));
 }
-function heal(b: Battle, ch: Character, target: Combatant, amount: number): void {
+function heal(b: Battle, actor: Combatant, target: Combatant, amount: number): void {
+  const ch = actor.char!;
   let amt = Math.round(amount * scaleMult(ch, 'streetSmarts'));
   if (hasTalent(ch, 'expiredPrescription') && chance(0.2)) {
     amt *= 2;
     say(b, 'Expired, but twice as strong.');
   }
-  setHp(target, hp(target) + amt);
+  if (hasClassEffect(ch, 'cleric')) {
+    const share = hp(target) / maxHp(target);
+    amt = Math.round(amt * (1 + CLASS_EFFECTS.clericMaxHealBonus * (1 - share)));
+  }
+  const before = hp(target);
+  setHp(target, before + amt);
+  const actual = hp(target) - before;
+  if (actual > 0 && maxHp(target) > 0) addThreat(b, actor, actual / maxHp(target));
   say(b, `${target.name} recovers ${amt} Dignity.`);
 }
-function stun(b: Battle, ch: Character, target: Combatant, base: number, line: string, fail: string): void {
+function stun(b: Battle, actor: Combatant, target: Combatant, base: number, line: string, fail: string, turns = 1): void {
+  const ch = actor.char!;
   const p = base + socialBonus(ch) - (target.enemyId && ENEMIES[target.enemyId].boss ? 0.2 : 0);
   if (chance(p)) {
-    addStatus(target, 'stunned', 1);
+    addStatus(target, 'stunned', turns);
+    if (target.side === 'enemy') addThreat(b, actor, 0.25);
     say(b, line);
   } else say(b, fail);
 }
@@ -757,50 +893,69 @@ function useAbility(b: Battle, s: GameState, actor: Combatant, ch: Character, id
   const def = ABILITIES[id];
   if (!def) throw new Error('Unknown ability');
   if (!ch.talents.includes(id)) throw new Error('Ability not learned');
+  if ((id === 'secondCall' || id === 'adjourned') && (actor.uses?.[id] ?? 0) > 0) {
+    throw new Error('Already used this fight');
+  }
+  if (id === 'secondCall' && !b.party.some((p) => !alive(p))) {
+    throw new Error('No knocked-out party member');
+  }
   if (!canAfford(ch, id)) throw new Error('Not enough resources');
   if ((def.target === 'enemy' && (!target || target.side !== 'enemy' || !alive(target))) ||
       (def.target === 'ally' && (!target || target.side !== 'party' || !alive(target)))) {
     throw new Error('Invalid target');
   }
   say(b, `${actor.name} uses ${def.name}!`);
+  const paid = abilityCost(ch, id);
   if (hasTalent(ch, 'macroEnabled') && chance(0.2)) say(b, 'The macro runs itself. Free!');
   else {
-    const paid = abilityCost(ch, id);
     ch.cur.caffeine -= paid.caffeine;
     ch.cur.patience -= paid.patience;
   }
-  if (def.cost.dignityPct) ch.cur.dignity -= Math.ceil((maxStats(ch).dignity * def.cost.dignityPct) / 100);
+  if (paid.dignity > 0) ch.cur.dignity -= paid.dignity;
   actor.uses = { ...actor.uses, [id]: (actor.uses?.[id] ?? 0) + 1 };
   const enemies = b.enemies.filter(alive);
   const allies = b.party.filter(alive);
   const sc: HitOpts = { scale: def.scale, type: def.type };
   const t = target!;
+  let didDamage = false;
+  const doHit = (tgt: Combatant, mult: number, opts?: HitOpts) => {
+    const d = hit(b, actor, tgt, mult, opts);
+    if (d > 0) didDamage = true;
+    return d;
+  };
   switch (id) {
     // ----- Barbarian
     case 'roadRage':
-      hit(b, actor, t, 2.6, sc);
+      doHit(t, 3.3, sc);
+      if (!alive(t) && alive(actor) && paid.dignity > 0) {
+        setHp(actor, hp(actor) + paid.dignity);
+      }
       break;
     case 'doubleParking':
       addStatus(actor, 'taunt');
+      drawAggro(b, actor);
       say(b, `${actor.name} blocks the whole street. All eyes on them.`);
       break;
     case 'towTruck':
-      hit(b, actor, t, 0.8, sc);
-      if (alive(t)) stun(b, ch, t, 0.8, `${t.name} gets towed away for a turn.`, `${t.name} pays the fine on the spot.`);
+      doHit(t, 0.8, sc);
+      if (alive(t)) stun(b, actor, t, 0.8, `${t.name} gets towed away for a turn.`, `${t.name} pays the fine on the spot.`);
       break;
     case 'hornBlast':
-      hit(b, actor, t, 1.3, sc);
+      doHit(t, 1.3, sc);
       if (alive(t) && chance(0.3 + socialBonus(ch))) {
-        debuff(actor, t, 'exhaustion', STATUS_TURNS);
+        debuff(b, actor, t, 'exhaustion', STATUS_TURNS);
         say(b, `${t.name} is exhausted by the noise.`);
       }
       break;
     case 'rushHour':
-      for (const e of enemies) hit(b, actor, e, 1.1, sc);
+      for (const e of enemies) doHit(e, 1.6, sc);
       break;
     // ----- Rogue
     case 'unexpectedItem': {
-      hit(b, actor, t, 0.8, sc);
+      doHit(t, 0.8, sc);
+      if (alive(actor)) {
+        setHp(actor, hp(actor) + Math.round(maxHp(actor) * 0.04));
+      }
       const coins = income(randInt(2, 5) * Math.max(1, t.level));
       s.coins += coins;
       say(b, `${actor.name} pockets ${coins} coins. Nobody saw anything.`);
@@ -812,7 +967,7 @@ function useAbility(b: Battle, s: GameState, actor: Combatant, ch: Character, id
       break;
     }
     case 'skipQueue':
-      hit(b, actor, t, 0.9, sc);
+      doHit(t, 1, sc);
       // Works on every use, except during the extra turn it just gave (no endless chains).
       if (b.bonusTurn !== actor.key) {
         b.extraTurn = actor.key;
@@ -822,10 +977,10 @@ function useAbility(b: Battle, s: GameState, actor: Combatant, ch: Character, id
       }
       break;
     case 'cartRam':
-      hit(b, actor, t, 1.9, { ...sc, critBonus: 0.35 });
+      doHit(t, 1.9, { ...sc, critBonus: 0.35 });
       break;
     case 'clearanceSale':
-      for (const e of enemies) hit(b, actor, e, 0.8 * (1 + 0.6 * (1 - hp(e) / maxHp(e))), sc);
+      for (const e of enemies) doHit(e, 0.95 * (1 + 0.6 * (1 - hp(e) / maxHp(e))), sc);
       break;
     case 'securityTagTrap':
       addStatus(actor, 'tagged', 3);
@@ -833,7 +988,7 @@ function useAbility(b: Battle, s: GameState, actor: Combatant, ch: Character, id
       break;
     // ----- Cleric
     case 'takeTwo':
-      heal(b, ch, t, 25 + 5 * ch.level);
+      heal(b, actor, t, 26 + 2.4 * ch.level);
       t.statuses = {};
       break;
     case 'handSanitizer':
@@ -842,31 +997,32 @@ function useAbility(b: Battle, s: GameState, actor: Combatant, ch: Character, id
       say(b, `${t.name} is squeaky clean and immune to everything.`);
       break;
     case 'firstAidKit':
-      hit(b, actor, t, 1.4, sc);
-      heal(b, ch, actor, 8 + 2 * ch.level);
+      doHit(t, 1.15, sc);
+      heal(b, actor, actor, 8 + 2 * ch.level);
       break;
     case 'sideEffects':
       t.poison = Math.max(1, Math.round(power(actor) * 0.5 * scaleMult(ch, 'streetSmarts')));
-      debuff(actor, t, 'poisoned', 3);
-      debuff(actor, t, 'exhaustion', 3);
+      debuff(b, actor, t, 'poisoned', 3);
+      debuff(b, actor, t, 'exhaustion', 3);
       say(b, `${t.name} reads the side effects. All of them apply.`);
       break;
     case 'groupPharmacy':
-      for (const a of allies) heal(b, ch, a, 15 + 4 * ch.level);
+      for (const a of allies) heal(b, actor, a, 50 + 1.5 * ch.level);
       break;
     // ----- Bard
-    case 'happyHour': {
-      const amt = 5 + ch.level;
+    case 'happyHour':
       for (const a of allies) {
-        if (a.char) a.char.cur.patience = Math.min(maxStats(a.char).patience, a.char.cur.patience + amt);
-        buff(actor, a, 'pumped', 2);
+        heal(b, actor, a, 4 + 3.6 * ch.level);
+        buff(actor, a, 'pumped', 3);
       }
-      say(b, `Happy Hour! +${amt} Patience and everyone feels great.`);
+      say(b, 'Happy Hour! Everyone feels great.');
       break;
-    }
+    case 'leftOnRead':
+      doHit(t, 2, sc);
+      break;
     case 'toast':
       for (const a of allies) {
-        heal(b, ch, a, 8 + 2 * ch.level);
+        heal(b, actor, a, 8 + 4 * ch.level);
         buff(actor, a, 'toasted', 3);
       }
       break;
@@ -875,73 +1031,79 @@ function useAbility(b: Battle, s: GameState, actor: Combatant, ch: Character, id
       say(b, 'Karaoke Night! Nobody is ready. Everybody is hyped.');
       break;
     case 'anecdote':
-      stun(b, ch, t, 0.5, `${t.name} is trapped in an anecdote about your cousin's wedding.`, `${t.name} just says "mm-hm" and walks on.`);
+      doHit(t, 0.8, { scale: 'smallTalk', type: 'mental' });
+      if (alive(t)) {
+        const turns = t.enemyId && ENEMIES[t.enemyId].boss ? 1 : 2;
+        stun(b, actor, t, 0.5, `${t.name} is trapped in an anecdote about your cousin's wedding.`, `${t.name} just says "mm-hm" and walks on.`, turns);
+      }
       break;
     case 'compliment':
-      hit(b, actor, t, 2.2, sc);
+      doHit(t, 3, sc);
       if (alive(t)) {
-        debuff(actor, t, 'exposed', 3);
+        debuff(b, actor, t, 'exposed', 3);
         say(b, `"Brave of you to wear that." ${t.name} drops their guard.`);
       }
       break;
     // ----- Wizard
     case 'vlookup':
-      hit(b, actor, t, 1.3, { ...sc, ignoreDefense: true });
-      if (alive(t)) debuff(actor, t, 'exposed', 2);
+      doHit(t, 2, { ...sc, ignoreDefense: true });
+      if (alive(t)) debuff(b, actor, t, 'exposed', 2);
       break;
     case 'perMyLastEmail':
-      hit(b, actor, t, 1.2, sc);
-      if (alive(t)) debuff(actor, t, 'weakened', 2);
+      doHit(t, 1.6, sc);
+      if (alive(t)) debuff(b, actor, t, 'weakened', 3);
       break;
     case 'circularRef':
-      if (chance(0.75 + socialBonus(ch))) {
-        debuff(actor, t, 'confused', 3);
+      if (chance(0.9 + socialBonus(ch))) {
+        debuff(b, actor, t, 'confused', 3);
         say(b, `${t.name} stares at a formula that refers to itself.`);
       } else say(b, `${t.name} closes the spreadsheet without saving.`);
       break;
     case 'mandatoryMeeting':
-      for (const e of enemies) stun(b, ch, e, ENEMIES[e.enemyId!].boss ? 0.7 : 1, `${e.name} has to attend.`, `${e.name} declines the invite.`);
+      for (const e of enemies) stun(b, actor, e, ENEMIES[e.enemyId!].boss ? 0.7 : 1, `${e.name} has to attend.`, `${e.name} declines the invite.`);
       break;
     case 'replyAll':
-      for (const e of enemies) hit(b, actor, e, 0.9, sc);
+      for (const e of enemies) doHit(e, 1.3, sc);
       break;
     // ----- Keyboard Warrior
     case 'wellActually':
-      hit(b, actor, t, 1.1, sc);
+      doHit(t, 1.5, sc);
       addStatus(actor, 'spotlight', 2);
+      drawAggro(b, actor);
       say(b, `"Well, actually..." Everyone turns to ${actor.name}.`);
       break;
     case 'source':
-      hit(b, actor, t, 0.6, sc);
+      doHit(t, 0.6, sc);
       if (alive(t)) {
-        debuff(actor, t, 'embarrassed', STATUS_TURNS);
+        debuff(b, actor, t, 'embarrassed', STATUS_TURNS);
         say(b, `${t.name} has no source. Embarrassing.`);
       }
       break;
     case 'wallOfText': {
       const n = (actor.uses?.wallOfText ?? 1) - 1;
-      hit(b, actor, t, 1.2 + 0.4 * Math.min(3, n), sc);
+      doHit(t, 1.9 + 0.6 * Math.min(3, n), sc);
       if (n > 0) say(b, `The wall is ${n + 1} paragraphs long now.`);
       break;
     }
     case 'commentWar':
-      actor.dugIn = Math.min(0.4, 0.1 * enemies.length);
+      actor.dugIn = Math.min(0.4, 0.075 * enemies.length);
       addStatus(actor, 'spotlight', 3);
       addStatus(actor, 'dugIn', 3);
+      drawAggro(b, actor);
       say(b, `${actor.name} starts a Comment Section War. Everyone piles on (-${Math.round(actor.dugIn * 100)}% damage taken).`);
       break;
     case 'doxxing':
-      debuff(actor, t, 'weakened', 3);
+      debuff(b, actor, t, 'weakened', 4);
       say(b, `"I know where you park." ${t.name} looks worried.`);
       break;
     // ----- Unique companions (data/uniques.ts)
     case 'pointOfOrder':
-      hit(b, actor, t, 1.2, sc);
-      if (alive(t)) stun(b, ch, t, 0.6, `"Point of order!" ${t.name} has to wait for the floor.`, `${t.name} ignores the procedure.`);
+      doHit(t, 1.2, sc);
+      if (alive(t)) stun(b, actor, t, 0.6, `"Point of order!" ${t.name} has to wait for the floor.`, `${t.name} ignores the procedure.`);
       break;
     case 'motionCarried':
       for (const a of allies) {
-        heal(b, ch, a, 6 + Math.round(1.5 * ch.level));
+        heal(b, actor, a, Math.max(1, 4.5 * ch.level - 4));
         buff(actor, a, 'toasted', 3);
       }
       say(b, 'Motion carried, unanimously. The party feels represented.');
@@ -949,14 +1111,38 @@ function useAbility(b: Battle, s: GameState, actor: Combatant, ch: Character, id
     case 'readMinutes':
       say(b, `${actor.name} reads the minutes of the last meeting. All of them.`);
       for (const e of enemies) {
-        hit(b, actor, e, 0.8, sc);
+        doHit(e, 1.6, sc);
         if (alive(e) && chance(0.3 + socialBonus(ch))) {
-          debuff(actor, e, 'exhaustion', STATUS_TURNS);
+          debuff(b, actor, e, 'exhaustion', STATUS_TURNS);
           say(b, `${e.name} nods off.`);
         }
       }
       break;
+    case 'secondCall': {
+      const ko = b.party.find((p) => !alive(p));
+      if (ko) {
+        setHp(ko, Math.round(maxHp(ko) * 0.3));
+        ko.statuses = {};
+        if (ko.statusSrc) delete ko.statusSrc;
+        ko.next = b.time + actionDelay(ko);
+        say(b, `Second call! ${ko.name} is back in session.`);
+      }
+      break;
+    }
+    case 'adjourned':
+      for (const e of enemies) {
+        const p = e.enemyId && ENEMIES[e.enemyId].boss ? 0.7 : 0.9;
+        if (chance(p)) {
+          addStatus(e, 'stunned', 1);
+          addThreat(b, actor, 0.25);
+          say(b, `${e.name} leaves for the day.`);
+        } else {
+          say(b, `${e.name} demands a recount.`);
+        }
+      }
+      break;
   }
+  if (didDamage && hasClassEffect(ch, 'warrior')) actor.lastWord = 0;
 }
 
 // ---------- automatic steps ----------
@@ -978,22 +1164,79 @@ function enemyTurn(b: Battle, s: GameState, e: Combatant): void {
   const targets = b.party.filter(alive);
   if (targets.length === 0) return;
   checkEnrage(b, e); // poison or thorns may have pushed it below half
-  if (has(e, 'confused') && chance(0.4)) {
+  if (has(e, 'confused') && chance(0.8)) {
     say(b, `${e.name} is confused and hits itself.`);
     hit(b, e, e, 0.8);
     return;
   }
-  const taunting = targets.find((t) => has(t, 'taunt')) ?? targets.find((t) => has(t, 'spotlight'));
-  const target = taunting ?? weightedTarget(targets);
+  const odds = targetOdds(b, e.key);
+  let target = targets[targets.length - 1];
+  let r = rand();
+  for (const t of targets) {
+    r -= odds[t.key] ?? 0;
+    if (r < 0) {
+      target = t;
+      break;
+    }
+  }
   if (chance(def.special.chance)) {
     const moves = [def.special, ...(def.moves ?? [])];
     // A boss at full health doesn't waste a turn healing itself.
     const usable = moves.filter((m) => !(m.healSelfPct && !m.damageMult && hp(e) >= maxHp(e) * 0.9));
-    enemyMove(b, s, e, pick(usable.length ? usable : moves), target, targets);
+    const weights = usable.map((m) => moveWeight(e, m, target, targets));
+    const totalW = weights.reduce((a, x) => a + x, 0);
+    if (totalW <= 0) {
+      say(b, `${e.name} attacks ${target.name}.`);
+      hit(b, e, target, 1, { basic: true });
+      return;
+    }
+    let mr = rand() * totalW;
+    let chosen = usable[usable.length - 1];
+    for (let i = 0; i < usable.length; i++) {
+      mr -= weights[i];
+      if (mr < 0) {
+        chosen = usable[i];
+        break;
+      }
+    }
+    if (chosen.drainPatience && !chosen.damageMult && !chosen.aoe && chance(0.7)) {
+      let best = targets[0];
+      let bestPat = best.char?.cur.patience ?? 0;
+      for (let i = 1; i < targets.length; i++) {
+        const pat = targets[i].char?.cur.patience ?? 0;
+        if (pat > bestPat) {
+          bestPat = pat;
+          best = targets[i];
+        }
+      }
+      target = best;
+    }
+    enemyMove(b, s, e, chosen, target, targets);
   } else {
     say(b, `${e.name} attacks ${target.name}.`);
     hit(b, e, target, 1, { basic: true });
   }
+}
+
+function moveWeight(e: Combatant, m: EnemyMove, target: Combatant, targets: Combatant[]): number {
+  let w = 1;
+  if (m.healSelfPct) w *= hp(e) < maxHp(e) * 0.5 ? 3 : 0.4;
+  if (m.aoe) w *= targets.length > 1 ? 2 : 0.5;
+  if (m.selfStatus) {
+    if (has(e, m.selfStatus)) w *= 0;
+    else if (m.selfStatus === 'dugIn' && hp(e) < maxHp(e) * 0.6) w *= 2;
+  }
+  if (m.status) {
+    const moveTargets = m.aoe ? targets : [target];
+    if (moveTargets.every((t) => has(t, m.status!) || has(t, 'sanitized'))) {
+      w *= m.damageMult >= 1 ? 0.6 : 0;
+    }
+  }
+  if (m.drainPatience && !m.damageMult) {
+    const moveTargets = m.aoe ? targets : [target];
+    if (moveTargets.every((t) => (t.char?.cur.patience ?? 0) < 5)) w *= 0;
+  }
+  return w;
 }
 
 function enemyMove(b: Battle, s: GameState, e: Combatant, sp: EnemyMove, target: Combatant, targets: Combatant[]): void {
@@ -1040,12 +1283,30 @@ function checkEnrage(b: Battle, e: Combatant): void {
   say(b, `${e.name}: "${rage.name}"! ${rage.line}`);
 }
 
-/** Enemies pick at random, but Airpod wearers are picked half as often. */
-function weightedTarget(targets: Combatant[]): Combatant {
-  const w = targets.map((t) => (t.char ? Math.max(0.25, 1 - 0.5 * gearMult(t.char, 'lowProfile')) : 1));
-  let r = rand() * w.reduce((a, x) => a + x, 0);
-  for (let i = 0; i < targets.length; i++) if ((r -= w[i]) < 0) return targets[i];
-  return targets[targets.length - 1];
+/** Probability that enemy `enemyKey` targets each living party member (DES-81). */
+export function targetOdds(b: Battle, enemyKey: string): Record<string, number> {
+  const targets = b.party.filter(alive);
+  const out: Record<string, number> = {};
+  if (targets.length === 0) return out;
+  if (targets.length === 1) {
+    out[targets[0].key] = 1;
+    return out;
+  }
+  const enemy = find(b, enemyKey);
+  const ep = enemy && enemy.enemyId ? enemyPower(enemy) : 0;
+  const threats = targets.map((t) => currentThreat(b, t));
+  const denom = Math.max(0.5, threats.reduce((a, x) => a + x, 0));
+  const weights = targets.map((t, i) => {
+    const k = hp(t) <= 0.9 * ep ? 1 : 0;
+    const a = has(t, 'taunt') || has(t, 'spotlight') ? 10 : 1;
+    const l = t.char ? Math.max(0.25, 1 - 0.5 * gearMult(t.char, 'lowProfile')) : 1;
+    return (1 + (2 * threats[i]) / denom + k) * a * l;
+  });
+  const total = weights.reduce((a, x) => a + x, 0);
+  for (let i = 0; i < targets.length; i++) {
+    out[targets[i].key] = weights[i] / total;
+  }
+  return out;
 }
 
 /** An enemy status on a party member, unless they resist it. */

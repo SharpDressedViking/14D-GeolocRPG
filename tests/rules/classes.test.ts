@@ -55,7 +55,7 @@ describe('classes and stats', () => {
       const cone = coneTalents(id);
       const ring = (r: number) => cone.filter((x) => x.ring === r);
       expect([1, 2, 3, 4].map((r) => ring(r).length)).toEqual([1, 2, 3, 4]);
-      expect([1, 2, 3, 4].map((r) => ring(r).filter((x) => x.kind === 'active').length)).toEqual([1, 1, 1, 2]);
+      expect([1, 2, 3, 4].map((r) => ring(r).filter((x) => x.kind === 'active').length)).toEqual(id === 'bard' ? [1, 2, 1, 2] : [1, 1, 1, 2]);
       for (const x of cone) if (x.parent) expect(TALENTS[x.parent].ring).toBe(x.ring - 1);
     }
   });
