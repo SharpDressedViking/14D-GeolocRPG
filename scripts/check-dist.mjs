@@ -209,6 +209,15 @@ function main() {
     ...checkSavesLevel6({ repoDir: rootDir, savesDir, saveVersion, publishedSave: saveVersion - 1, baseRef: 'main' }),
   ];
 
+  try {
+    execFileSync(process.execPath, ['--test', path.join(rootDir, 'tests', 'product', 'workflow.test.mjs')], {
+      stdio: 'pipe',
+      encoding: 'utf8',
+    });
+  } catch (err) {
+    errors.push(`workflow.test.mjs failed: ${err.stdout || ''}${err.stderr || err.message}`);
+  }
+
   if (errors.length > 0) {
     console.error('check-dist: FAILED');
     for (const err of errors) console.error(`  - ${err}`);

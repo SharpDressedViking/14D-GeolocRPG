@@ -1,0 +1,262 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CAP_TELEMETRY_DISABLED: '1'
+
+permissions:
+  contents: read
+
+jobs:
+  regole:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-regole-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+
+  simulazioni:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-simulazioni-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run test:balance
+      - name: Upload balance report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: balance-report
+          path: balance.json
+          if-no-files-found: warn
+      - name: Summarize balance report
+        if: always() && hashFiles('balance.json') != ''
+        run: |
+          echo "## Balance Report (DES-65)" >> "$GITHUB_STEP_SUMMARY"
+          cat balance.json >> "$GITHUB_STEP_SUMMARY"
+
+  web:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-web-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run check:dist
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - run: npm run test:ui
+      - name: Upload single dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+
+  apk:
+    needs: [web]
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && 'release' || '' }}
+    concurrency:
+      group: release-apk-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - name: Download dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - run: npx cap sync android
+      - name: Decode signing keystore (main only)
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/urban-quest-release.p12"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/urban-quest-release.p12" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_ALIAS=urbanquest" >> "$GITHUB_ENV"
+      - name: Build release APK (main only)
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          APP_VERSION_CODE: ${{ 1000 + github.run_number }}
+          APP_VERSION_NAME: 0.1.${{ 1000 + github.run_number }}
+        run: |
+          cd android && ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../urban-quest.apk
+      - name: Check release APK (main only)
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: npm run check:apk -- --apk urban-quest.apk --dist dist --expected-version-code ${{ 1000 + github.run_number }} --expected-cert android/signing-cert.sha256
+      - name: Build prova APK (PR / non-main)
+        if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
+        env:
+          APP_VERSION_CODE: ${{ 1000 + github.run_number }}
+          APP_VERSION_NAME: 0.1.${{ 1000 + github.run_number }}
+        run: |
+          cd android && ./gradlew assembleProva --no-daemon
+          cp app/build/outputs/apk/prova/app-prova.apk ../urban-quest-prova.apk
+      - name: Remove temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/urban-quest-release.p12"
+      - name: Upload release APK
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: urban-quest-apk
+          path: urban-quest.apk
+          if-no-files-found: error
+      - name: Upload prova APK
+        if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: urban-quest-prova-apk
+          path: urban-quest-prova.apk
+          if-no-files-found: error
+
+  nativo:
+    needs: [web]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-nativo-${{ github.ref }}
+      cancel-in-progress: true
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [26, 29]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Check whether native hash changed
+        id: check
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          CUR="$(node scripts/native-hash.mjs)"
+          PUB="$(curl -sfL https://sharpdressedviking.github.io/14D-GeolocRPG/update.json | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.native || '');" || echo '')"
+          if [ "$CUR" != "$PUB" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-java@v4
+        if: steps.check.outputs.run == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Run instrumented BackupFilePlugin tests (DES-72)
+        if: steps.check.outputs.run == 'true'
+        uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: default
+          arch: x86_64
+          profile: Nexus 6
+          script: cd android && ./gradlew connectedDebugAndroidTest --no-daemon
+
+  pubblica:
+    needs: [regole, web, apk, nativo]
+    if: >-
+      always() &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name != 'pull_request' &&
+      needs.regole.result == 'success' &&
+      needs.web.result == 'success' &&
+      needs.apk.result == 'success' &&
+      (needs.nativo.result == 'success' || needs.nativo.result == 'skipped')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-pubblica
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: urban-quest-apk
+          path: .
+      - name: Package web-bundle.zip and update.json (DES-53)
+        run: |
+          mkdir -p site
+          cp -r dist/. site/
+          (cd dist && zip -r ../site/web-bundle.zip . -x '.*' -x '*/.*')
+          node -e "
+            const fs = require('fs');
+            const crypto = require('crypto');
+            const ver = JSON.parse(fs.readFileSync('dist/version.json', 'utf8'));
+            const zip = fs.readFileSync('site/web-bundle.zip');
+            ver.sha256 = crypto.createHash('sha256').update(zip).digest('hex');
+            fs.writeFileSync('site/update.json', JSON.stringify(ver, null, 2) + '\n');
+          "
+      - name: Step 1-3 — Verify monotonicity and upload APK (DES-52)
+        id: presite
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/publish.mjs site/update.json urban-quest.apk pre-site
+      - name: Upload Pages artifact
+        if: steps.presite.outputs.skip != 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Step 4 — Deploy site
+        id: deployment
+        if: steps.presite.outputs.skip != 'true'
+        uses: actions/deploy-pages@v4
+      - name: Step 5 — Verify published update.json (max 10 min)
+        if: steps.presite.outputs.skip != 'true'
+        run: node scripts/publish.mjs site/update.json urban-quest.apk verify-site
