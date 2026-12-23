@@ -173,6 +173,7 @@ interface RoadData {
 
 let loadingRoads = false;
 let roadsFailedAt = 0;
+let latestRoadPos: { lat: number; lon: number } | null = null;
 
 function readRoadCache(): RoadData | null {
   try {
@@ -188,7 +189,8 @@ function usable(d: { center: { lat: number; lon: number } }, at: { lat: number; 
 }
 
 /** Makes sure ways around `at` are loaded: from cache, else from Overpass (quietly, in background). */
-export function ensureRoads(at: { lat: number; lon: number }, online: boolean, now = Date.now()): void {
+export function ensureRoads(at: { lat: number; lon: number }, online: boolean, now = Date.now(), onLoaded?: () => void): void {
+  latestRoadPos = { lat: at.lat, lon: at.lon };
   const index = getRoadIndex();
   if (index && usable(index, at)) return;
   const c = readRoadCache();
@@ -207,8 +209,12 @@ export function ensureRoads(at: { lat: number; lon: number }, online: boolean, n
     const q = buildRoadQuery(center.lat, center.lon);
     try {
       const lines = parseRoads(await ask(q, 'roads'));
-      setRoads(center, lines);
       storage.set(ROADS_CACHE_KEY, JSON.stringify({ center, time: Date.now(), lines } satisfies RoadData));
+      // DES-48: apply only if the player is still within 300 m of the requested centre.
+      if (latestRoadPos && distance(latestRoadPos, center) <= 300) {
+        setRoads(center, lines);
+        onLoaded?.();
+      }
     } catch (e) {
       roadsFailedAt = Date.now();
       console.warn(e);

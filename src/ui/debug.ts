@@ -26,7 +26,7 @@ function startHold(app: App, north: number, east: number): void {
   step();
   holdTimer = window.setInterval(step, TICK);
 }
-function stopHold(): void {
+export function stopHold(): void {
   clearInterval(holdTimer);
   holdTimer = undefined;
 }

@@ -15,7 +15,6 @@ const PAGES = 'https://sharpdressedviking.github.io/14D-GeolocRPG/';
 export const APK_URL = 'https://github.com/sharpdressedviking/14d-geolocrpg/releases/download/android-latest/urban-quest.apk';
 const PENDING_KEY = 'urbanrpg.update.pending'; // { id, version } of a downloaded bundle not yet in use
 const TRIED_KEY = 'urbanrpg.update.tried'; // web hash of a bundle applied once (do not re-download if it rolled back)
-const CHECK_EVERY_MS = 60 * 60 * 1000;
 const SEEN_KEY = 'urbanrpg.update.seen'; // bundle id of the last version that showed the "updated" toast
 /** One line on what the latest web update brings, shown once after the app switched to it. */
 const WHATS_NEW = 'the main story now allows two steps a day (the story tells you why it has to wait for tomorrow)';
@@ -141,13 +140,12 @@ export async function announceUpdate(): Promise<void> {
   }
 }
 
-/** Background checks: a few seconds after start and when the app comes back after an hour. */
+/** Background check shortly after startup; foreground checks are driven by App.onVisibilityChange (DES-35). */
 export function scheduleChecks(): void {
   if (!isNative()) return;
-  window.setTimeout(() => void checkForUpdate(), 8000);
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && Date.now() - update.lastCheck > CHECK_EVERY_MS) void checkForUpdate();
-  });
+  window.setTimeout(() => {
+    if (document.visibilityState === 'visible') void checkForUpdate();
+  }, 8000);
 }
 
 export async function checkForUpdate(manual = false): Promise<void> {

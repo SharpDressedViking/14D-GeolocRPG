@@ -343,3 +343,5 @@
 > {0} se ne va per oggi.
 < {0} demands a recount.
 > {0} chiede il riconteggio.
+< Resuming your battle.
+> Riprendi il combattimento.

@@ -397,6 +397,8 @@
 > 📲 Scarica la nuova app
 < 🔍 Check now
 > 🔍 Controlla ora
+< Cannot move Base during a fight.
+> Non puoi spostare la Base durante un combattimento.
 
 # Create screen
 < Your name

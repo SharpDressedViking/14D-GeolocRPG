@@ -88,7 +88,7 @@ test('DES-84: once-per-fight disabled notes and no "threat" text in combat (even
     for (const c of [...b.party, ...b.enemies]) c.next = 999;
     chairComb.next = 0;
     chairComb.uses = { adjourned: 1 };
-    b.activeKey = chairComb.key;
+    b.actor = chairComb.key;
     b.phase = 'input';
     app.renderCombat();
   });

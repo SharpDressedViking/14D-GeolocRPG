@@ -40,7 +40,7 @@ export interface WalkResult {
 }
 
 /** Process a position fix: accumulate walked distance and roll for finds along the way. */
-export function processPosition(s: GameState, p: PositionUpdate, canFind: boolean): WalkResult {
+export function processPosition(s: GameState, p: PositionUpdate, canFind: boolean, claimDaily = true): WalkResult {
   const w = s.walk;
   s.lastPos = { lat: p.lat, lon: p.lon };
   const gap = !p.simulated && w.lastFixAt != null && p.time - w.lastFixAt > WALK.maxGapMs;
@@ -67,7 +67,7 @@ export function processPosition(s: GameState, p: PositionUpdate, canFind: boolea
   }
 
   w.total += d;
-  const daily = addDailyDistance(s, d, p.time);
+  const daily = addDailyDistance(s, d, p.time, claimDaily);
   if (!p.simulated) noteWalk(s, d, w.day, w.today);
   let find: string | undefined;
   if (canFind) {
@@ -85,8 +85,8 @@ export function localDay(time: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** Adds distance to today's total, resetting at local midnight, and awards daily goals reached. */
-export function addDailyDistance(s: GameState, metres: number, time: number): string[] {
+/** Adds distance to today's total, resetting at local midnight, and optionally awards daily goals reached. */
+export function addDailyDistance(s: GameState, metres: number, time: number, claimRewards = true): string[] {
   const w = s.walk;
   const day = localDay(time);
   if (w.day !== day) {
@@ -95,6 +95,19 @@ export function addDailyDistance(s: GameState, metres: number, time: number): st
     w.goalsClaimed = 0;
   }
   w.today += metres;
+  return claimRewards ? claimDailyGoals(s, time) : [];
+}
+
+/** Awards any daily walk goals already reached for the current local day (DES-36). */
+export function claimDailyGoals(s: GameState, time = Date.now()): string[] {
+  const w = s.walk;
+  const day = localDay(time);
+  if (w.day !== day) {
+    w.day = day;
+    w.today = 0;
+    w.goalsClaimed = 0;
+    return [];
+  }
   const msgs: string[] = [];
   while (w.goalsClaimed < DAILY_GOALS.length && w.today >= DAILY_GOALS[w.goalsClaimed].metres) {
     const g = DAILY_GOALS[w.goalsClaimed];

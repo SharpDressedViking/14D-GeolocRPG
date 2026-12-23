@@ -1021,18 +1021,21 @@ export function openMenu(app: App): void {
 function baseMenuSection(app: App): HTMLElement {
   const s = app.s;
   const here = app.pos;
+  const canMoveHere = !!here && !app.battle && !app.posStale;
   const check = canPlaceBase(s);
   const place = () => {
-    if (!here) return toast('Waiting for your position.');
+    if (app.battle) return toast('Cannot move Base during a fight.');
+    if (!here || app.posStale) return toast('Waiting for your position.');
     if (s.base && !confirmTwice('move-base')) return toast(`Tap again to move your Base here for ${moveCost(s)} coins.`);
     const first = !s.base;
     const r = placeBase(s, here);
     if (!r.ok) return toast(r.reason);
+    if (first) guideOnBaseSetUp(s);
     toast(r.cost ? `Base moved here (−🪙 ${r.cost}). Your storage came along.` : '🛋️ Base set up here!');
     app.flush(true);
+    app.onBaseMoved();
     app.changed();
     if (!first) return openMenu(app);
-    guideOnBaseSetUp(s);
     closeSheet();
     app.renderAll();
     app.guide();
@@ -1040,7 +1043,7 @@ function baseMenuSection(app: App): HTMLElement {
   if (!s.base) {
     return section('Base',
       h('p', { class: 'muted' }, `Pick a spot as your Base: cheap rest and a storage for ${BASE.storageMax} pieces of equipment. Setting it up is free; after that you can move it once a week for a small fee.`),
-      h('button', { class: 'btn primary', disabled: !here, onclick: place }, '🛋️ Set up Base here'),
+      h('button', { class: 'btn primary', disabled: !canMoveHere, onclick: place }, '🛋️ Set up Base here'),
     );
   }
   const dist = here ? distance(here, s.base) : null;
@@ -1050,7 +1053,7 @@ function baseMenuSection(app: App): HTMLElement {
   return section('Base',
     h('p', null, `🛋️ ${dist === null ? '' : dist <= BASE.radius ? 'You are at your Base. ' : `${formatDistance(dist)} away. `}Storage ${s.base.storage.length}/${BASE.storageMax}.`),
     h('p', { class: 'muted' }, week),
-    h('button', { class: 'btn small', disabled: !here || !check.ok, onclick: place }, `Move Base here · 🪙 ${moveCost(s)}`),
+    h('button', { class: 'btn small', disabled: !canMoveHere || !check.ok, onclick: place }, `Move Base here · 🪙 ${moveCost(s)}`),
   );
 }
 

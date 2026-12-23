@@ -15,6 +15,7 @@ test('walk-away thresholds (40/60 fight, 80/100 zone), 10s reset, 20s freshness,
 
   const res = await phone.page.evaluate(() => {
     const app = (window as any).app;
+    app.s.tutorial.done = true;
     app.s.tutorial.unread = null;
     app.s.tutorial.queue = [];
     app.cardOpen = false;
