@@ -1,4 +1,4 @@
-import { endpointOrder, noteFailure, query, resetPoiBackoff, saveEndpoint } from './overpass';
+import { ask } from './overpass';
 import { buildQuery, dedupeNearby, parseOverpass, REFETCH_DISTANCE } from './pois';
 import { buildRoadQuery, getRoadIndex, parseRoads, ROADS, setRoads } from './roads';
 import * as storage from './storage';
@@ -48,23 +48,12 @@ export function cacheCenter(): { lat: number; lon: number } | null {
   return readPoiCache()?.center ?? null;
 }
 
-/** One round over all endpoints. On total failure, records a backoff and throws. */
+/** One round over all endpoints via the single-flight Overpass transport. */
 export async function fetchPois(pos: { lat: number; lon: number }): Promise<Poi[]> {
   const q = buildQuery(pos.lat, pos.lon);
-  const errors: string[] = [];
-  for (const url of endpointOrder()) {
-    try {
-      const pois = parseOverpass(await query(url, q), pos);
-      storage.set(POI_CACHE_KEY, JSON.stringify({ center: pos, time: Date.now(), pois } satisfies PoiCache));
-      saveEndpoint(url);
-      resetPoiBackoff();
-      return pois;
-    } catch (e) {
-      errors.push(e instanceof Error ? e.message : String(e));
-    }
-  }
-  noteFailure();
-  throw new Error(errors.join(' | '));
+  const pois = parseOverpass(await ask(q, 'places'), pos);
+  storage.set(POI_CACHE_KEY, JSON.stringify({ center: pos, time: Date.now(), pois } satisfies PoiCache));
+  return pois;
 }
 
 export function clearPoiCache(): void {
@@ -115,18 +104,15 @@ export function ensureRoads(at: { lat: number; lon: number }, online: boolean, n
   const center = { lat: at.lat, lon: at.lon };
   void (async () => {
     const q = buildRoadQuery(center.lat, center.lon);
-    for (const url of endpointOrder()) {
-      try {
-        const lines = parseRoads(await query(url, q));
-        setRoads(center, lines);
-        storage.set(ROADS_CACHE_KEY, JSON.stringify({ center, time: Date.now(), lines } satisfies RoadData));
-        loadingRoads = false;
-        return;
-      } catch (e) {
-        console.warn(e);
-      }
+    try {
+      const lines = parseRoads(await ask(q, 'roads'));
+      setRoads(center, lines);
+      storage.set(ROADS_CACHE_KEY, JSON.stringify({ center, time: Date.now(), lines } satisfies RoadData));
+    } catch (e) {
+      roadsFailedAt = Date.now();
+      console.warn(e);
+    } finally {
+      loadingRoads = false;
     }
-    roadsFailedAt = Date.now();
-    loadingRoads = false;
   })();
 }

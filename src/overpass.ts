@@ -13,14 +13,31 @@ export const ENDPOINTS = [
 ];
 const ENDPOINT_KEY = 'urbanrpg.poiEndpoint';
 const BACKOFF_KEY = 'urbanrpg.poiBackoff';
-/** Wait after 1, 2, 3, 4, 5+ consecutive failed rounds. */
+/** Wait after 1, 2, 3, 4, 5+ consecutive failed rounds for places. */
 const BACKOFF_MS = [60_000, 2 * 60_000, 5 * 60_000, 10 * 60_000, 15 * 60_000];
-const REQUEST_TIMEOUT = 20000;
+const MAX_BACKOFF_MS = BACKOFF_MS[BACKOFF_MS.length - 1];
+const ROADS_BACKOFF_MS = 5 * 60_000;
+const REQUEST_TIMEOUT = 20_000;
+
+export type OverpassGroup = 'places' | 'roads';
+export type OverpassErrorReason = 'offline' | 'waiting' | 'failed' | 'stopped';
+
+export class OverpassError extends Error {
+  constructor(
+    readonly reason: OverpassErrorReason,
+    message = `Overpass ${reason}`,
+  ) {
+    super(message);
+    this.name = 'OverpassError';
+  }
+}
 
 interface Backoff {
   failures: number;
   until: number;
 }
+
+let roadsUntil = 0;
 
 function readBackoff(): Backoff {
   try {
@@ -32,35 +49,66 @@ function readBackoff(): Backoff {
   return { failures: 0, until: 0 };
 }
 
-/** ms until the next Overpass attempt is allowed (0 = now). Survives reloads. */
-export function poiRetryIn(now = Date.now()): number {
-  return Math.max(0, readBackoff().until - now);
-}
-
 export function backoffDelay(failures: number): number {
   return BACKOFF_MS[Math.min(Math.max(failures, 1), BACKOFF_MS.length) - 1];
 }
 
-export function noteFailure(): void {
+/** ms until the next Overpass attempt is allowed for `group` (0 = now). */
+export function retryIn(group: OverpassGroup, now = Date.now()): number {
+  if (group === 'roads') return Math.min(ROADS_BACKOFF_MS, Math.max(0, roadsUntil - now));
+  return Math.min(MAX_BACKOFF_MS, Math.max(0, readBackoff().until - now));
+}
+
+/** Clears the backoff wait for `group`. */
+export function resetRetry(group: OverpassGroup): void {
+  if (group === 'roads') {
+    roadsUntil = 0;
+    return;
+  }
+  storage.remove(BACKOFF_KEY);
+}
+
+function noteFailure(group: OverpassGroup): void {
+  if (group === 'roads') {
+    roadsUntil = Date.now() + ROADS_BACKOFF_MS;
+    return;
+  }
   const failures = readBackoff().failures + 1;
   storage.set(BACKOFF_KEY, JSON.stringify({ failures, until: Date.now() + backoffDelay(failures) }));
 }
 
-export function resetPoiBackoff(): void {
-  storage.remove(BACKOFF_KEY);
-}
-
-export function saveEndpoint(url: string): void {
+function saveEndpoint(url: string): void {
   storage.set(ENDPOINT_KEY, url);
 }
 
-export function endpointOrder(): string[] {
+function endpointOrder(): string[] {
   const last = storage.get(ENDPOINT_KEY);
   return last && ENDPOINTS.includes(last) ? [last, ...ENDPOINTS.filter((u) => u !== last)] : [...ENDPOINTS];
 }
 
-export async function query(url: string, data: string): Promise<any> {
+function isOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
+interface QueueEntry {
+  query: string;
+  group: OverpassGroup;
+  resolve: (value: unknown) => void;
+  reject: (reason: unknown) => void;
+}
+
+const queue: QueueEntry[] = [];
+let running = false;
+let activeAbort: AbortController | null = null;
+let activeStopped = false;
+
+async function fetchOne(url: string, data: string, parentSignal: AbortSignal): Promise<unknown> {
   const ctrl = new AbortController();
+  const onParentAbort = () => ctrl.abort();
+  if (parentSignal.aborted) {
+    throw new OverpassError('stopped');
+  }
+  parentSignal.addEventListener('abort', onParentAbort, { once: true });
   const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT);
   try {
     const res = await fetch(url, {
@@ -68,6 +116,7 @@ export async function query(url: string, data: string): Promise<any> {
       body: new URLSearchParams({ data }),
       signal: ctrl.signal,
     });
+    if (parentSignal.aborted) throw new OverpassError('stopped');
     if (!res.ok) throw new Error(`Overpass HTTP ${res.status} at ${url}`);
     const text = await res.text();
     let json: any;
@@ -83,5 +132,77 @@ export async function query(url: string, data: string): Promise<any> {
     return json;
   } finally {
     clearTimeout(timer);
+    parentSignal.removeEventListener('abort', onParentAbort);
+  }
+}
+
+async function runQueue(): Promise<void> {
+  if (running) return;
+  running = true;
+  try {
+    while (queue.length > 0) {
+      const entry = queue.shift()!;
+      if (isOffline()) {
+        entry.reject(new OverpassError('offline'));
+        continue;
+      }
+      if (retryIn(entry.group) > 0) {
+        entry.reject(new OverpassError('waiting'));
+        continue;
+      }
+      const roundAbort = new AbortController();
+      activeAbort = roundAbort;
+      activeStopped = false;
+      let succeeded = false;
+      const errors: string[] = [];
+      for (const url of endpointOrder()) {
+        if (activeStopped) break;
+        try {
+          const json = await fetchOne(url, entry.query, roundAbort.signal);
+          if (activeStopped) break;
+          saveEndpoint(url);
+          resetRetry(entry.group);
+          entry.resolve(json);
+          succeeded = true;
+          break;
+        } catch (e) {
+          if (activeStopped) break;
+          errors.push(e instanceof Error ? e.message : String(e));
+        }
+      }
+      activeAbort = null;
+      if (activeStopped) {
+        entry.reject(new OverpassError('stopped'));
+      } else if (!succeeded) {
+        noteFailure(entry.group);
+        entry.reject(new OverpassError('failed', errors.join(' | ')));
+      }
+    }
+  } finally {
+    running = false;
+  }
+}
+
+/**
+ * Single-flight Overpass POST transport (DES-25).
+ * Rejects with OverpassError whose reason is one of: 'offline' | 'waiting' | 'failed' | 'stopped'.
+ */
+export function ask(query: string, group: OverpassGroup): Promise<unknown> {
+  if (isOffline()) return Promise.reject(new OverpassError('offline'));
+  if (retryIn(group) > 0) return Promise.reject(new OverpassError('waiting'));
+  return new Promise((resolve, reject) => {
+    queue.push({ query, group, resolve, reject });
+    void runQueue();
+  });
+}
+
+/** Cancels the in-flight request and clears the queue without adding backoff. */
+export function stopAll(): void {
+  if (activeAbort) {
+    activeStopped = true;
+    activeAbort.abort();
+  }
+  while (queue.length > 0) {
+    queue.shift()!.reject(new OverpassError('stopped'));
   }
 }

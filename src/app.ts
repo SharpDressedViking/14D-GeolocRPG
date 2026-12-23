@@ -4,7 +4,7 @@ import { PLACES } from './data/places';
 import { ZONE_RULES } from './data/zones';
 import { noteBattle, notePlace } from './journal';
 import { isOnline } from './offline';
-import { poiRetryIn, resetPoiBackoff } from './overpass';
+import { retryIn, resetRetry } from './overpass';
 import { cacheCenter, cachedPois, ensureRoads, fetchPois, stalePois } from './places';
 import { fakePois, REFETCH_DISTANCE } from './pois';
 import { onBattleWon, onVisit, onWalked } from './quests';
@@ -223,7 +223,7 @@ export class App {
       return;
     }
     // After failures, wait (1 → 15 min, kept across reloads) instead of hammering Overpass.
-    if (!force && poiRetryIn() > 0) {
+    if (!force && retryIn('places') > 0) {
       if (this.poiStatus !== 'stale' && this.poiStatus !== 'error') this.usePoiFallback(at);
       return;
     }
@@ -284,7 +284,7 @@ export class App {
     this.online = on;
     if (on && (this.poiStatus === 'stale' || this.poiStatus === 'error')) {
       // Being offline is not the servers' fault: don't make the player wait out the backoff.
-      resetPoiBackoff();
+      resetRetry('places');
       this.ensurePois();
     }
     this.renderHud();

@@ -2,16 +2,10 @@
  * Self-update for the Android app (Capacitor). Does nothing in the browser,
  * where the service worker already picks up new versions.
  *
- * Every push to main publishes on GitHub Pages:
- *   version.json     { web, native }  web = hash of the build, native = scripts/native-hash.mjs
+ * Every push to main publishes on GitHub Pages (DES-29, DES-53):
+ *   version.json     { release, web, native, save }
  *   web-bundle.zip   the whole web build
- *   update.json      version.json + sha256 of the zip (the updater refuses a zip without it)
- * The app compares that with its own ./version.json:
- *   - same native, different web → download the zip in the background (Capgo updater,
- *     same localhost origin so the save in localStorage is untouched) and switch to it
- *     at the next app start, or right away from Menu → "Restart now". Never mid-fight.
- *   - different native → the web code may need native pieces this APK lacks, so it
- *     stays on its version and offers the new APK (Android asks to confirm the install).
+ *   update.json      version.json + sha256 of the zip
  */
 import { Capacitor } from '@capacitor/core';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
@@ -20,13 +14,24 @@ import * as storage from './storage';
 const PAGES = 'https://sharpdressedviking.github.io/14D-GeolocRPG/';
 export const APK_URL = 'https://github.com/sharpdressedviking/14d-geolocrpg/releases/download/android-latest/urban-quest.apk';
 const PENDING_KEY = 'urbanrpg.update.pending'; // { id, version } of a downloaded bundle not yet in use
+const TRIED_KEY = 'urbanrpg.update.tried'; // web hash of a bundle applied once (do not re-download if it rolled back)
 const CHECK_EVERY_MS = 60 * 60 * 1000;
 const SEEN_KEY = 'urbanrpg.update.seen'; // bundle id of the last version that showed the "updated" toast
 /** One line on what the latest web update brings, shown once after the app switched to it. */
-const WHATS_NEW = 'the main story now allows two steps a day (the story tells you why it has to wait for tomorrow)'
+const WHATS_NEW = 'the main story now allows two steps a day (the story tells you why it has to wait for tomorrow)';
+const SHA256_RE = /^[0-9a-f]{64}$/i;
 
-interface VersionInfo { web: string; native: string; sha256?: string }
+export interface VersionInfo {
+  release: number;
+  web: string;
+  native: string;
+  save: number;
+  sha256?: string;
+}
 export type UpdateStatus = 'off' | 'idle' | 'checking' | 'latest' | 'downloading' | 'ready' | 'apk' | 'error';
+
+let checkAbort: AbortController | null = null;
+let statusBeforeCheck: UpdateStatus = 'idle';
 
 export const update = {
   status: 'off' as UpdateStatus,
@@ -36,6 +41,8 @@ export const update = {
   lastCheck: 0,
   onChange: (() => {}) as () => void,
   notify: ((_msg: string) => {}) as (msg: string) => void,
+  localBuild,
+  stopCheck,
 };
 
 const isNative = () => Capacitor.isNativePlatform();
@@ -45,11 +52,18 @@ function setStatus(s: UpdateStatus): void {
   update.onChange();
 }
 
-async function getJson(url: string): Promise<VersionInfo> {
-  const r = await fetch(url, { cache: 'no-store' });
+async function getJson(url: string, signal?: AbortSignal): Promise<VersionInfo> {
+  const r = await fetch(url, { cache: 'no-store', signal });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const j = await r.json();
-  if (typeof j?.web !== 'string' || typeof j?.native !== 'string') throw new Error('bad version.json');
+  if (
+    typeof j?.web !== 'string' ||
+    typeof j?.native !== 'string' ||
+    typeof j?.release !== 'number' ||
+    typeof j?.save !== 'number'
+  ) {
+    throw new Error('bad version.json');
+  }
   return j;
 }
 
@@ -59,6 +73,24 @@ function readPending(): { id: string; version: string } | null {
   } catch {
     return null;
   }
+}
+
+/** Returns the running web version string from ./version.json, or 'dev' if missing/unreadable. */
+export async function localBuild(): Promise<string> {
+  try {
+    const info = await getJson('./version.json');
+    return info.web;
+  } catch {
+    return 'dev';
+  }
+}
+
+/** Interrupts an in-progress update check and restores the previous status; leaves downloads untouched. */
+export function stopCheck(): void {
+  if (update.status !== 'checking') return;
+  checkAbort?.abort();
+  checkAbort = null;
+  setStatus(statusBeforeCheck);
 }
 
 /**
@@ -83,6 +115,7 @@ export async function startUpdater(): Promise<boolean> {
       if (cur.bundle.id !== pending.id) {
         const { bundles } = await CapacitorUpdater.list();
         if (bundles.some((b) => b.id === pending.id && b.status === 'success')) {
+          storage.set(TRIED_KEY, pending.version);
           await CapacitorUpdater.set({ id: pending.id }); // reloads the WebView
           return true;
         }
@@ -120,24 +153,53 @@ export function scheduleChecks(): void {
 export async function checkForUpdate(manual = false): Promise<void> {
   if (!isNative() || update.status === 'checking' || update.status === 'downloading') return;
   if (update.status === 'ready' && !manual) return;
+  const prevStatus = update.status;
+  statusBeforeCheck = prevStatus;
+  const ctrl = new AbortController();
+  checkAbort = ctrl;
   update.lastCheck = Date.now();
   setStatus('checking');
   try {
-    update.local ??= await getJson('./version.json');
-    update.remote = await getJson(`${PAGES}update.json?t=${Date.now()}`);
+    update.local ??= await getJson('./version.json', ctrl.signal);
+    update.remote = await getJson(`${PAGES}update.json?t=${Date.now()}`, ctrl.signal);
   } catch (e) {
+    if (ctrl.signal.aborted) return;
+    checkAbort = null;
     update.error = navigator.onLine === false ? 'offline' : (e as Error).message;
     setStatus('error');
     return;
   }
+  if (ctrl.signal.aborted) return;
+  checkAbort = null;
+
   const { local, remote } = update;
+  // DES-29 comparison order:
+  // 1. release <= local.release -> nothing
+  if (remote.release <= local.release) {
+    setStatus('latest');
+    return;
+  }
+  // 2. native different -> propose APK, do not download
   if (remote.native !== local.native) {
-    if (update.status !== 'apk' || manual) update.notify('📲 A new version of the app is out. Menu → Download new app.');
+    if (prevStatus !== 'apk' || manual) update.notify('📲 A new version of the app is out. Menu → Download new app.');
     setStatus('apk');
     return;
   }
+  // 3. native equal, web equal -> nothing
   if (remote.web === local.web) {
     setStatus('latest');
+    return;
+  }
+  // 4. native equal, web different -> skip if already tried and didn't start
+  const tried = storage.get(TRIED_KEY);
+  if (tried && tried === remote.web) {
+    setStatus('latest');
+    return;
+  }
+  // Reject missing or invalid sha256 before downloading
+  if (typeof remote.sha256 !== 'string' || !SHA256_RE.test(remote.sha256)) {
+    update.error = 'missing or invalid sha256';
+    setStatus('error');
     return;
   }
   setStatus('downloading');
@@ -148,7 +210,7 @@ export async function checkForUpdate(manual = false): Promise<void> {
       (await CapacitorUpdater.download({
         url: `${PAGES}web-bundle.zip?v=${remote.web}`,
         version: remote.web,
-        checksum: remote.sha256 ?? '',
+        checksum: remote.sha256,
       }));
     storage.set(PENDING_KEY, JSON.stringify({ id: bundle.id, version: remote.web }));
     setStatus('ready');
@@ -164,12 +226,17 @@ export async function applyUpdateNow(): Promise<void> {
   const pending = readPending();
   if (!pending) return;
   storage.remove(PENDING_KEY);
+  storage.set(TRIED_KEY, pending.version);
   await CapacitorUpdater.set({ id: pending.id });
 }
 
 /** One line for the Menu. */
 export function updateLabel(): string {
   const v = update.local ? ` (version ${update.local.web.slice(0, 7)})` : '';
+  const tried = storage.get(TRIED_KEY);
+  if (tried && update.remote && tried === update.remote.web && update.local?.web !== tried) {
+    return `Waiting for the next version${v}.`;
+  }
   switch (update.status) {
     case 'checking': return 'Checking for updates…';
     case 'latest': return `Up to date${v}.`;
