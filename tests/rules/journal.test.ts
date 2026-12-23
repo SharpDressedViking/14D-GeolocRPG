@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { deserialize, newGame, serialize } from '../src/state';
-import { processPosition } from '../src/walk';
-import { enemiesDefeated, noteBattle, notePlace } from '../src/journal';
-import { offset } from '../src/util';
+import { deserialize, serialize } from '../../src/saves';
+import { newGame } from '../../src/state';
+import { processPosition } from '../../src/walk';
+import { enemiesDefeated, noteBattle, notePlace } from '../../src/journal';
+import { offset } from '../../src/util';
 
 const HOME = { lat: 45.4642, lon: 9.19 };
 

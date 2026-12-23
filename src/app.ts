@@ -4,10 +4,12 @@ import { PLACES } from './data/places';
 import { ZONE_RULES } from './data/zones';
 import { noteBattle, notePlace } from './journal';
 import { isOnline } from './offline';
-import { cacheCenter, cachedPois, fakePois, fetchPois, poiRetryIn, REFETCH_DISTANCE, resetPoiBackoff, stalePois } from './pois';
+import { poiRetryIn, resetPoiBackoff } from './overpass';
+import { cacheCenter, cachedPois, ensureRoads, fetchPois, stalePois } from './places';
+import { fakePois, REFETCH_DISTANCE } from './pois';
 import { onBattleWon, onVisit, onWalked } from './quests';
-import { addLog, isHumiliated, onCooldown, save, tick } from './state';
-import { ensureRoads } from './roads';
+import { save } from './saves';
+import { addLog, isHumiliated, onCooldown, tick } from './state';
 import { removeSpawn, SPAWN, updateSpawns, wanderSpawns } from './spawns';
 import type { GameState, Poi, Spawn, Zone } from './types';
 import { abandonZone, findZone, openChest, updateZones, zoneWave } from './zones';
@@ -358,7 +360,7 @@ export class App {
   updateWorld(): void {
     if (!this.pos) return;
     ensureRoads(this.pos, this.online);
-    const moved = !this.battle && wanderSpawns(this.s, this.pos);
+    const moved = !this.battle && wanderSpawns(this.s, this.pos, Date.now(), document.visibilityState === 'hidden');
     const spawnsChanged = updateSpawns(this.s, this.pos) || moved;
     const near = new Set(this.s.spawns.filter((sp) => distance(this.pos!, sp) <= SPAWN.tapRange).map((sp) => sp.id));
     const rangeChanged = near.size !== this.spawnsInRange.size || [...near].some((id) => !this.spawnsInRange.has(id));

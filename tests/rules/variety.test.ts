@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { rollEncounter } from '../src/combat';
-import { ENEMIES, ENEMY_TIERS, enemiesForLevel, REGULAR_ENEMY_IDS } from '../src/data/enemies';
-import { ZONE_THEMES } from '../src/data/zones';
-import { makeQuest, onBattleWon, onWalked } from '../src/quests';
-import { deserialize, newGame, serialize } from '../src/state';
-import { markTip, nextTip, skipAllTips } from '../src/tutorial';
-import type { Poi } from '../src/types';
+import { rollEncounter } from '../../src/combat';
+import { ENEMIES, ENEMY_TIERS, enemiesForLevel, REGULAR_ENEMY_IDS } from '../../src/data/enemies';
+import { ZONE_THEMES } from '../../src/data/zones';
+import { makeQuest, onBattleWon, onWalked } from '../../src/quests';
+import { deserialize, serialize } from '../../src/saves';
+import { newGame } from '../../src/state';
+import { markTip, nextTip, skipAllTips } from '../../src/tutorial';
+import type { Poi } from '../../src/types';
 
 const here: Poi = { id: 'p0', name: 'Bar', type: 'tavern', lat: 45, lon: 9 };
 

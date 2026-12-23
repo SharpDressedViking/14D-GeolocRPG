@@ -1,10 +1,10 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { tr, useLang, hasTranslation } from '../src/i18n';
-import { CLASSES } from '../src/data/classes';
-import { ENEMIES } from '../src/data/enemies';
-import { ITEMS } from '../src/data/items';
-import { ABILITIES } from '../src/data/talents';
-import { PLACES } from '../src/data/places';
+import { tr, useLang, hasTranslation } from '../../src/i18n';
+import { CLASSES } from '../../src/data/classes';
+import { ENEMIES } from '../../src/data/enemies';
+import { ITEMS } from '../../src/data/items';
+import { ABILITIES } from '../../src/data/talents';
+import { PLACES } from '../../src/data/places';
 
 describe('i18n', () => {
   afterAll(() => useLang('en'));

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { cost } from '../src/data/economy';
-import { canDrinkTapWater, rest, restTiers } from '../src/rest';
-import { newGame } from '../src/state';
-import { makeQuest, rollQuestBonus, turnInQuests } from '../src/quests';
-import { fakePois } from '../src/pois';
-import { REST_MENU_ODDS } from '../src/data/places';
+import { cost } from '../../src/data/economy';
+import { canDrinkTapWater, rest, restTiers } from '../../src/rest';
+import { newGame } from '../../src/state';
+import { makeQuest, rollQuestBonus, turnInQuests } from '../../src/quests';
+import { fakePois } from '../../src/pois';
+import { REST_MENU_ODDS } from '../../src/data/places';
 
 describe('tavern variety', () => {
   it('menus are fixed per place and vary in size (1-3 options, cheapest first)', () => {

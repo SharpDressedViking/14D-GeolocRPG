@@ -1,8 +1,8 @@
 import { it } from 'vitest';
-import { rollEncounter } from '../src/combat';
-import { xpToNext, createCharacter } from '../src/character';
-import { ENEMIES } from '../src/data/enemies';
-import { newGame } from '../src/state';
+import { rollEncounter } from '../../src/combat';
+import { xpToNext, createCharacter } from '../../src/character';
+import { ENEMIES } from '../../src/data/enemies';
+import { newGame } from '../../src/state';
 
 /** Average XP per won spawn fight, by level and party size; prints fights needed per level. */
 it('xp pace report', () => {

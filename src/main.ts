@@ -4,7 +4,9 @@ import { initLang, setLang, translateStatic } from './i18n';
 import { langRow } from './ui/lang';
 import { CLASS_IDS } from './data/classes';
 import { registerServiceWorker } from './offline';
-import { deserialize, load, newGame, save } from './state';
+import { deserialize, load, save } from './saves';
+import { newGame } from './state';
+import * as storage from './storage';
 import type { ClassId } from './types';
 import { classDetail, classTile } from './ui/classCard';
 import { $, h, toast } from './ui/dom';
@@ -13,7 +15,11 @@ import { announceUpdate, scheduleChecks, startUpdater, update } from './update';
 
 function boot(): void {
   const s = load();
-  initLang(!!s);
+  initLang(
+    !!s,
+    () => storage.get('urbanrpg.lang'),
+    (l) => storage.set('urbanrpg.lang', l),
+  );
   translateStatic();
   startPixelIcons();
   if (s) {

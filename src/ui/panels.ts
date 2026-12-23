@@ -22,8 +22,9 @@ import { resetTips } from '../tutorial';
 import { atBase, BASE, BASE_REST, canPlaceBase, deposit, moveCost, movedThisWeek, nextWeeklyReset, placeBase, storageFull, storeCompanion, swapCompanion, takeCompanion, withdraw } from '../base';
 import { canReportDelivery, generateQuestOffers, questBonusText, questStatus, reportDeliveryUnreachable, turnInQuests } from '../quests';
 import { knownOffStreet } from '../roads';
+import { deserialize, replaceSave, save, serialize, wipeSave } from '../saves';
 import {
-  addLog, COMPANION_DEPOT, deserialize, isHumiliated, MAX_ACTIVE_QUESTS, maxCompanions, onCooldown, partyDiscount, party, save, serialize, setCooldown, replaceSave, wipeSave,
+  addLog, COMPANION_DEPOT, isHumiliated, MAX_ACTIVE_QUESTS, maxCompanions, onCooldown, partyDiscount, party, setCooldown,
 } from '../state';
 import type { AttrId, Attributes, Character, GameState, Gear, Poi, Quest, Spawn, TavernOffer, Zone } from '../types';
 import { chance, distance, formatDistance, formatDuration, pick, uid } from '../util';

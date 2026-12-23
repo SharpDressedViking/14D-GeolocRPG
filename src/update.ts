@@ -15,6 +15,7 @@
  */
 import { Capacitor } from '@capacitor/core';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
+import * as storage from './storage';
 
 const PAGES = 'https://sharpdressedviking.github.io/14D-GeolocRPG/';
 export const APK_URL = 'https://github.com/sharpdressedviking/14d-geolocrpg/releases/download/android-latest/urban-quest.apk';
@@ -54,7 +55,7 @@ async function getJson(url: string): Promise<VersionInfo> {
 
 function readPending(): { id: string; version: string } | null {
   try {
-    return JSON.parse(localStorage.getItem(PENDING_KEY) || 'null');
+    return JSON.parse(storage.get(PENDING_KEY) || 'null');
   } catch {
     return null;
   }
@@ -76,7 +77,7 @@ export async function startUpdater(): Promise<boolean> {
   }
   const pending = readPending();
   if (pending) {
-    localStorage.removeItem(PENDING_KEY); // one try only: a broken bundle can't loop
+    storage.remove(PENDING_KEY); // one try only: a broken bundle can't loop
     try {
       const cur = await CapacitorUpdater.current();
       if (cur.bundle.id !== pending.id) {
@@ -98,8 +99,8 @@ export async function announceUpdate(): Promise<void> {
   if (!isNative()) return;
   try {
     const { bundle } = await CapacitorUpdater.current();
-    if (bundle.id === 'builtin' || localStorage.getItem(SEEN_KEY) === bundle.id) return;
-    localStorage.setItem(SEEN_KEY, bundle.id);
+    if (bundle.id === 'builtin' || storage.get(SEEN_KEY) === bundle.id) return;
+    storage.set(SEEN_KEY, bundle.id);
     const v = (await getJson('./version.json')).web.slice(0, 7);
     update.notify(`✨ App updated (version ${v}): ${WHATS_NEW}.`);
   } catch (e) {
@@ -149,7 +150,7 @@ export async function checkForUpdate(manual = false): Promise<void> {
         version: remote.web,
         checksum: remote.sha256 ?? '',
       }));
-    localStorage.setItem(PENDING_KEY, JSON.stringify({ id: bundle.id, version: remote.web }));
+    storage.set(PENDING_KEY, JSON.stringify({ id: bundle.id, version: remote.web }));
     setStatus('ready');
     update.notify('⬇️ Update downloaded. It starts next time you open the app (or Menu → Restart now).');
   } catch (e) {
@@ -162,7 +163,7 @@ export async function checkForUpdate(manual = false): Promise<void> {
 export async function applyUpdateNow(): Promise<void> {
   const pending = readPending();
   if (!pending) return;
-  localStorage.removeItem(PENDING_KEY);
+  storage.remove(PENDING_KEY);
   await CapacitorUpdater.set({ id: pending.id });
 }
 

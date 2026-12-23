@@ -1,0 +1,355 @@
+{
+  "version": 10,
+  "createdAt": 1780905600000,
+  "player": {
+    "id": "cmqexam809rsd91",
+    "name": "Aldo",
+    "classId": "bard",
+    "level": 5,
+    "xp": 0,
+    "cur": {
+      "dignity": 125,
+      "caffeine": 64,
+      "patience": 88
+    },
+    "attrs": {
+      "audacity": 1,
+      "reflexes": 4,
+      "thickSkin": 3,
+      "bureaucratese": 5,
+      "streetSmarts": 7,
+      "smallTalk": 10
+    },
+    "statPoints": 8,
+    "talents": [
+      "happyHour"
+    ],
+    "talentPoints": 1,
+    "weapon": {
+      "uid": "gmqexam80brfne7",
+      "base": "selfieStick",
+      "rarity": "brand",
+      "ilvl": 5,
+      "affixes": [
+        "sharp"
+      ]
+    },
+    "accessory": {
+      "uid": "gmqexam80b2m2vz",
+      "base": "businessCards",
+      "rarity": "standard",
+      "ilvl": 5,
+      "affixes": []
+    }
+  },
+  "companions": [
+    {
+      "id": "c_v10_1",
+      "name": "Marta",
+      "classId": "barbarian",
+      "level": 4,
+      "xp": 150,
+      "cur": {
+        "dignity": 135,
+        "caffeine": 95,
+        "patience": 67
+      },
+      "attrs": {
+        "audacity": 10,
+        "reflexes": 5,
+        "thickSkin": 7,
+        "bureaucratese": 4,
+        "streetSmarts": 3,
+        "smallTalk": 1
+      },
+      "statPoints": 6,
+      "talents": [
+        "roadRage"
+      ],
+      "talentPoints": 1,
+      "weapon": {
+        "uid": "gmqexam807ow614",
+        "base": "newspaper",
+        "rarity": "brand",
+        "ilvl": 4,
+        "affixes": [
+          "heavy"
+        ]
+      },
+      "accessory": null
+    },
+    {
+      "id": "c_v10_2",
+      "name": "Gino",
+      "classId": "cleric",
+      "level": 4,
+      "xp": 0,
+      "cur": {
+        "dignity": 105,
+        "caffeine": 71,
+        "patience": 95
+      },
+      "attrs": {
+        "audacity": 4,
+        "reflexes": 7,
+        "thickSkin": 1,
+        "bureaucratese": 3,
+        "streetSmarts": 10,
+        "smallTalk": 5
+      },
+      "statPoints": 6,
+      "talents": [
+        "takeTwo"
+      ],
+      "talentPoints": 1,
+      "weapon": null,
+      "accessory": null
+    }
+  ],
+  "coins": 420,
+  "inventory": {
+    "espresso": 2,
+    "croissant": 2
+  },
+  "gear": [
+    {
+      "uid": "gmqexam807jfbyd",
+      "base": "trolley",
+      "rarity": "limited",
+      "ilvl": 5,
+      "affixes": [
+        "quick",
+        "lucky"
+      ]
+    },
+    {
+      "uid": "gmqexam80bj1v1l",
+      "base": "runningShoes",
+      "rarity": "brand",
+      "ilvl": 5,
+      "affixes": [
+        "slippery"
+      ]
+    }
+  ],
+  "quests": [
+    {
+      "id": "q_v10_1",
+      "kind": "delivery",
+      "title": "Espresso Run",
+      "text": "Deliver a parcel from Bar Sport to Piazza.",
+      "rewardCoins": 60,
+      "rewardXp": 80,
+      "pickupPoi": {
+        "id": "node/1001",
+        "name": "Bar Sport",
+        "type": "tavern",
+        "lat": 45.001,
+        "lon": 9.001
+      },
+      "dropPoi": {
+        "id": "node/1002",
+        "name": "Emporio Centrale",
+        "type": "emporium",
+        "lat": 45.004,
+        "lon": 9.004
+      },
+      "pickedUp": false,
+      "done": false
+    },
+    {
+      "id": "q_v10_2",
+      "kind": "pestControl",
+      "title": "Clear the Pigeons",
+      "text": "Defeat 2 Veteran Pigeons.",
+      "rewardCoins": 45,
+      "rewardXp": 60,
+      "enemyId": "pigeon",
+      "count": 2,
+      "progress": 1,
+      "done": false
+    }
+  ],
+  "cooldowns": {},
+  "tavernOffers": {},
+  "humiliatedUntil": null,
+  "lastRegenAt": 1781510400000,
+  "walk": {
+    "anchor": {
+      "lat": 45.002,
+      "lon": 9.003,
+      "t": 1781510400000
+    },
+    "sinceRoll": 40,
+    "total": 1250,
+    "day": "2026-06-15",
+    "today": 350,
+    "goalsClaimed": 1,
+    "lastFixAt": 1781510400000
+  },
+  "spawns": [
+    {
+      "id": "sp_v10_1",
+      "lat": 45.0025,
+      "lon": 9.0015,
+      "enemies": [
+        {
+          "id": "salesman",
+          "level": 2
+        }
+      ],
+      "expires": 1781511600000
+    }
+  ],
+  "lastSpawnAt": 1781509800000,
+  "zones": {
+    "day": "2026-06-15",
+    "cells": [
+      "45.00:9.00"
+    ],
+    "list": [
+      {
+        "id": "z_v10_1",
+        "name": "Car Park of the Eternal Search",
+        "theme": "carpark",
+        "place": "Parcheggio Nord",
+        "lat": 45.005,
+        "lon": 9.005,
+        "found": true,
+        "wave": 0,
+        "cleared": false
+      }
+    ]
+  },
+  "log": [
+    "Defeated Veteran Pigeon!",
+    "Set up your Base."
+  ],
+  "settings": {
+    "debug": false,
+    "simSpeed": 1,
+    "mapStyle": "night",
+    "iconStyle": "neon",
+    "iconBg": true
+  },
+  "lastPos": {
+    "lat": 45.002,
+    "lon": 9.003
+  },
+  "tips": [
+    "welcome"
+  ],
+  "journal": {
+    "since": 1781510400000,
+    "metres": 1250,
+    "days": 1,
+    "lastDay": "2026-06-15",
+    "bestDay": 350,
+    "fightsWon": 1,
+    "fightsLost": 0,
+    "fled": 0,
+    "defeated": {
+      "pigeon": 1,
+      "salesman": 1
+    },
+    "bosses": 0,
+    "zonesCleared": 1,
+    "questsDone": 2,
+    "coinsEarned": 390,
+    "finds": 3,
+    "places": [
+      "node/1001"
+    ]
+  },
+  "base": {
+    "lat": 45,
+    "lon": 9,
+    "setAt": 1781078400000,
+    "movedAt": null,
+    "storage": [
+      {
+        "uid": "gmqexam80as0rom",
+        "base": "bikeChain",
+        "rarity": "numbered",
+        "ilvl": 5,
+        "affixes": [
+          "stubborn",
+          "padded",
+          "sharp"
+        ]
+      },
+      {
+        "uid": "gmqexam80ajidmx",
+        "base": "redPen",
+        "rarity": "brand",
+        "ilvl": 5,
+        "affixes": [
+          "condescending"
+        ]
+      }
+    ]
+  },
+  "reserve": [
+    {
+      "id": "c_v10_r1",
+      "name": "Beppe",
+      "classId": "rogue",
+      "level": 3,
+      "xp": 60,
+      "cur": {
+        "dignity": 110,
+        "caffeine": 78,
+        "patience": 70
+      },
+      "attrs": {
+        "audacity": 7,
+        "reflexes": 10,
+        "thickSkin": 4,
+        "bureaucratese": 1,
+        "streetSmarts": 5,
+        "smallTalk": 3
+      },
+      "statPoints": 4,
+      "talents": [
+        "unexpectedItem"
+      ],
+      "talentPoints": 1,
+      "weapon": null,
+      "accessory": null
+    }
+  ],
+  "campaign": {
+    "act": 0,
+    "step": 1,
+    "started": true,
+    "progress": 1,
+    "visited": [],
+    "place": {
+      "lat": 45.003,
+      "lon": 9.002,
+      "name": "Bar Centrale",
+      "poiId": "node/1003",
+      "checked": true
+    },
+    "zone": null,
+    "lastDoneDay": null,
+    "doneToday": 0,
+    "choices": {},
+    "pendingChoice": null,
+    "unread": null,
+    "replies": {}
+  },
+  "tutorial": {
+    "step": 0,
+    "done": true,
+    "places": [],
+    "tavernId": null,
+    "shopId": null,
+    "spawnId": null,
+    "zone": null,
+    "questDone": false,
+    "shopVisited": false,
+    "unread": null
+  },
+  "tracked": "story"
+}

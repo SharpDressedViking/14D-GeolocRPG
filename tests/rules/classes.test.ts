@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { makeGear } from '../src/gear';
-import { attackPower, autoSpend, baseShareXp, canLearn, createCharacter, gainXp, learnTalent, maxStats, spendPoint, unlockedAbilities, xpToNext } from '../src/character';
-import { ITEMS, shopStock } from '../src/data/items';
-import { CLASSES, CLASS_IDS } from '../src/data/classes';
-import { coneCost, coneTalents, TALENTS } from '../src/data/talents';
-import { STAT_IDS } from '../src/data/stats';
-import { deserialize, newGame, serialize } from '../src/state';
+import { makeGear } from '../../src/gear';
+import { attackPower, autoSpend, baseShareXp, canLearn, createCharacter, gainXp, learnTalent, maxStats, spendPoint, unlockedAbilities, xpToNext } from '../../src/character';
+import { ITEMS, shopStock } from '../../src/data/items';
+import { CLASSES, CLASS_IDS } from '../../src/data/classes';
+import { coneCost, coneTalents, TALENTS } from '../../src/data/talents';
+import { STAT_IDS } from '../../src/data/stats';
+import { deserialize, serialize } from '../../src/saves';
+import { newGame } from '../../src/state';
 
 describe('classes and stats', () => {
   it('has 6 classes whose starting stats form a latin square of 10/7/5/4/3/1', () => {

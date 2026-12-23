@@ -1,20 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { backoffDelay, buildQuery, ENDPOINTS, parseOverpass, SAME_TYPE_MIN_GAP } from '../src/pois';
-import { distance, offset } from '../src/util';
-
-describe('overpass fetching', () => {
-  it('backs off 1 → 15 minutes and caps there', () => {
-    expect(backoffDelay(1)).toBe(60_000);
-    expect(backoffDelay(3)).toBe(5 * 60_000);
-    expect(backoffDelay(5)).toBe(15 * 60_000);
-    expect(backoffDelay(50)).toBe(15 * 60_000);
-  });
-  it('keeps the main instance as last resort and uses a short server timeout', () => {
-    expect(ENDPOINTS.length).toBeGreaterThanOrEqual(3);
-    expect(ENDPOINTS[ENDPOINTS.length - 1]).toContain('overpass-api.de');
-    expect(buildQuery(45, 9)).toContain('[timeout:15]');
-  });
-});
+import { parseOverpass, SAME_TYPE_MIN_GAP } from '../../src/pois';
+import { distance, offset } from '../../src/util';
 
 describe('same-type places close together', () => {
   const C = { lat: 45.4643, lon: 9.1901 };

@@ -1,23 +1,24 @@
 import { describe, expect, it, beforeEach } from 'vitest';
-import { cost } from '../src/data/economy';
-import { act, alive, rollEncounter, startBattle, stepAuto, walkAway, type Battle } from '../src/combat';
-import { canDrinkTapWater, rest, restTiers } from '../src/rest';
-import { createCharacter, gainXp, maxStats, unlockedAbilities } from './helpers';
-import { autoplay as bot } from './bot';
-import { CLASS_IDS } from '../src/data/classes';
-import { deserialize, newGame, serialize, tick, applyDefeat, isHumiliated } from '../src/state';
-import { processPosition } from '../src/walk';
-import { roadsNear, setRoads } from '../src/roads';
-import { removeSpawn, respawnAll, SPAWN, updateSpawns, wanderSpawns } from '../src/spawns';
-import { abandonZone, updateZones, zoneWave } from '../src/zones';
-import { ZONE_RULES } from '../src/data/zones';
-import { distance } from '../src/util';
-import { offset, setRng } from '../src/util';
-import { generateQuestOffers, onBattleWon, onVisit, questKindOrder, turnInQuests } from '../src/quests';
-import { shopStock } from '../src/data/items';
-import { fakePois, parseOverpass } from '../src/pois';
-import { REST_PROFILES, restProfile } from '../src/data/places';
-import type { GameState } from '../src/types';
+import { cost } from '../../src/data/economy';
+import { act, alive, rollEncounter, startBattle, stepAuto, walkAway, type Battle } from '../../src/combat';
+import { canDrinkTapWater, rest, restTiers } from '../../src/rest';
+import { createCharacter, gainXp, maxStats, unlockedAbilities } from '../helpers';
+import { autoplay as bot } from '../bot';
+import { CLASS_IDS } from '../../src/data/classes';
+import { deserialize, serialize } from '../../src/saves';
+import { newGame, tick, applyDefeat, isHumiliated } from '../../src/state';
+import { processPosition } from '../../src/walk';
+import { roadsNear, setRoads } from '../../src/roads';
+import { removeSpawn, respawnAll, SPAWN, updateSpawns, wanderSpawns } from '../../src/spawns';
+import { abandonZone, updateZones, zoneWave } from '../../src/zones';
+import { ZONE_RULES } from '../../src/data/zones';
+import { distance } from '../../src/util';
+import { offset, setRng } from '../../src/util';
+import { generateQuestOffers, onBattleWon, onVisit, questKindOrder, turnInQuests } from '../../src/quests';
+import { shopStock } from '../../src/data/items';
+import { fakePois, parseOverpass } from '../../src/pois';
+import { REST_PROFILES, restProfile } from '../../src/data/places';
+import type { GameState } from '../../src/types';
 
 // deterministic PRNG
 function mulberry(seed: number) {
@@ -522,8 +523,8 @@ describe('save reset', () => {
 
 describe('zone bosses', () => {
   it('every theme has a unique boss in every level band', async () => {
-    const { ZONE_THEMES } = await import('../src/data/zones');
-    const { ENEMIES, ENEMY_TIERS, ZONE_BOSS_IDS } = await import('../src/data/enemies');
+    const { ZONE_THEMES } = await import('../../src/data/zones');
+    const { ENEMIES, ENEMY_TIERS, ZONE_BOSS_IDS } = await import('../../src/data/enemies');
     for (const t of ZONE_THEMES) {
       for (const tier of ENEMY_TIERS) {
         const fit = ZONE_BOSS_IDS.filter((id) => ENEMIES[id].tier === tier.tier && ENEMIES[id].themes?.includes(t.key));
@@ -534,7 +535,7 @@ describe('zone bosses', () => {
   });
 
   it('only show up in the last wave, never on the map', async () => {
-    const { ZONE_BOSS_IDS, ENEMIES } = await import('../src/data/enemies');
+    const { ZONE_BOSS_IDS, ENEMIES } = await import('../../src/data/enemies');
     const s = newGame('T', 'barbarian');
     s.companions.push(createCharacter('C', 'cleric', 1));
     const z = { id: 'z', name: 'Z', theme: 'park', lat: 0, lon: 0, found: true, wave: 0, cleared: false };

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { atBase, BASE, BASE_REST, canPlaceBase, deposit, lastWeeklyReset, moveCost, nextWeeklyReset, placeBase, withdraw } from '../src/base';
-import { GEAR_BAG_MAX } from '../src/data/gear';
-import { restCost, restTiers } from '../src/rest';
-import { deserialize, newGame, serialize } from '../src/state';
-import type { Gear } from '../src/types';
-import { offset } from '../src/util';
+import { atBase, BASE, BASE_REST, canPlaceBase, deposit, lastWeeklyReset, moveCost, nextWeeklyReset, placeBase, withdraw } from '../../src/base';
+import { GEAR_BAG_MAX } from '../../src/data/gear';
+import { restCost, restTiers } from '../../src/rest';
+import { deserialize, serialize } from '../../src/saves';
+import { newGame } from '../../src/state';
+import type { Gear } from '../../src/types';
+import { offset } from '../../src/util';
 
 const HERE = { lat: 45.4642, lon: 9.19 };
 const piece = (i: number): Gear => ({ uid: `g${i}`, base: 'umbrella', rarity: 'standard', ilvl: 1, affixes: [] });

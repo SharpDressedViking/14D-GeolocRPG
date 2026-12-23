@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { canReportGuide, GUIDE_STEPS, guideReportUnreachable, GUIDE, guideOnBaseSetUp, guideOnBattleWon, guideOnZoneCleared, guideStep, guideTavernExtras, guideTick, guideZoneWave, skipGuide } from '../src/guide';
-import { createCharacter } from '../src/character';
-import { placeBase } from '../src/base';
-import { storyStatus } from '../src/campaign';
-import { turnInQuests } from '../src/quests';
-import { updateSpawns } from '../src/spawns';
-import { roadsCovering, setRoads } from '../src/roads';
-import { deserialize, newGame, serialize } from '../src/state';
-import type { Poi } from '../src/types';
-import { distance, offset } from '../src/util';
-import { findZone } from '../src/zones';
-import type { GameState } from '../src/types';
+import { canReportGuide, GUIDE_STEPS, guideReportUnreachable, GUIDE, guideOnBaseSetUp, guideOnBattleWon, guideOnZoneCleared, guideStep, guideTavernExtras, guideTick, guideZoneWave, skipGuide } from '../../src/guide';
+import { createCharacter } from '../../src/character';
+import { placeBase } from '../../src/base';
+import { storyStatus } from '../../src/campaign';
+import { turnInQuests } from '../../src/quests';
+import { updateSpawns } from '../../src/spawns';
+import { roadsCovering, setRoads } from '../../src/roads';
+import { deserialize, serialize } from '../../src/saves';
+import { newGame } from '../../src/state';
+import type { Poi } from '../../src/types';
+import { distance, offset } from '../../src/util';
+import { findZone } from '../../src/zones';
+import type { GameState } from '../../src/types';
 const unread = (s: GameState) => s.tutorial.unread;
 
 const HOME = { lat: 45.4642, lon: 9.19 };
@@ -103,8 +104,8 @@ describe('guided tutorial', () => {
 
 describe('tutorial companion', () => {
   it('is of the class across the hexagon', async () => {
-    const { oppositeClass } = await import('../src/data/talents');
-    const { randomCompanion } = await import('../src/character');
+    const { oppositeClass } = await import('../../src/data/talents');
+    const { randomCompanion } = await import('../../src/character');
     expect(oppositeClass('barbarian')).toBe('bard');
     expect(oppositeClass('rogue')).toBe('wizard');
     expect(oppositeClass('cleric')).toBe('warrior');
@@ -113,7 +114,7 @@ describe('tutorial companion', () => {
   });
 
   it('queues cards instead of dropping one that was not read yet', async () => {
-    const { guideCardRead } = await import('../src/guide');
+    const { guideCardRead } = await import('../../src/guide');
     const s = newGame('T', 'bard');
     guideTick(s, HOME, [], none, true); // welcome card
     const sp = s.spawns.find((x) => x.tutorial)!;

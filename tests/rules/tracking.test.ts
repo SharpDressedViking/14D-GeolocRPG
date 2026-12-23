@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { activeTrack, setTrack, STORY_TRACK, trackTarget } from '../src/tracking';
-import { guideTick } from '../src/guide';
-import { newGame } from '../src/state';
-import type { Poi, Quest } from '../src/types';
-import { offset } from '../src/util';
+import { activeTrack, setTrack, STORY_TRACK, trackTarget } from '../../src/tracking';
+import { guideTick } from '../../src/guide';
+import { newGame } from '../../src/state';
+import type { Poi, Quest } from '../../src/types';
+import { offset } from '../../src/util';
 
 const HOME = { lat: 45.4642, lon: 9.19 };
 const quest = (id: string, extra: Partial<Quest>): Quest => ({ id, kind: 'bounty', title: id, text: '', rewardCoins: 1, rewardXp: 1, done: false, ...extra });

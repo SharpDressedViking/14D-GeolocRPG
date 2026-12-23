@@ -23,11 +23,10 @@ export const SPAWN = {
 let lastWander = 0;
 
 /** Moves every group a small step along a slowly turning heading. Returns true when anything moved. */
-export function wanderSpawns(s: GameState, at: { lat: number; lon: number }, now = Date.now()): boolean {
+export function wanderSpawns(s: GameState, at: { lat: number; lon: number }, now = Date.now(), hidden = false): boolean {
   // Nobody watches a hidden app (and its timers are throttled to ~1/min there), and after
   // a pause (fight, background) groups just carry on from where they are: no catch-up
   // jumps that would make them rush across the map.
-  const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
   if (hidden || lastWander === 0 || now < lastWander || now - lastWander > SPAWN.wanderMaxGapMs) {
     lastWander = now;
     return false;

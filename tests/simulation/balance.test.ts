@@ -1,14 +1,14 @@
 import { it } from 'vitest';
-import { rollEncounter, startBattle } from '../src/combat';
-import { autoplay } from './bot';
-import { autoSpend, gainXp, maxStats, xpToNext, createCharacter } from '../src/character';
-import { CLASSES, CLASS_IDS } from '../src/data/classes';
-import { newGame } from '../src/state';
-import { zoneWave } from '../src/zones';
-import { ZONE_THEMES } from '../src/data/zones';
-import type { Character, GameState, Zone } from '../src/types';
-import type { Battle } from '../src/combat';
-import { makeGear } from '../src/gear';
+import { rollEncounter, startBattle } from '../../src/combat';
+import { autoplay } from '../bot';
+import { autoSpend, gainXp, maxStats, xpToNext, createCharacter } from '../../src/character';
+import { CLASSES, CLASS_IDS } from '../../src/data/classes';
+import { newGame } from '../../src/state';
+import { zoneWave } from '../../src/zones';
+import { ZONE_THEMES } from '../../src/data/zones';
+import type { Character, GameState, Zone } from '../../src/types';
+import type { Battle } from '../../src/combat';
+import { makeGear } from '../../src/gear';
 
 function fight(b: Battle, s: GameState) {
   autoplay(b, s);

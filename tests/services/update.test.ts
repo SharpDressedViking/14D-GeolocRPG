@@ -20,7 +20,7 @@ let local = { web: 'aaa', native: 'n1' };
 let remote: { web: string; native: string; sha256?: string } = { web: 'aaa', native: 'n1' };
 (globalThis as any).fetch = vi.fn(async (url: string) => ({ ok: true, json: async () => (url.startsWith('./') ? local : remote) }));
 
-const mod = await import('../src/update');
+const mod = await import('../../src/update');
 
 describe('Android self-update', () => {
   beforeEach(() => {

@@ -2,20 +2,21 @@ import { describe, expect, it } from 'vitest';
 import {
   autoStartStory, checkStoryPlace, nextStoryCard, chooseEnding, completeStep, pauseLines, reportPlaceUnreachable, canReportPlace, currentStep, pickStoryPlace, startStep, storyFightReady, storyFightSpecs,
   resetStoryDay, stepsDoneToday, storyOnBattleWon, storyOnVisit, storyOnWalked, storyStatus, storyZoneWave,
-} from '../src/campaign';
-import { placeBase, storeCompanion, swapCompanion, takeCompanion } from '../src/base';
-import { autoSpend, createCharacter, gainXp, maxStats, xpToNext } from '../src/character';
-import { startBattle } from '../src/combat';
-import { ACTS } from '../src/data/campaign';
-import { localDay } from '../src/walk';
-import { ENEMIES, REGULAR_ENEMY_IDS, ZONE_BOSS_IDS } from '../src/data/enemies';
-import { makeGear } from '../src/gear';
-import { COMPANION_DEPOT, deserialize, newGame, serialize } from '../src/state';
-import type { GameState, Poi } from '../src/types';
-import { distance, offset } from '../src/util';
-import { findZone, updateZones } from '../src/zones';
-import { autoplay } from './bot';
-import { RoadIndex } from '../src/roads';
+} from '../../src/campaign';
+import { placeBase, storeCompanion, swapCompanion, takeCompanion } from '../../src/base';
+import { autoSpend, createCharacter, gainXp, maxStats, xpToNext } from '../../src/character';
+import { startBattle } from '../../src/combat';
+import { ACTS } from '../../src/data/campaign';
+import { localDay } from '../../src/walk';
+import { ENEMIES, REGULAR_ENEMY_IDS, ZONE_BOSS_IDS } from '../../src/data/enemies';
+import { makeGear } from '../../src/gear';
+import { deserialize, serialize } from '../../src/saves';
+import { COMPANION_DEPOT, newGame } from '../../src/state';
+import type { GameState, Poi } from '../../src/types';
+import { distance, offset } from '../../src/util';
+import { findZone, updateZones } from '../../src/zones';
+import { autoplay } from '../bot';
+import { RoadIndex } from '../../src/roads';
 
 const HOME = { lat: 45.4642, lon: 9.19 };
 const DAY1 = new Date(2026, 11, 21, 10, 0).getTime();

@@ -1,13 +1,11 @@
-import { anyHas, autoSpend, clampToMax, hasTalent, createCharacter, defeatLossMult, ensureProgress, maxStats, RESOURCES } from './character';
-import { migrateJournal, newJournal } from './journal';
+import { anyHas, hasTalent, createCharacter, defeatLossMult, maxStats, RESOURCES } from './character';
+import { newJournal } from './journal';
 import { newTutorial } from './guide';
-import { migrateGear } from './gear';
 import type { CampaignState, Character, ClassId, GameState } from './types';
 
 export const SAVE_VERSION = 10;
 /** Saves older than this are wiped on load (2026-12-14: progress reset after the XP curve change). */
 export const MIN_SAVE_VERSION = 2;
-const SAVE_KEY = 'urbanrpg.save';
 
 export const REGEN_PER_MIN = { dignity: 0.005, caffeine: 0.01, patience: 0.01 };
 export const DEFEAT_COIN_LOSS = 0.1;
@@ -122,101 +120,4 @@ export function applyDefeat(s: GameState, now = Date.now()): number {
   for (const c of party(s)) c.cur.dignity = 0;
   addLog(s, `Defeated! You lost ${lost} coins and are Humiliated.`);
   return lost;
-}
-
-// ---------- persistence ----------
-
-export function serialize(s: GameState): string {
-  return JSON.stringify(s);
-}
-
-export function deserialize(text: string): GameState {
-  const data = JSON.parse(text);
-  if (!data || typeof data !== 'object' || !data.player) throw new Error('Not a valid save.');
-  return migrate(data);
-}
-
-function migrate(data: any): GameState {
-  const v = data.version ?? 0;
-  if (v > SAVE_VERSION) throw new Error(`Save is from a newer version (${v}).`);
-  if (v < MIN_SAVE_VERSION) throw new OutdatedSaveError();
-  // v7: equipment pieces with rarity. Old item ids become Standard pieces (equipped and in the bag).
-  migrateGear(data);
-  // v3: 6 stats; v4: talents. Older characters get their class start, own root talent and unspent points;
-  // companions from those saves spend theirs. Since v5 the player spends companions' points too.
-  ensureProgress(data.player);
-  for (const c of data.companions ?? []) {
-    const old = !c.attrs || !c.talents;
-    ensureProgress(c);
-    if (old) autoSpend(c);
-  }
-  for (const o of Object.values(data.tavernOffers ?? {}) as any[]) for (const c of o.companions ?? []) { ensureProgress(c); autoSpend(c); }
-  const base = newGame(data.player.name ?? 'Hero', data.player.classId ?? 'bard');
-  const s: GameState = { ...base, ...data, version: SAVE_VERSION };
-  s.settings = { ...base.settings, ...(data.settings ?? {}) };
-  // v10: Night is the default map style; saves still on the old default (Parchment) switch once.
-  if (v < 10 && s.settings.mapStyle === 'parchment') s.settings.mapStyle = 'night';
-  s.walk = { ...base.walk, ...(data.walk ?? {}) };
-  // v9: campaign and companions waiting at the Base.
-  s.campaign = { ...newCampaign(), ...(data.campaign ?? {}) };
-  s.reserve = Array.isArray(data.reserve) ? data.reserve : [];
-  // Saves from before the guided tutorial skip it.
-  s.tutorial = data.tutorial ? { ...newTutorial(), ...data.tutorial } : newTutorial(true);
-  for (const c of s.reserve) ensureProgress(c);
-  // v6: journal. Older saves keep their lifetime distance, the other counts start now.
-  s.journal = migrateJournal(data.journal, s.walk.total);
-  // Saves from before the tips: skip the welcome, the rest still shows when it first matters.
-  if (!Array.isArray(data.tips)) s.tips = ['welcome'];
-  for (const c of party(s)) clampToMax(c);
-  return s;
-}
-
-/**
- * Set once the save has been wiped or replaced and the page is about to reload: the running
- * game must not write its old state back (the reload fires visibilitychange → flush).
- */
-let saveLocked = false;
-
-export function save(s: GameState): void {
-  if (saveLocked) return;
-  try {
-    localStorage.setItem(SAVE_KEY, serialize(s));
-  } catch (e) {
-    console.warn('Save failed', e);
-  }
-}
-
-export class OutdatedSaveError extends Error {
-  constructor() {
-    super('This save is from before the progress reset. Start a new character.');
-  }
-}
-
-export function load(): GameState | null {
-  const text = localStorage.getItem(SAVE_KEY);
-  if (!text) return null;
-  try {
-    return deserialize(text);
-  } catch (e) {
-    if (e instanceof OutdatedSaveError) {
-      // Keep a copy just in case, then start fresh.
-      localStorage.setItem(`${SAVE_KEY}.old`, text);
-      localStorage.removeItem(SAVE_KEY);
-      return null;
-    }
-    console.warn('Load failed', e);
-    return null;
-  }
-}
-
-export function wipeSave(): void {
-  saveLocked = true;
-  localStorage.removeItem(SAVE_KEY);
-}
-
-/** Overwrite the save with another game (import) and stop the running one from saving over it. */
-export function replaceSave(s: GameState): void {
-  saveLocked = false;
-  save(s);
-  saveLocked = true;
 }

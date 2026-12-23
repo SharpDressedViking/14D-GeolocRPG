@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { act, actionsPerRound, alive, current, startBattle, stepAuto, upcomingTurns } from '../src/combat';
-import { createCharacter, gainXp } from '../src/character';
-import { newGame, deserialize, serialize } from '../src/state';
+import { act, actionsPerRound, alive, current, startBattle, stepAuto, upcomingTurns } from '../../src/combat';
+import { createCharacter, gainXp } from '../../src/character';
+import { deserialize, serialize } from '../../src/saves';
+import { newGame } from '../../src/state';
 
 describe('speed-based turns', () => {
   it('fast fighters act sooner and more often', () => {

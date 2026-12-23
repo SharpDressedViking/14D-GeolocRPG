@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { attackPower, createCharacter, gearAttack, critChance, effAttrs, maxStats } from '../src/character';
-import { ARMORER_ODDS, DROP_ODDS, GEAR_BAG_MAX } from '../src/data/gear';
-import { affixValue, armorerGear, charAffix, grantGear, grantItem, makeGear, rollCascade, seededRng } from '../src/gear';
-import { deserialize, newGame, serialize } from '../src/state';
+import { attackPower, createCharacter, gearAttack, critChance, effAttrs, maxStats } from '../../src/character';
+import { ARMORER_ODDS, DROP_ODDS, GEAR_BAG_MAX } from '../../src/data/gear';
+import { affixValue, armorerGear, charAffix, grantGear, grantItem, makeGear, rollCascade, seededRng } from '../../src/gear';
+import { deserialize, serialize } from '../../src/saves';
+import { newGame } from '../../src/state';
 
 describe('equipment rarity', () => {
   it('rarest-first roll keeps the target odds (35/55/10)', () => {

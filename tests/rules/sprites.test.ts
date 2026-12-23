@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { SPRITES } from '../src/data/sprites';
-import { CLASSES } from '../src/data/classes';
-import { ENEMIES } from '../src/data/enemies';
-import { PLACES } from '../src/data/places';
-import indexHtml from '../index.html?raw';
+import { SPRITES } from '../../src/data/sprites';
+import { CLASSES } from '../../src/data/classes';
+import { ENEMIES } from '../../src/data/enemies';
+import { PLACES } from '../../src/data/places';
+import indexHtml from '../../index.html?raw';
 
 const strip = (e: string) => e.replace(/️/g, '');
 
@@ -26,10 +26,10 @@ describe('pixel sprites', () => {
     const TEXT = new Set([...'←→↑↓↖↗↙↘↳✕✓™©']);
     const re = /\p{Extended_Pictographic}\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*|[◎☰]/gu;
     const sources: Record<string, string> = {
-      ...import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true }),
+      ...import.meta.glob<string>('../../src/**/*.ts', { query: '?raw', import: 'default', eager: true }),
       'index.html': indexHtml,
     };
-    delete sources['../src/data/sprites.ts'];
+    delete sources['../../src/data/sprites.ts'];
     const missing = new Set<string>();
     for (const [f, text] of Object.entries(sources)) {
       for (const m of text.matchAll(re)) {

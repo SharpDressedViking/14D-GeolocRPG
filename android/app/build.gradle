@@ -24,9 +24,7 @@ android {
         }
     }
     signingConfigs {
-        // Same key on every build so updates install over the old app (keeps the save).
-        // Personal sideload key, committed on purpose (game is not on the Play Store).
-        // CI sets ANDROID_KEYSTORE_FILE; a repository secret could replace it later.
+        // Signing key and password come solely from environment variables (DES-54).
         release {
             def ks = System.getenv("ANDROID_KEYSTORE_FILE")
             if (ks) {
