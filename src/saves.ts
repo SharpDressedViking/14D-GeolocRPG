@@ -73,6 +73,7 @@ let currentBuild = 'dev';
 let saveLocked = false;
 let migrationCopyPending = false;
 let unreadableCopyFailed = false;
+let lastDroppedSpawnId: string | null = null;
 
 const textEncoder = new TextEncoder();
 
@@ -588,6 +589,9 @@ function readSaveInner(text: string, allowEnvelope: boolean, now: number): { res
     const restored = restoreBattle(state.battle, state, currentBuild);
     if (restored.dropped) {
       state.battle = null;
+      lastDroppedSpawnId = restored.spawnId ?? null;
+    } else {
+      lastDroppedSpawnId = null;
     }
 
     return {
@@ -606,6 +610,25 @@ export function init(build: string): void {
   saveLocked = false;
   migrationCopyPending = false;
   unreadableCopyFailed = false;
+  lastDroppedSpawnId = null;
+}
+
+/** Returns and clears the `spawnId` of the last battle dropped during `loadCurrent()` (DES-34). */
+export function takeDroppedSpawnId(): string | null {
+  const id = lastDroppedSpawnId;
+  lastDroppedSpawnId = null;
+  return id;
+}
+
+/** Preserves the raw `urbanrpg.save` text in a DES-9 unreadable copy without altering the save (DES-34 failure mode). */
+export function preserveCurrentAsUnreadable(): boolean {
+  const raw = storage.get(SAVE_KEY);
+  if (raw === null) return false;
+  if (hasUnreadableCopyWithText(raw)) return true;
+  const now = Date.now();
+  const ok = writeVerifiedCopy(`${COPY_UNREADABLE_PREFIX}${now}`, 'unreadable', raw, now);
+  if (!ok) unreadableCopyFailed = true;
+  return ok;
 }
 
 export function stopWriting(): void {

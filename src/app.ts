@@ -135,6 +135,7 @@ export class App {
   private battleBefore: SavedBattleBefore | null = null;
   private farSince: number | null = null;
   private warnedFar = false;
+  private booting = false;
 
   constructor(public readonly s: GameState) {
     this.gps = new Gps(
@@ -146,49 +147,80 @@ export class App {
     );
   }
 
-  start(): void {
-    $('#game').classList.remove('hidden');
-    this.map = new GameMap(
-      $('#map'),
-      (lat, lon) => this.onMapClick(lat, lon),
-      (p) => openPlace(this, p),
-    );
-    $('#btn-menu').onclick = () => openMenu(this);
-    $('#btn-party').onclick = () => openParty(this);
-    $('#btn-bag').onclick = () => openBag(this);
-    $('#btn-quests').onclick = () => openQuests(this);
-    $('#btn-journal').onclick = () => openJournal(this);
-    $('#btn-center').onclick = () => this.map.recenter();
-    // Restore an in-progress non-zone battle saved before closing (DES-38).
-    let resumedBattle = false;
-    if (this.s.battle) {
-      this.battleOrigin = this.s.battle.origin;
-      this.battleBefore = this.s.battle.before;
-      this.battle = fromSavedBattle(this.s.battle, this.s);
-      this.farSince = null;
-      this.warnedFar = false;
-      resumedBattle = true;
+  start(opts?: { battleDropped?: boolean; droppedSpawnId?: string | null }): void {
+    // DES-34: 7-step entry into `gioco`, with no save write before step 7.
+    this.booting = true;
+    try {
+      const now = Date.now();
+      this.lastTimerAt = now;
+      this.pageHidden = document.visibilityState === 'hidden';
+
+      // 1. clock (DES-49)
+      fixClock(this.s, now);
+
+      // 2. battle: restore (DES-38) or handle battle dropped from another build (DES-34)
+      let resumedBattle = false;
+      if (this.s.battle) {
+        this.battleOrigin = this.s.battle.origin;
+        this.battleBefore = this.s.battle.before;
+        this.battle = fromSavedBattle(this.s.battle, this.s);
+        this.farSince = null;
+        this.warnedFar = false;
+        resumedBattle = true;
+      } else if (opts?.battleDropped) {
+        if (opts.droppedSpawnId) {
+          const sp = this.s.spawns.find((x) => x.id === opts.droppedSpawnId);
+          if (sp) sp.expires = Math.max(sp.expires, now + 10 * 60_000);
+        }
+        addLog(this.s, 'An interrupted battle could not be resumed.');
+        this.notices.push({
+          title: 'Battle ended',
+          lines: ['Your interrupted battle could not be resumed after the update.'],
+        });
+      }
+
+      // 3. close interrupted zones (DES-41)
+      closeInterruptedZones(this.s, now);
+
+      // 4. recovery (DES-37)
+      tick(this.s, now, !!this.battle || isZoneRunning(this.s));
+
+      // 5. map, listeners, game loop and position if visible (DES-35)
+      $('#game').classList.remove('hidden');
+      this.map = new GameMap(
+        $('#map'),
+        (lat, lon) => this.onMapClick(lat, lon),
+        (p) => openPlace(this, p),
+      );
+      $('#btn-menu').onclick = () => openMenu(this);
+      $('#btn-party').onclick = () => openParty(this);
+      $('#btn-bag').onclick = () => openBag(this);
+      $('#btn-quests').onclick = () => openQuests(this);
+      $('#btn-journal').onclick = () => openJournal(this);
+      $('#btn-center').onclick = () => this.map.recenter();
+      this.applyMode();
+      if (!this.pageHidden) this.startLoops();
+      document.addEventListener('visibilitychange', () => this.onVisibilityChange());
+      window.addEventListener('offline', () => this.setOnline(false));
+      window.addEventListener('online', () => this.setOnline(true));
+      window.addEventListener('error', (ev) => this.reportUnexpectedError(ev.error ?? ev.message));
+      window.addEventListener('unhandledrejection', (ev) => this.reportUnexpectedError(ev.reason));
+      keepScreenOn();
+
+      // 6. battle screen if present, else nextCard() (DES-43)
+      this.renderAll();
+      if (resumedBattle) toast('Resuming your battle.');
+      else this.nextCard();
+
+      // 7. first write
+      this.booting = false;
+      this.flush(true);
+      void this.checkBackupPermission();
+    } catch (e) {
+      this.booting = false;
+      this.stopLoops();
+      throw e;
     }
-    const now = Date.now();
-    this.lastTimerAt = now;
-    this.pageHidden = document.visibilityState === 'hidden';
-    fixClock(this.s, now);
-    tick(this.s, now, !!this.battle || isZoneRunning(this.s));
-    // A run can't survive a reload (no resting between waves by closing the app; DES-41).
-    closeInterruptedZones(this.s);
-    this.applyMode();
-    if (!this.pageHidden) this.startLoops();
-    document.addEventListener('visibilitychange', () => this.onVisibilityChange());
-    window.addEventListener('offline', () => this.setOnline(false));
-    window.addEventListener('online', () => this.setOnline(true));
-    window.addEventListener('error', (ev) => this.reportUnexpectedError(ev.error ?? ev.message));
-    window.addEventListener('unhandledrejection', (ev) => this.reportUnexpectedError(ev.reason));
-    keepScreenOn();
-    this.renderAll();
-    if (resumedBattle) toast('Resuming your battle.');
-    this.flush(true);
-    void this.checkBackupPermission();
-    this.nextCard();
   }
 
   private startLoops(): void {
@@ -1149,6 +1181,7 @@ export class App {
   }
 
   flush(force = false, isBackground = false): void {
+    if (this.booting) return;
     if (this.dirty || force || this.saveFailed) {
       const activeBattle = this.battle && !this.battle.outcome ? this.battle : null;
       if (activeBattle && !activeBattle.zone && this.battleBefore) {

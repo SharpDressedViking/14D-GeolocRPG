@@ -237,14 +237,15 @@ export function restoreBattle(
   sb: unknown,
   s: GameState,
   build: string,
-): { battle: Battle | null; dropped: boolean } {
+): { battle: Battle | null; dropped: boolean; spawnId?: string } {
   if (sb === null || sb === undefined) return { battle: null, dropped: false };
   if (canRestoreBattle(sb, s, build)) {
     return { battle: fromSavedBattle(sb, s), dropped: false };
   }
-  const before = (sb && typeof sb === 'object' && !Array.isArray(sb))
-    ? (sb as Record<string, unknown>).before
+  const rec = (sb && typeof sb === 'object' && !Array.isArray(sb))
+    ? (sb as Record<string, unknown>)
     : undefined;
-  revertBattleBefore(s, before);
-  return { battle: null, dropped: true };
+  revertBattleBefore(s, rec?.before);
+  const spawnId = typeof rec?.spawnId === 'string' && rec.spawnId ? rec.spawnId : undefined;
+  return { battle: null, dropped: true, spawnId };
 }

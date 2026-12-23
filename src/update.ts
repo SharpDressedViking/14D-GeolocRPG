@@ -31,6 +31,23 @@ export type UpdateStatus = 'off' | 'idle' | 'checking' | 'latest' | 'downloading
 
 let checkAbort: AbortController | null = null;
 let statusBeforeCheck: UpdateStatus = 'idle';
+let appReadyNotified = false;
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const id = globalThis.setTimeout(() => reject(new Error(`${label} timeout`)), ms);
+    promise.then(
+      (v) => {
+        clearTimeout(id);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(id);
+        reject(e);
+      },
+    );
+  });
+}
 
 export const update = {
   status: 'off' as UpdateStatus,
@@ -74,13 +91,23 @@ function readPending(): { id: string; version: string } | null {
   }
 }
 
-/** Returns the running web version string from ./version.json, or 'dev' if missing/unreadable. */
+/** Returns the running web version string from ./version.json, or 'dev' if missing/unreadable/timeout (2 s, DES-34). */
 export async function localBuild(): Promise<string> {
+  const ctrl = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const info = await getJson('./version.json');
+    const timeout = new Promise<never>((_, reject) => {
+      timer = globalThis.setTimeout(() => {
+        ctrl.abort();
+        reject(new Error('localBuild timeout'));
+      }, 2000);
+    });
+    const info = await Promise.race([getJson('./version.json', ctrl.signal), timeout]);
     return info.web;
   } catch {
     return 'dev';
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
   }
 }
 
@@ -93,29 +120,23 @@ export function stopCheck(): void {
 }
 
 /**
- * Call first thing at startup. Confirms the running bundle works (otherwise the
- * updater rolls back to the previous one) and, if an update was downloaded last
- * time, switches to it now, before the game is on screen. Returns true when the
- * app is about to reload into the new version.
+ * DES-34 `aggiornamento` state: if an update was downloaded last time, switch to
+ * it now before reading the save. Never confirms startup (`notifyAppReady` is
+ * called once after a terminal state is reached). Times out after 3 s.
  */
 export async function startUpdater(): Promise<boolean> {
   if (!isNative()) return false;
   update.status = 'idle';
-  try {
-    await CapacitorUpdater.notifyAppReady();
-  } catch (e) {
-    console.warn('notifyAppReady failed', e);
-  }
   const pending = readPending();
   if (pending) {
     storage.remove(PENDING_KEY); // one try only: a broken bundle can't loop
     try {
-      const cur = await CapacitorUpdater.current();
+      const cur = await withTimeout(CapacitorUpdater.current(), 3000, 'current');
       if (cur.bundle.id !== pending.id) {
-        const { bundles } = await CapacitorUpdater.list();
+        const { bundles } = await withTimeout(CapacitorUpdater.list(), 3000, 'list');
         if (bundles.some((b) => b.id === pending.id && b.status === 'success')) {
           storage.set(TRIED_KEY, pending.version);
-          await CapacitorUpdater.set({ id: pending.id }); // reloads the WebView
+          await withTimeout(CapacitorUpdater.set({ id: pending.id }), 3000, 'set'); // reloads the WebView
           return true;
         }
       }
@@ -124,6 +145,18 @@ export async function startUpdater(): Promise<boolean> {
     }
   }
   return false;
+}
+
+/**
+ * Confirms startup to the native updater exactly once (DES-34).
+ * Called when `gioco` finishes step 7, or when `creazione` / `ripristino` is visible.
+ */
+export function notifyAppReadyOnce(): void {
+  if (!isNative() || appReadyNotified) return;
+  appReadyNotified = true;
+  void CapacitorUpdater.notifyAppReady().catch((e) => {
+    console.warn('notifyAppReady failed', e);
+  });
 }
 
 /** After a self-update the first start shows one toast, so the player can tell it worked. */

@@ -4,18 +4,39 @@ import { initLang, setLang, translateStatic } from './i18n';
 import { langRow } from './ui/lang';
 import { CLASS_IDS } from './data/classes';
 import { registerServiceWorker } from './offline';
-import { init as initSaves, loadCurrent, startNew } from './saves';
+import { init as initSaves, loadCurrent, preserveCurrentAsUnreadable, startNew, takeDroppedSpawnId } from './saves';
 import { newGame } from './state';
 import * as storage from './storage';
-import type { ClassId } from './types';
+import type { ClassId, GameState } from './types';
 import { classDetail, classTile } from './ui/classCard';
 import { $, h, toast } from './ui/dom';
 import { startPixelIcons } from './ui/pixelIcons';
 import { renderRecoveryBlock } from './ui/recovery';
-import { announceUpdate, scheduleChecks, startUpdater, update } from './update';
+import { announceUpdate, notifyAppReadyOnce, scheduleChecks, startUpdater, update } from './update';
 
-function boot(): void {
-  initSaves('dev');
+function startUpdateChecks(): void {
+  window.setTimeout(() => void announceUpdate(), 1500);
+  scheduleChecks();
+}
+
+function enterGame(s: GameState, opts?: { battleDropped?: boolean; droppedSpawnId?: string | null }): void {
+  const app = new App(s);
+  (window as any).app = app; // handy for debugging from the console
+  app.start(opts);
+  notifyAppReadyOnce();
+  startUpdateChecks();
+}
+
+async function boot(): Promise<void> {
+  // DES-34 state 1: `aggiornamento`
+  const reloading = await startUpdater();
+  if (reloading) return;
+
+  // DES-34 state 2: `versione`
+  const build = await update.localBuild();
+  initSaves(build);
+
+  // DES-34 state 3: `lettura`
   const loaded = loadCurrent();
   const s = loaded.outcome === 'ok' ? loaded.state : null;
   initLang(
@@ -25,18 +46,28 @@ function boot(): void {
   );
   translateStatic();
   startPixelIcons();
-  if (s) {
-    const app = new App(s);
-    (window as any).app = app; // handy for debugging from the console
-    app.start();
+
+  if (loaded.outcome === 'ok') {
+    try {
+      enterGame(loaded.state, {
+        battleDropped: loaded.battleDropped,
+        droppedSpawnId: takeDroppedSpawnId(),
+      });
+    } catch (e) {
+      // DES-34 failure mode: keep saved text intact, make unreadable copy, show recovery, DO NOT confirm startup.
+      console.error('Boot into game failed', e);
+      preserveCurrentAsUnreadable();
+      $('#game').classList.add('hidden');
+      showRecoveryBoot('unreadable', false);
+    }
   } else if (loaded.outcome === 'unreadable' || loaded.outcome === 'newer') {
-    showRecoveryBoot(loaded.outcome);
+    showRecoveryBoot(loaded.outcome, true);
   } else {
     showCreate();
   }
 }
 
-function showRecoveryBoot(mode: 'unreadable' | 'newer'): void {
+function showRecoveryBoot(mode: 'unreadable' | 'newer', confirmReady = true): void {
   const root = $('#create');
   root.replaceChildren(
     h(
@@ -45,12 +76,16 @@ function showRecoveryBoot(mode: 'unreadable' | 'newer'): void {
       h('h1', { class: 'title' }, h('img', { class: 'logo', src: './logo.png', alt: '' }), 'Urban Quest'),
       langRow((l) => {
         setLang(l);
-        showRecoveryBoot(mode);
+        showRecoveryBoot(mode, confirmReady);
       }),
       renderRecoveryBlock({ mode, onCreateNew: () => showCreate() }),
     ),
   );
   root.classList.remove('hidden');
+  if (confirmReady) {
+    notifyAppReadyOnce();
+    startUpdateChecks();
+  }
 }
 
 function showCreate(): void {
@@ -90,9 +125,7 @@ function showCreate(): void {
             const s = newGame(name, chosen);
             if (!startNew(s)) return toast('Could not save your game. Free some space and try again.');
             root.classList.add('hidden');
-            const app = new App(s);
-            (window as any).app = app;
-            app.start();
+            enterGame(s);
           },
         },
         'Start the adventure',
@@ -106,14 +139,10 @@ function showCreate(): void {
     ),
   );
   root.classList.remove('hidden');
+  notifyAppReadyOnce();
+  startUpdateChecks();
 }
 
 registerServiceWorker();
 update.notify = (m) => toast(m, 5000);
-// Android app: switch to an update downloaded last time before showing the game.
-startUpdater().then((reloading) => {
-  if (reloading) return;
-  boot();
-  window.setTimeout(() => void announceUpdate(), 1500);
-  scheduleChecks();
-});
+void boot();

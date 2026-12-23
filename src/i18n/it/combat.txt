@@ -345,3 +345,12 @@
 > {0} chiede il riconteggio.
 < Resuming your battle.
 > Riprendi il combattimento.
+
+< An interrupted battle could not be resumed.
+> Non è stato possibile riprendere un combattimento interrotto.
+
+< Battle ended
+> Combattimento terminato
+
+< Your interrupted battle could not be resumed after the update.
+> Il combattimento interrotto non è stato ripreso dopo l'aggiornamento.
