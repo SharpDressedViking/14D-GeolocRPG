@@ -141,7 +141,7 @@ export class App {
       (f) => this.onGpsFix(f),
       (st) => {
         this.gpsStatus = st;
-        this.renderHud();
+        if (!this.pageHidden) this.renderHud();
       },
     );
   }
