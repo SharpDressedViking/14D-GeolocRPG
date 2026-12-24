@@ -73,14 +73,17 @@ export function renderHud(app: App): void {
     ].filter(Boolean) as HTMLElement[]),
   );
 
-  // status banners
+  // status banners — fixed order per DES-46: save failed, GPS, Humiliated, offline/stale places
   const banners: HTMLElement[] = [];
-  if (isHumiliated(s)) {
-    banners.push(h('div', { class: 'banner humiliated' }, `😖 Humiliated. Rest at a tavern, or wait ${formatDuration(s.humiliatedUntil! - Date.now())}.`));
+  if (app.saveFailed) {
+    banners.push(h('div', { class: 'banner save-failed' }, '⚠️ Game not saved. Free some space on this device.'));
   }
   if (!s.settings.debug) {
     const gpsMsg = gpsBanner(app);
     if (gpsMsg) banners.push(h('div', { class: 'banner' }, gpsMsg));
+  }
+  if (isHumiliated(s)) {
+    banners.push(h('div', { class: 'banner humiliated' }, `😖 Humiliated. Rest at a tavern, or wait ${formatDuration(s.humiliatedUntil! - Date.now())}.`));
   }
   if (!app.online) {
     banners.push(h('div', { class: 'banner subtle' }, app.pois.length ? '📴 Offline: map and places from your last visit. Fights, shops and quests still work.' : '📴 Offline: no saved places here. Wandering enemies still work.'));

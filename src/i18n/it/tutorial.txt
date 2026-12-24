@@ -23,8 +23,8 @@
 > Ripulisci la Zona Ostile di prova ☠️ qui vicino.
 < At home (or where you spend most time): ☰ Menu → Base → "Set up Base here".
 > A casa (o dove passi più tempo): ☰ Menu → Base → "Allestisci qui la Base".
-< Someone here wants to join you, free this once. Scroll down to "Companions for hire" and tap Recruit. Resting (top of this panel) gives back Dignity, Caffeine and Patience for coins.
-> Qui c'è qualcuno che vuole unirsi a te, gratis per questa volta. Scorri fino a "Compagni da assoldare" e tocca Recluta. Riposare (in cima a questo pannello) ridà Dignità, Caffeina e Pazienza in cambio di monete.
+< Someone here wants to join you, free this once. Scroll down to "Companions for hire", tap them, then tap Recruit. Resting (top of this panel) gives back Dignity, Caffeine and Patience for coins.
+> Qui c'è qualcuno che vuole unirsi a te, gratis per questa volta. Scorri fino a "Compagni da assoldare", tocca chi vedi, poi tocca Recluta. Riposare (in cima a questo pannello) ridà Dignità, Caffeina e Pazienza in cambio di monete.
 < Take a job: accept the "Practice Job" on the quest board below.
 > Prendi un lavoro: accetta il "Lavoro di Prova" sulla bacheca qui sotto.
 < Job taken. Close this panel, walk to the enemy marked on the map (about 50 m away), tap it within 40 m and win. Then come back.

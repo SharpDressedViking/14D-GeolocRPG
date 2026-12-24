@@ -504,7 +504,7 @@ export function chooseEnding(s: GameState, choice: 'spare' | 'item'): string[] {
  */
 export function storyOnBaseMoved(s: GameState): void {
   const c = s.campaign;
-  if (!c.started) return;
+  if (!c.started || c.zone?.run) return;
   c.progress = 0;
   c.visited = [];
   c.place = null;

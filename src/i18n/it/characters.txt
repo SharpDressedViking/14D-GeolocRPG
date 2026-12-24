@@ -18,8 +18,8 @@
 > FAC
 < Pushing in, honking first, never apologising.
 > Passare davanti, suonare per primi, non chiedere mai scusa.
-< +1% damage of attacks and Audacity abilities per point
-> +1% danni degli attacchi e delle abilità di Faccia Tosta per punto
+< +{0}% damage of attacks and Audacity abilities per point
+> +{0}% danni degli attacchi e delle abilità di Faccia Tosta per punto
 < +{0} max Caffeine per point
 > +{0} Caffeina massima per punto
 < Weapons scaling with Audacity hit harder
@@ -32,8 +32,8 @@
 > Prendere l'ultimo posto prima che si chiudano le porte.
 < Acts sooner and more often in combat
 > In combattimento agisce prima e più spesso
-< +1% chance to dodge attacks per point
-> +1% probabilità di schivare gli attacchi per punto
+< +{0}% chance to dodge attacks per point
+> +{0}% probabilità di schivare gli attacchi per punto
 < Better odds when fleeing
 > Più probabilità di riuscire a fuggire
 < Thick Skin
@@ -44,8 +44,8 @@
 > I commenti scivolano via. Anche le gomitate.
 < +{0} max Dignity per point
 > +{0} Dignità massima per punto
-< -1.5% damage taken per point
-> -1,5% danni subiti per punto
+< -{0}% damage taken per point
+> -{0}% danni subiti per punto
 < Lose fewer coins when defeated
 > Perdi meno monete quando vieni sconfitto
 < Bureaucratese
@@ -54,10 +54,10 @@
 > BUR
 < Fluent in forms, footnotes and "as per policy".
 > Parla fluentemente moduli, note a piè di pagina e "come da regolamento".
-< +1% damage of Bureaucratese abilities per point
-> +1% danni delle abilità di Burocratese per punto
-< Abilities cost 1.5% less per point
-> Le abilità costano l'1,5% in meno per punto
+< +{0}% damage of Bureaucratese abilities per point
+> +{0}% danni delle abilità di Burocratese per punto
+< Abilities cost {0}% less per point
+> Le abilità costano {0}% in meno per punto
 < More coins from quests
 > Più monete dalle missioni
 < Street Smarts
@@ -68,20 +68,20 @@
 > Sa quale farmacia è aperta la domenica.
 < +{0} max Patience per point
 > +{0} Pazienza massima per punto
-< +1% heals, +2% status resistance per point
-> +1% cure, +2% resistenza agli stati per punto
-< +1% critical hits per point
-> +1% colpi critici per punto
+< +{0}% heals, +{1}% status resistance per point
+> +{0}% cure, +{1}% resistenza agli stati per punto
+< +{0}% critical hits per point
+> +{0}% colpi critici per punto
 < Small Talk
 > Chiacchiera
 < TLK
 > CHI
 < Can discuss the weather for forty minutes.
 > Sa parlare del tempo per quaranta minuti.
-< +2% success for distractions and debuffs per point
-> +2% successo di distrazioni e malus per punto
-< -1% shop and companion prices per point
-> -1% prezzi di negozi e compagni per punto
+< +{0}% success for distractions and debuffs per point
+> +{0}% successo di distrazioni e malus per punto
+< -{0}% shop and companion prices per point
+> -{0}% prezzi di negozi e compagni per punto
 
 # Classes
 < Traffic Barbarian
@@ -180,3 +180,19 @@
 > Può imparare anche da {0} e {1} (1 punto ciascuno) e dalle due classi oltre (2 punti). Mai da {2}, la classe opposta.
 < {0} Scales with {1}.
 > {0} Scala con {1}.
+
+# Class effects (DES-80) and unique companion effect (DES-83)
+< The more Dignity they lose, the harder they hit: up to +40% damage.
+> Più Dignità perde, più colpisce forte: fino a +40% danni.
+< Every enemy they knock out gives the whole party 4% Dignity back.
+> Ogni nemico che mette KO ridà a tutto il gruppo il 4% di Dignità.
+< Their heals are up to 25% stronger, the worse the patient is.
+> Le sue cure rendono fino al 25% in più, quanto peggio sta chi le riceve.
+< At the start of their turn the whole party recovers 2% Dignity.
+> All'inizio del suo turno tutto il gruppo recupera il 2% di Dignità.
+< Always acts first. Their debuffs have a 33% chance to spread to each other enemy.
+> Agisce sempre per primo. I suoi malus hanno il 33% di estendersi a ogni altro nemico.
+< Every hit taken adds 11% damage to their next attack, up to +50%.
+> Ogni colpo subito aggiunge l'11% di danni al prossimo attacco, fino a +50%.
+< Quorum: while the whole party is standing, it takes 10% less damage.
+> Numero Legale: finché tutto il gruppo è in piedi, subisce il 10% di danni in meno.

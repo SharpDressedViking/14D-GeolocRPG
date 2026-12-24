@@ -1,0 +1,25 @@
+{
+  "version": 0.6,
+  "elements": [
+    {
+      "type": "node",
+      "id": 1001,
+      "lat": 45.0002,
+      "lon": 9.0002,
+      "tags": {
+        "amenity": "cafe",
+        "name": "Bar Prova"
+      }
+    },
+    {
+      "type": "node",
+      "id": 1002,
+      "lat": 45.0008,
+      "lon": 9.0005,
+      "tags": {
+        "shop": "supermarket",
+        "name": "Market Prova"
+      }
+    }
+  ]
+}

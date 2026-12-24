@@ -1,10 +1,12 @@
-import { noteCoins } from './journal';
+import { guideOnQuestTurnedIn } from './guide';
+import { noteCoins, noteQuestDone } from './journal';
 import { income } from './data/economy';
 import { ENEMIES, enemiesForLevel } from './data/enemies';
 import { PLACES } from './data/places';
 import { QUEST_TEXTS, QUEST_TITLES } from './data/text';
 import { DELIVERY_CARGO, GUILD_BONUS, QUEST_GIVERS } from './data/subtypes';
-import { autoSpend, baseShareXp, createCharacter, gainXp, questCoinMult, recruitCost } from './character';
+import { createCompanion } from './build';
+import { baseShareXp, gainXp, questCoinMult, recruitCost } from './character';
 import { CLASSES } from './data/classes';
 import { DROP_ODDS } from './data/gear';
 import { EPITHETS, FIRST_NAMES } from './data/text';
@@ -174,8 +176,7 @@ export function questBonusText(b: QuestBonus): string {
 /** Hands over a quest's bonus. A companion who can't fit in the party leaves a finder's fee instead. */
 function grantBonus(s: GameState, b: QuestBonus): string {
   if (b.kind === 'gear') return `Bonus: ${grantGear(s, b.gear)}.`;
-  const c = createCharacter(b.name, b.classId, s.player.level);
-  autoSpend(c);
+  const c = createCompanion(b.name, b.classId, s.player.level);
   if (s.companions.length < maxCompanions(s)) {
     s.companions.push(c);
     return `Bonus: ${b.name} (${CLASSES[b.classId].name}) joined the party!`;
@@ -286,7 +287,7 @@ function complete(s: GameState, q: Quest, headline: string, mult: { coins: numbe
   const msgs = [headline, `Quest reward: +${coins} coins, +${xp} XP.`];
   s.coins += coins;
   noteCoins(s, coins);
-  s.journal.questsDone++;
+  noteQuestDone(s);
   const levelUps: string[] = [];
   for (const c of party(s)) if (c.cur.dignity > 0) levelUps.push(...gainXp(c, xp));
   if (s.player.cur.dignity > 0) levelUps.push(...baseShareXp(s, xp));
@@ -314,7 +315,7 @@ export function turnInQuests(s: GameState, at?: Poi): string[] {
   const msgs: string[] = [];
   const bonus = (at?.type === 'guild' && at.kind && GUILD_BONUS[at.kind]) || undefined;
   for (const q of ready) msgs.push(...complete(s, q, `Quest complete: ${q.title}!`, bonus));
-  if (ready.some((q) => q.tutorial) && s.tutorial) s.tutorial.questDone = true;
+  if (ready.some((q) => q.tutorial)) guideOnQuestTurnedIn(s);
   s.quests = s.quests.filter((q) => !ready.includes(q));
   return msgs;
 }

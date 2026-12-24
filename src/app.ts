@@ -1,36 +1,74 @@
 import { maxStats } from './character';
-import { act, startBattle, stepAuto, walkAway, type Action, type Battle, type BattleOpts, type EnemySpec } from './combat';
+import { act, foeLevel, startBattle, stepAuto, walkAway, type Action, type Battle, type BattleOpts, type EnemySpec } from './combat';
 import { PLACES } from './data/places';
 import { ZONE_RULES } from './data/zones';
-import { noteBattle, notePlace } from './journal';
+import { notePlace } from './journal';
 import { isOnline } from './offline';
-import { cacheCenter, cachedPois, fakePois, fetchPois, poiRetryIn, REFETCH_DISTANCE, resetPoiBackoff, stalePois } from './pois';
-import { onBattleWon, onVisit, onWalked } from './quests';
-import { addLog, isHumiliated, onCooldown, save, tick } from './state';
-import { ensureRoads } from './roads';
-import { removeSpawn, SPAWN, updateSpawns, wanderSpawns } from './spawns';
+import { settle } from './outcome';
+import { askBackupPermission, backupStatus, writeBackup } from './backup';
+import * as storage from './storage';
+import { retryIn, resetRetry, stopAll } from './overpass';
+import { cacheCenter, cachedPois, cachedStoryPois, cacheFar, ensureRoads, fetchFarShops, fetchPois, fetchStoryPois, stalePois, staleStoryPois } from './places';
+import { fakePois, REFETCH_DISTANCE } from './pois';
+import { onVisit, onWalked } from './quests';
+import { captureBefore, fromSavedBattle, type SavedBattleBefore } from './savedBattle';
+import { serialize, stopWriting, writeCurrent } from './saves';
+import { addLog, fixClock, isHumiliated, onCooldown, tick } from './state';
+import { SPAWN, updateSpawns, wanderSpawns } from './spawns';
 import type { GameState, Poi, Spawn, Zone } from './types';
-import { abandonZone, findZone, openChest, updateZones, zoneWave } from './zones';
-import { autoStartStory, checkStoryPlace, completeStep, ensurePlace, storyFightReady, storyFightSpecs, storyOnBattleWon, storyOnPosition, storyOnVisit, storyOnWalked, storyZoneWave, storyZoneWaves } from './campaign';
+import { abandonZone, closeInterruptedZones, findZone, isZoneRunning, startZoneRun, updateZones, zoneWave } from './zones';
+import { autoStartStory, checkStoryPlace, currentStep, ensurePlace, storyCentre, storyFightReady, storyFightSpecs, storyOnPosition, storyOnVisit, storyOnWalked, storyZoneWave, storyZoneWaves } from './campaign';
 import { openStoryCard, openStoryPoint } from './ui/story';
-import { guideOnBattleWon, guideOnZoneCleared, guidePlaceIds, guideTick, guideZoneWave, GUIDE } from './guide';
-import { guideCardOpen, openGuideCard } from './ui/guide';
+import { guidePlaceIds, guideTick, guideZoneWave, GUIDE } from './guide';
+import { openGuideCard } from './ui/guide';
 import { hasRewardCard, openRewardCard } from './ui/questReward';
 import { trackTarget } from './tracking';
 import { renderTracker } from './ui/tracker';
-import { $, closeSheet, reopenableSheet, sheetOpen, toast } from './ui/dom';
+import { $, closeSheet, h, openSheet, reopenableSheet, toast } from './ui/dom';
 import { Gps, keepScreenOn, type Fix, type GpsStatus } from './ui/gps';
 import { GameMap } from './ui/map';
 import { renderHud } from './ui/hud';
 import { closeStatusLegend, renderCombat } from './ui/combatView';
 import { openBag, openBase, openMenu, openParty, openPlace, openQuests, openSpawn, openZone } from './ui/panels';
 import { atBase } from './base';
-import { renderDebug } from './ui/debug';
+import { renderDebug, stopHold } from './ui/debug';
 import { openJournal } from './ui/journal';
 import { renderTip } from './ui/tips';
+import { checkForUpdate, update } from './update';
 import { distance, offset } from './util';
 import { setIconPrefs } from './ui/pixelIcons';
-import { processPosition, type WalkResult } from './walk';
+import { claimDailyGoals, localDay, processPosition, type WalkResult } from './walk';
+
+export interface AppNotice {
+  title: string;
+  lines: string[];
+  button?: string;
+  onClose?: () => void;
+}
+
+interface BackupMeta {
+  day?: string;
+  at?: number;
+  error?: string | null;
+  errorAt?: number;
+  asked?: boolean;
+}
+
+function readBackupMeta(): BackupMeta {
+  const raw = storage.get('urbanrpg.backup');
+  if (!raw) return {};
+  try {
+    const obj = JSON.parse(raw);
+    if (obj && typeof obj === 'object' && !Array.isArray(obj)) return obj as BackupMeta;
+  } catch {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return { day: raw };
+  }
+  return {};
+}
+
+function saveBackupMeta(meta: BackupMeta): void {
+  storage.set('urbanrpg.backup', JSON.stringify(meta));
+}
 
 const DEFAULT_POS = { lat: 45.4642, lon: 9.19 };
 /** Walking away mid-fight: warning distance, flee distance (metres) and how long you must stay beyond it. */
@@ -52,6 +90,9 @@ export class App {
   /** False when the phone reports no connection: the game keeps going on cached data. */
   online = isOnline();
   private poiCenter: { lat: number; lon: number } | null = null;
+  private storyPois: Poi[] = [];
+  private storyStatus: 'idle' | 'loading' | 'ok' | 'stale' | 'error' = 'idle';
+  private storyCenter: { lat: number; lon: number } | null = null;
   private poiFailToasted = false;
   battle: Battle | null = null;
   lastWalk: WalkResult | null = null;
@@ -61,50 +102,142 @@ export class App {
   private visibleSince = 0;
   /** The first real fix after coming back from background starts a fresh walk segment. */
   private resumeWalk = false;
+  /** True after returning to foreground in GPS mode until a fresh fix arrives (DES-35). */
+  posStale = false;
+  /** Tracks visibility state derived solely from document.visibilityState (DES-35). */
+  private pageHidden = document.visibilityState === 'hidden';
+  private timerId: number | undefined;
+  private flushId: number | undefined;
+  private lastTimerAt = Date.now();
+  private poiSeq = 0;
+  private storySeq = 0;
   private dirty = false;
   private autoTimer: number | undefined;
+  private errorToasted = false;
+  /** True when the last save write failed; stays set until a write succeeds (DES-46). */
+  saveFailed = false;
+  /** In-memory notice queue (priority 1 of DES-43). */
+  private notices: AppNotice[] = [];
+  /** True while a reading card opened by `nextCard` is on screen (DES-43). */
+  private cardOpen = false;
+  /** Reopenable panel (place or Base) covered by the active reading-card sequence. */
+  private cardBack: (() => void) | null = null;
+  /** Timestamp and simulation flag of the latest accepted position fix (DES-40). */
+  private lastPosTime: number | null = null;
+  private lastPosSimulated = false;
+  /** External backup state (DES-45). */
+  private lastExternalText: string | null = null;
+  private externalAttemptedDay: string | null = null;
+  private externalWriting = false;
+  private externalPending: { text: string; day: string; at: number } | null = null;
+  /** Saved battle metadata kept alongside App.battle, outside Battle (DES-38). */
+  private battleOrigin: { lat: number; lon: number } | null = null;
+  private battleBefore: SavedBattleBefore | null = null;
+  private farSince: number | null = null;
+  private warnedFar = false;
+  private booting = false;
 
-  constructor(public s: GameState) {
+  constructor(public readonly s: GameState) {
     this.gps = new Gps(
       (f) => this.onGpsFix(f),
       (st) => {
         this.gpsStatus = st;
-        this.renderHud();
+        if (!this.pageHidden) this.renderHud();
       },
     );
   }
 
-  start(): void {
-    $('#game').classList.remove('hidden');
-    this.map = new GameMap(
-      $('#map'),
-      (lat, lon) => this.onMapClick(lat, lon),
-      (p) => openPlace(this, p),
-    );
-    $('#btn-menu').onclick = () => openMenu(this);
-    $('#btn-party').onclick = () => openParty(this);
-    $('#btn-bag').onclick = () => openBag(this);
-    $('#btn-quests').onclick = () => openQuests(this);
-    $('#btn-journal').onclick = () => openJournal(this);
-    $('#btn-center').onclick = () => this.map.recenter();
-    tick(this.s);
-    // A run can't survive a reload (no resting between waves by closing the app).
-    for (const z of this.s.zones.list) if (z.wave > 0 && !z.cleared) abandonZone(this.s, z);
-    if (this.s.campaign.zone && this.s.campaign.zone.wave > 0) abandonZone(this.s, this.s.campaign.zone);
-    this.applyMode();
-    window.setInterval(() => this.onTimer(), 1000);
-    window.setInterval(() => this.flush(), 5000);
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') this.flush(true);
-      else this.onResume();
-    });
-    window.addEventListener('offline', () => this.setOnline(false));
-    window.addEventListener('online', () => this.setOnline(true));
-    keepScreenOn();
-    this.renderAll();
-    // A quest reward popup not closed before the app was closed.
-    if (hasRewardCard(this)) openRewardCard(this);
-    else if (this.s.campaign.unread) openStoryCard(this);
+  start(opts?: { battleDropped?: boolean; droppedSpawnId?: string | null }): void {
+    // DES-34: 7-step entry into `gioco`, with no save write before step 7.
+    this.booting = true;
+    try {
+      const now = Date.now();
+      this.lastTimerAt = now;
+      this.pageHidden = document.visibilityState === 'hidden';
+
+      // 1. clock (DES-49)
+      fixClock(this.s, now);
+
+      // 2. battle: restore (DES-38) or handle battle dropped from another build (DES-34)
+      let resumedBattle = false;
+      if (this.s.battle) {
+        this.battleOrigin = this.s.battle.origin;
+        this.battleBefore = this.s.battle.before;
+        this.battle = fromSavedBattle(this.s.battle, this.s);
+        this.farSince = null;
+        this.warnedFar = false;
+        resumedBattle = true;
+      } else if (opts?.battleDropped) {
+        if (opts.droppedSpawnId) {
+          const sp = this.s.spawns.find((x) => x.id === opts.droppedSpawnId);
+          if (sp) sp.expires = Math.max(sp.expires, now + 10 * 60_000);
+        }
+        addLog(this.s, 'An interrupted battle could not be resumed.');
+        this.notices.push({
+          title: 'Battle ended',
+          lines: ['Your interrupted battle could not be resumed after the update.'],
+        });
+      }
+
+      // 3. close interrupted zones (DES-41)
+      closeInterruptedZones(this.s, now);
+
+      // 4. recovery (DES-37)
+      tick(this.s, now, !!this.battle || isZoneRunning(this.s));
+
+      // 5. map, listeners, game loop and position if visible (DES-35)
+      $('#game').classList.remove('hidden');
+      this.map = new GameMap(
+        $('#map'),
+        (lat, lon) => this.onMapClick(lat, lon),
+        (p) => openPlace(this, p),
+      );
+      $('#btn-menu').onclick = () => openMenu(this);
+      $('#btn-party').onclick = () => openParty(this);
+      $('#btn-bag').onclick = () => openBag(this);
+      $('#btn-quests').onclick = () => openQuests(this);
+      $('#btn-journal').onclick = () => openJournal(this);
+      $('#btn-center').onclick = () => this.map.recenter();
+      this.applyMode();
+      if (!this.pageHidden) this.startLoops();
+      document.addEventListener('visibilitychange', () => this.onVisibilityChange());
+      window.addEventListener('offline', () => this.setOnline(false));
+      window.addEventListener('online', () => this.setOnline(true));
+      window.addEventListener('error', (ev) => this.reportUnexpectedError(ev.error ?? ev.message));
+      window.addEventListener('unhandledrejection', (ev) => this.reportUnexpectedError(ev.reason));
+      keepScreenOn();
+
+      // 6. battle screen if present, else nextCard() (DES-43)
+      this.renderAll();
+      if (resumedBattle) toast('Resuming your battle.');
+      else this.nextCard();
+
+      // 7. first write
+      this.booting = false;
+      this.flush(true);
+      void this.checkBackupPermission();
+    } catch (e) {
+      this.booting = false;
+      this.stopLoops();
+      throw e;
+    }
+  }
+
+  private startLoops(): void {
+    this.stopLoops();
+    this.timerId = window.setInterval(() => this.onTimer(), 1000);
+    this.flushId = window.setInterval(() => this.flush(), 5000);
+  }
+
+  private stopLoops(): void {
+    if (this.timerId !== undefined) {
+      clearInterval(this.timerId);
+      this.timerId = undefined;
+    }
+    if (this.flushId !== undefined) {
+      clearInterval(this.flushId);
+      this.flushId = undefined;
+    }
   }
 
   // ---------- mode: real GPS vs debug simulation ----------
@@ -135,23 +268,89 @@ export class App {
     this.renderHud();
   }
 
-  private onGpsFix(f: Fix): void {
-    if (this.s.settings.debug) return;
-    this.realFix = f;
-    // Movement while the app was in background (or a fix taken then and delivered late)
-    // only moves the player: it is never walked distance.
-    const away = document.visibilityState === 'hidden' || f.time < this.visibleSince || this.resumeWalk;
-    if (document.visibilityState !== 'hidden') this.resumeWalk = false;
-    this.handlePosition({ ...f, teleport: away || undefined });
+  private reportUnexpectedError(e: unknown): void {
+    console.error(e);
+    if (!this.errorToasted) {
+      this.errorToasted = true;
+      toast('Something went wrong. Your game keeps running.', 5000);
+    }
   }
 
-  /** Back from background: everything jumps to where it is now, nothing animates or counts. */
-  private onResume(): void {
-    this.visibleSince = Date.now();
-    this.resumeWalk = true;
-    this.snapNext = true;
-    this.map.snap();
-    this.updateWorld();
+  private onGpsFix(f: Fix): void {
+    try {
+      if (this.s.settings.debug) return;
+      this.realFix = f;
+      // Movement while the app was in background (or a fix taken then and delivered late)
+      // only moves the player: it is never walked distance.
+      const away = document.visibilityState === 'hidden' || f.time < this.visibleSince || this.resumeWalk;
+      if (document.visibilityState !== 'hidden') this.resumeWalk = false;
+      this.handlePosition({ ...f, teleport: away || undefined });
+    } catch (e) {
+      this.reportUnexpectedError(e);
+    }
+  }
+
+  /** Single foreground/background state machine driven solely by document.visibilityState (DES-35). */
+  private onVisibilityChange(): void {
+    const hidden = document.visibilityState === 'hidden';
+    if (hidden === this.pageHidden) return;
+    this.pageHidden = hidden;
+    if (hidden) {
+      // 1. Stop 1 s loop, 5 s flush, combat auto step, and debug continuous walk
+      this.stopLoops();
+      clearTimeout(this.autoTimer);
+      this.autoTimer = undefined;
+      stopHold();
+      // 2. Reset walk-away counter (DES-40)
+      this.farSince = null;
+      this.warnedFar = false;
+      // 3. Immediate save write (DES-44) & 4. External backup without awaiting (DES-45)
+      this.flush(true, true);
+      // 5. gps.stop()
+      this.gps.stop();
+      // 6. overpass.stopAll(), update.stopCheck(), GameMap.pause()
+      stopAll();
+      update.stopCheck();
+      this.map?.pause();
+    } else {
+      // 1. Clock (DES-49), then regen (DES-37)
+      const now = Date.now();
+      fixClock(this.s, now);
+      this.lastTimerAt = now;
+      tick(this.s, now, !!this.battle || isZoneRunning(this.s));
+      // 2. Position becomes stale (except in debug mode)
+      this.visibleSince = now;
+      this.resumeWalk = true;
+      this.snapNext = true;
+      this.map?.snap();
+      // 3. gps.start(), or nothing in debug where position stays fresh
+      if (!this.s.settings.debug) {
+        this.posStale = true;
+        this.gps.start();
+      } else {
+        this.posStale = false;
+      }
+      // 4. GameMap.resume(), 1 s loop and 5 s flush
+      this.map?.resume();
+      this.startLoops();
+      // Retry any request stopped while hidden if still needed (DES-47, DES-69).
+      if (this.pos) {
+        if (this.poiStatus === 'loading' || this.poiStatus === 'error' || this.poiStatus === 'stale') {
+          this.poiStatus = 'idle';
+          this.ensurePois();
+        }
+        const step = currentStep(this.s);
+        if (this.s.campaign.started && step?.place && !this.s.campaign.place && this.storyStatus === 'loading') {
+          this.storyStatus = 'idle';
+          this.ensureStoryPois();
+        }
+        ensureRoads(this.pos, this.online, now, () => this.onRoadsLoaded());
+      }
+      // 5. Resume combat auto step after 750 ms if in 'auto' phase
+      if (this.battle?.phase === 'auto' && !this.battle.outcome) this.scheduleAuto();
+      // 6. Update check if an hour passed since the last one
+      if (now - update.lastCheck > 60 * 60 * 1000) void checkForUpdate();
+    }
   }
 
   /** Debug: move the simulated position. */
@@ -173,38 +372,77 @@ export class App {
 
   handlePosition(f: Fix & { simulated?: boolean; teleport?: boolean }): void {
     const humiliated = isHumiliated(this.s);
-    const res = processPosition(this.s, f, !humiliated && !this.battle);
+    const inCombat = !!this.battle;
+    // 1. processPosition: metres & daily distance (no finds and no daily rewards while in combat; DES-36).
+    const res = processPosition(this.s, f, !humiliated && !inCombat, !inCombat);
     this.lastWalk = res;
     if (!res.accepted) {
       this.renderHud();
       return;
     }
     this.pos = { lat: f.lat, lon: f.lon, accuracy: f.accuracy };
-    const snap = this.snapNext || !!f.teleport || res.reason === 'gap' || document.visibilityState === 'hidden';
+    this.lastPosTime = f.time;
+    this.lastPosSimulated = !!f.simulated;
+    this.posStale = false;
+    const snap = this.snapNext || !!f.teleport || res.reason === 'gap' || this.pageHidden;
     this.snapNext = false;
     if (snap) this.map.snap();
+    // 2. marker and map
     this.map.setPlayer(f.lat, f.lon, snap);
-    this.checkWalkAway();
+    // 3. walk-away (only in combat)
+    if (inCombat) this.checkWalkAway(f.time);
     this.dirty = true;
-    this.ensurePois();
-    this.updateRange();
+    // 4. places & roads requests (DES-26, DES-36)
+    if (!this.pageHidden) {
+      this.ensurePois();
+      ensureRoads(this.pos, this.online, f.time, () => this.onRoadsLoaded());
+    }
+    // 5. reached places (outside combat only; DES-36)
+    if (!inCombat) this.updateRange();
+    // 6. metres for patrol quests (always)
     const walked = res.counted > 0 ? onWalked(this.s, res.counted) : [];
     for (const m of [...(res.daily ?? []), ...(res.find ? [res.find] : []), ...walked]) {
       addLog(this.s, m);
       toast(m, 4000);
     }
-    if (!humiliated && !this.battle) {
+    // 7. metres & position for story (outside combat & not Humiliated)
+    if (!humiliated && !inCombat) {
       this.storyNews([...(res.counted > 0 ? storyOnWalked(this.s, res.counted) : []), ...storyOnPosition(this.s, f)]);
     }
     if (res.daily || res.find) navigator.vibrate?.(60);
-    this.updateWorld();
+    // 8. world (outside combat only; DES-36)
+    if (!inCombat) this.updateWorld();
     this.renderHud();
     renderDebug(this);
   }
 
+  private onRoadsLoaded(): void {
+    if (this.battle || this.pageHidden || !this.pos) return;
+    this.updateRange();
+    this.updateWorld();
+  }
+
+  /** Called right after Base is set or moved and written: restarts story place search around new Base (DES-42). */
+  onBaseMoved(): void {
+    this.storySeq++;
+    this.storyPois = [];
+    this.storyStatus = 'idle';
+    this.storyCenter = null;
+    const step = currentStep(this.s);
+    if (this.s.campaign.started && step?.place && !this.s.campaign.place && !this.pageHidden) {
+      this.ensureStoryPois();
+      const st: string = this.storyStatus;
+      const storyReady = st === 'ok' || st === 'stale';
+      if (ensurePlace(this.s, this.pos, this.storyPois, storyReady)) {
+        this.storyPlaceMoved();
+      }
+    }
+  }
+
   ensurePois(force = false): void {
-    if (!this.pos || this.poiStatus === 'loading') return;
+    if (!this.pos || this.pageHidden) return;
     if (this.poiStatus === 'fake' && !force) return;
+    if (this.poiStatus === 'loading' && this.poiCenter && distance(this.poiCenter, this.pos) < REFETCH_DISTANCE) return;
     if (!force && this.poiStatus === 'ok' && this.poiCenter && distance(this.poiCenter, this.pos) < REFETCH_DISTANCE) return;
     const at = { lat: this.pos.lat, lon: this.pos.lon };
     const cached = force ? null : cachedPois(at);
@@ -213,6 +451,23 @@ export class App {
       this.poiStatus = 'ok';
       this.poiCenter = cacheCenter() ?? at;
       this.renderPois();
+      if (!cacheFar() && this.online && retryIn('places') === 0) {
+        const farSeq = this.poiSeq;
+        const farCenter = this.poiCenter;
+        const nearSnapshot = this.pois;
+        fetchFarShops(farCenter).then((updated) => {
+          // DES-48: apply only if still current and nearby places didn't change meanwhile.
+          if (!updated || farSeq !== this.poiSeq || this.pois !== nearSnapshot || !this.pos || distance(this.pos, farCenter) > 250) return;
+          this.pois = updated;
+          if (!this.battle && !this.pageHidden) {
+            this.inRange.clear();
+            this.updateRange();
+            this.updateWorld();
+          }
+          this.renderPois();
+          this.renderHud();
+        });
+      }
       return;
     }
     // No connection: use the last known places, try again when the connection is back.
@@ -221,15 +476,18 @@ export class App {
       return;
     }
     // After failures, wait (1 → 15 min, kept across reloads) instead of hammering Overpass.
-    if (!force && poiRetryIn() > 0) {
+    if (!force && retryIn('places') > 0) {
       if (this.poiStatus !== 'stale' && this.poiStatus !== 'error') this.usePoiFallback(at);
       return;
     }
+    const seq = ++this.poiSeq;
     this.poiStatus = 'loading';
     this.poiCenter = at;
     this.renderHud();
     fetchPois(at)
       .then((pois) => {
+        // DES-48: late response goes to cache (saved in fetchPois), not into live game state.
+        if (seq !== this.poiSeq || !this.pos || distance(this.pos, at) > 250) return;
         this.pois = pois;
         this.poiStatus = 'ok';
         if (this.poiFailToasted) toast('🗺️ Places loaded.');
@@ -237,13 +495,17 @@ export class App {
         if (pois.length === 0) toast('No places around here. Only wandering enemies and Hostile Zones.');
       })
       .catch((e) => {
+        if (seq !== this.poiSeq) return;
         console.warn(e);
         this.usePoiFallback(at);
       })
       .finally(() => {
-        this.inRange.clear();
-        this.updateRange();
-        this.updateWorld();
+        if (seq !== this.poiSeq) return;
+        if (!this.battle && !this.pageHidden) {
+          this.inRange.clear();
+          this.updateRange();
+          this.updateWorld();
+        }
         this.renderPois();
         this.renderHud();
       });
@@ -270,19 +532,81 @@ export class App {
         5000,
       );
     }
-    this.inRange.clear();
-    this.updateRange();
-    this.updateWorld();
+    if (!this.battle && !this.pageHidden) {
+      this.inRange.clear();
+      this.updateRange();
+      this.updateWorld();
+    }
     this.renderPois();
     this.renderHud();
+  }
+
+  /** Dedicated Overpass search for story places around the Base (DES-26, INV-13). */
+  private ensureStoryPois(): void {
+    if (this.pageHidden) return;
+    const centre = storyCentre(this.s, this.pos);
+    if (!centre) return;
+    if (this.storyStatus === 'loading' && this.storyCenter && distance(this.storyCenter, centre) <= 50) return;
+    if (this.storyStatus === 'ok' && this.storyCenter && distance(this.storyCenter, centre) <= 50) return;
+    const cached = cachedStoryPois(centre);
+    if (cached) {
+      this.storyPois = cached;
+      this.storyStatus = 'ok';
+      this.storyCenter = centre;
+      return;
+    }
+    if (!this.online || retryIn('places') > 0) {
+      const stale = staleStoryPois(centre);
+      if (stale) {
+        this.storyPois = stale;
+        this.storyStatus = 'stale';
+        this.storyCenter = centre;
+      } else {
+        this.storyPois = [];
+        this.storyStatus = 'error';
+        this.storyCenter = centre;
+      }
+      return;
+    }
+    const seq = ++this.storySeq;
+    this.storyStatus = 'loading';
+    this.storyCenter = centre;
+    fetchStoryPois(centre)
+      .then((pois) => {
+        // DES-48: discard response if requested for an older Base (> 50 m away).
+        const nowCentre = storyCentre(this.s, this.pos);
+        if (seq !== this.storySeq || !nowCentre || distance(nowCentre, centre) > 50) return;
+        this.storyPois = pois;
+        this.storyStatus = 'ok';
+      })
+      .catch(() => {
+        const nowCentre = storyCentre(this.s, this.pos);
+        if (seq !== this.storySeq || !nowCentre || distance(nowCentre, centre) > 50) return;
+        const stale = staleStoryPois(centre);
+        if (stale) {
+          this.storyPois = stale;
+          this.storyStatus = 'stale';
+        } else {
+          this.storyPois = [];
+          this.storyStatus = 'error';
+        }
+      })
+      .finally(() => {
+        const nowCentre = storyCentre(this.s, this.pos);
+        if (seq !== this.storySeq || !nowCentre || distance(nowCentre, centre) > 50) return;
+        if (ensurePlace(this.s, this.pos, this.storyPois, this.storyStatus === 'ok' || this.storyStatus === 'stale')) {
+          this.storyPlaceMoved();
+        }
+      });
   }
 
   private setOnline(on: boolean): void {
     if (this.online === on) return;
     this.online = on;
-    if (on && (this.poiStatus === 'stale' || this.poiStatus === 'error')) {
+    // DES-47: never start requests while the page is hidden; only update the indicator.
+    if (on && !this.pageHidden && (this.poiStatus === 'stale' || this.poiStatus === 'error')) {
       // Being offline is not the servers' fault: don't make the player wait out the backoff.
-      resetPoiBackoff();
+      resetRetry('places');
       this.ensurePois();
     }
     this.renderHud();
@@ -343,7 +667,7 @@ export class App {
       // A delivery handed in on the spot gets the reward popup instead of toasts.
       if (hasRewardCard(this) && !this.battle) {
         this.flush(true);
-        openRewardCard(this, reopenableSheet() ?? undefined);
+        this.nextCard(reopenableSheet() ?? undefined);
       } else for (const m of msgs) toast(m);
       this.storyNews(storyOnVisit(this.s, p));
     }
@@ -356,9 +680,9 @@ export class App {
 
   /** Refresh enemy spawns and today's zones around the player. */
   updateWorld(): void {
-    if (!this.pos) return;
-    ensureRoads(this.pos, this.online);
-    const moved = !this.battle && wanderSpawns(this.s, this.pos);
+    if (!this.pos || this.battle || this.posStale) return;
+    ensureRoads(this.pos, this.online, Date.now(), () => this.onRoadsLoaded());
+    const moved = wanderSpawns(this.s, this.pos, Date.now(), this.pageHidden);
     const spawnsChanged = updateSpawns(this.s, this.pos) || moved;
     const near = new Set(this.s.spawns.filter((sp) => distance(this.pos!, sp) <= SPAWN.tapRange).map((sp) => sp.id));
     const rangeChanged = near.size !== this.spawnsInRange.size || [...near].some((id) => !this.spawnsInRange.has(id));
@@ -378,15 +702,75 @@ export class App {
     }
     // Story steps after the first start by themselves (also on a new day), with a card for the objective.
     this.storyAutoStart();
-    // A started story step fixes its place once places are known (around the Base), then checks it
-    // is near a street or path once the ways there are loaded.
-    if (ensurePlace(this.s, this.pos, this.pois, ready) || (ready && checkStoryPlace(this.s, this.pos, this.pois))) {
+    // A started story step fixes its place from the dedicated story search (DES-26, INV-13).
+    const step = currentStep(this.s);
+    if (this.s.campaign.started && step?.place && !this.s.campaign.place) {
+      this.ensureStoryPois();
+    }
+    const storyReady = this.storyStatus === 'ok' || this.storyStatus === 'stale';
+    if (ensurePlace(this.s, this.pos, this.storyPois, storyReady) || (ready && checkStoryPlace(this.s, this.pos, this.pois))) {
       this.storyPlaceMoved();
     }
     this.guide(ready);
+    this.nextCard();
   }
 
-  /** Tutorial step machine; shows its card when one is waiting (not during a fight). */
+  /** Enqueue an in-memory game notice (priority 1 of DES-43). */
+  enqueueNotice(notice: AppNotice): void {
+    this.notices.push(notice);
+    this.nextCard();
+  }
+
+  /**
+   * Single entry point that opens reading cards in strict DES-43 order:
+   *  1. in-memory game notice (cancelled combat, backup permission)
+   *  2. quest reward (`rewardCards`)
+   *  3. story (`campaign.unread`, then `pendingChoice`)
+   *  4. tutorial (`tutorial.unread`)
+   * Reopens a covered place/Base panel once the queue is empty.
+   */
+  nextCard(back?: () => void): void {
+    if (this.battle || this.cardOpen) return;
+    const hasNotice = this.notices.length > 0;
+    const hasReward = hasRewardCard(this);
+    const hasStory = !!this.s.campaign.unread || this.s.campaign.pendingChoice !== null;
+    const hasGuide = !!this.s.tutorial.unread;
+
+    if (!hasNotice && !hasReward && !hasStory && !hasGuide) {
+      const fn = this.cardBack ?? back ?? null;
+      this.cardBack = null;
+      if (fn) fn();
+      return;
+    }
+
+    if (!this.cardBack) {
+      this.cardBack = back ?? reopenableSheet() ?? null;
+    }
+
+    const done = () => {
+      this.cardOpen = false;
+      this.nextCard();
+    };
+
+    this.cardOpen = true;
+    if (hasNotice) {
+      const n = this.notices.shift()!;
+      const body = h('div', { class: 'place notice-card' },
+        ...n.lines.map((l) => h('p', null, l)),
+        h('button', { class: 'btn primary', onclick: () => { closeSheet(); n.onClose?.(); done(); } }, n.button ?? 'OK'),
+      );
+      openSheet(n.title, body, () => { n.onClose?.(); done(); }, { modal: true });
+    } else if (hasReward) {
+      openRewardCard(this, done);
+    } else if (hasStory) {
+      this.flush(true);
+      openStoryCard(this, done);
+    } else if (hasGuide) {
+      openGuideCard(this, done);
+    }
+  }
+
+  /** Tutorial step machine; opens its card via `nextCard` when one is waiting. */
   guide(poisReady = this.poiStatus === 'ok' || this.poiStatus === 'stale' || this.poiStatus === 'fake' || this.poiStatus === 'error'): void {
     if (this.s.tutorial.done && !this.s.tutorial.unread) return;
     if (!this.battle && guideTick(this.s, this.pos, this.pois, this.inRange, poisReady)) {
@@ -396,18 +780,14 @@ export class App {
       this.renderZones();
       this.renderHud();
     }
-    if (!this.s.tutorial.unread || this.battle) return;
-    // A tutorial card never waits behind another panel (user, 19-20/12): it covers it, and "Got it" brings a
-    // place back. Only a quest reward or a story card, which must be read too, go first.
-    if (sheetOpen() && (guideCardOpen() || hasRewardCard(this) || this.s.campaign.unread)) return;
-    openGuideCard(this, reopenableSheet() ?? undefined);
+    this.nextCard();
   }
 
-  /** After an action inside a place: a tutorial card that it triggered shows first, then the place again. */
+  /** After an action inside a place: checks tutorial and opens any waiting card via `nextCard`. */
   guideFromPlace(back: () => void): boolean {
     this.guide();
     if (!this.s.tutorial.unread || this.battle) return false;
-    openGuideCard(this, back);
+    this.nextCard(back);
     return true;
   }
 
@@ -415,13 +795,13 @@ export class App {
    * Starts the next story step when it may (not while a story card is unread): its objective card opens,
    * and places the player is already standing at count for it right away (cards queue behind it).
    */
-  storyAutoStart(): boolean {
+  storyAutoStart(openCard = true): boolean {
     if (this.battle || isHumiliated(this.s) || !autoStartStory(this.s, { pos: this.pos, pois: this.pois })) return false;
     const here = this.allPois().filter((p) => this.inRange.has(p.id));
     for (const p of here) for (const m of storyOnVisit(this.s, p)) toast(m, 4000);
     this.storyPlaceMoved();
     this.renderHud();
-    this.showStoryCard();
+    if (openCard) this.showStoryCard();
     return true;
   }
 
@@ -432,12 +812,9 @@ export class App {
     this.renderZones();
   }
 
-  /** Opens the unread story card, unless a fight runs or a quest reward card is showing (it opens after that one). */
+  /** Requests opening the unread story card through `App.nextCard` (DES-43). */
   showStoryCard(): void {
-    if (!this.s.campaign.unread || this.battle) return;
-    if (hasRewardCard(this) && sheetOpen()) return;
-    this.flush(true);
-    openStoryCard(this);
+    this.nextCard();
   }
 
   /** Story progress messages; a finished step opens its card (outro, or the boss choice). */
@@ -476,8 +853,9 @@ export class App {
     }
   }
 
-  /** Start (or continue) a run in a Hostile Zone. */
+  /** Start (or continue) a run in a Hostile Zone (DES-41). */
   startZoneWave(z: Zone): void {
+    if (!z.run) startZoneRun(z);
     if (z.tutorial) {
       this.startEncounter(guideZoneWave(this.s, z.wave), { hostile: true, zone: { id: z.id, wave: z.wave, waves: GUIDE.zoneWaves } });
       return;
@@ -489,40 +867,24 @@ export class App {
     this.startEncounter(zoneWave(this.s, z, z.wave), { hostile: true, zone: { id: z.id, wave: z.wave, waves: ZONE_RULES.waves } });
   }
 
-  /** Any win: zone progress, or the end of a story fight. */
-  private applyWin(b: Battle): void {
-    if (b.story && !b.extra) {
-      b.extra = completeStep(this.s);
-      this.flush(true);
-      return;
+  /** Settles a finished battle once and writes immediately with battle = null (DES-39). */
+  private settleBattle(b: Battle): void {
+    if (!b.outcome) return;
+    clearTimeout(this.autoTimer);
+    this.autoTimer = undefined;
+    try {
+      settle(this.s, b);
+    } catch (e) {
+      stopWriting();
+      window.location.reload();
+      throw e;
     }
-    this.applyZoneWin(b);
-  }
-
-  /** After a zone wave is won: record progress, and open the chest after the last wave. */
-  private applyZoneWin(b: Battle): void {
-    const z = b.zone && findZone(this.s, b.zone.id);
-    if (!z || b.extra) return;
-    z.wave = b.zone!.wave + 1;
-    if (z.wave >= b.zone!.waves) {
-      z.cleared = true;
-      this.s.journal.zonesCleared++;
-      b.extra = [`☠️ ${z.name} cleared!`, ...openChest(this.s)];
-      if (z.story) b.extra.push(...completeStep(this.s));
-      else if (z.tutorial) guideOnZoneCleared(this.s);
-      else for (const m of onBattleWon(this.s, [], true)) b.extra.push(m);
-      addLog(this.s, `Cleared ${z.story ? 'story zone' : 'Hostile Zone'}: ${z.name}.`);
-    } else {
-      b.extra = [`Wave ${z.wave}/${b.zone!.waves} cleared. No time to rest.`];
-    }
+    this.battleOrigin = null;
+    this.battleBefore = null;
     this.flush(true);
   }
 
   // ---------- combat ----------
-
-  private battleOrigin: { lat: number; lon: number } | null = null;
-  private farSince: number | null = null;
-  private warnedFar = false;
 
   /** Walking away from a fight counts as fleeing. GPS jumps 20-50 m in cities, so: warn, then wait. */
   private checkWalkAway(now = Date.now()): void {
@@ -542,20 +904,27 @@ export class App {
     }
     this.farSince ??= now;
     if (now - this.farSince >= WALK_AWAY.holdMs) {
+      const fresh = this.s.settings.debug || this.lastPosSimulated || (this.lastPosTime !== null && now - this.lastPosTime < 20_000);
+      if (!fresh) return;
       walkAway(b);
+      this.settleBattle(b);
       this.renderCombat();
     }
   }
 
   startEncounter(specs: EnemySpec[], opts: BattleOpts = {}): void {
-    if (this.battle) return;
+    if (this.battle || isHumiliated(this.s) || this.cardOpen) return;
     closeSheet();
+    // DES-38: recover resources up to now, capture `before`, then startBattle.
+    tick(this.s, Date.now(), false);
+    this.battleBefore = captureBefore(this.s);
     this.battle = startBattle(this.s, specs, opts);
     // In a zone, distance counts from the zone's centre, so later waves don't move the goalposts.
     const zone = opts.zone && findZone(this.s, opts.zone.id);
     this.battleOrigin = zone ? { lat: zone.lat, lon: zone.lon } : this.pos ? { lat: this.pos.lat, lon: this.pos.lon } : null;
     this.farSince = null;
     this.warnedFar = false;
+    this.flush(true);
     navigator.vibrate?.(200);
     this.renderCombat();
   }
@@ -564,57 +933,70 @@ export class App {
     if (!this.battle) return;
     try {
       act(this.battle, this.s, a);
-      if (this.battle.outcome === 'win') this.applyWin(this.battle);
     } catch (e) {
+      // DES-38: disallowed action leaves state unchanged and does not write.
       toast((e as Error).message);
+      return;
     }
+    if (this.battle.outcome) this.settleBattle(this.battle);
+    else this.flush(true);
     this.renderCombat();
   }
 
   private scheduleAuto(): void {
     clearTimeout(this.autoTimer);
+    this.autoTimer = undefined;
     const b = this.battle;
-    if (!b || b.phase !== 'auto') return;
+    if (!b || b.phase !== 'auto' || b.outcome || this.pageHidden) return;
     this.autoTimer = window.setTimeout(() => {
-      if (this.battle !== b) return;
-      stepAuto(b, this.s);
-      if (b.outcome === 'win') this.applyWin(b);
-      this.renderCombat();
+      this.autoTimer = undefined;
+      if (this.battle !== b || b.outcome || this.pageHidden) return;
+      try {
+        stepAuto(b, this.s);
+        if (b.outcome) this.settleBattle(b);
+        else this.flush(true);
+        this.renderCombat();
+      } catch (e) {
+        this.reportUnexpectedError(e);
+      }
     }, 750);
   }
 
-  /** Close the result screen. In a zone, `next` starts the following wave right away. */
+  /** Close the result screen. Does not mutate game state except when choosing between zone waves (DES-39). */
   endBattle(next = false): void {
     const b = this.battle;
     if (!b) return;
-    if (b.outcome) noteBattle(this.s, b.outcome, b.rewards?.defeated, b.boss);
-    if (b.outcome === 'win') {
-      const msgs = onBattleWon(this.s, b.rewards!.defeated);
-      for (const m of msgs) addLog(this.s, m);
-      if (!b.story) for (const m of storyOnBattleWon(this.s)) addLog(this.s, m);
-      guideOnBattleWon(this.s, b.spawnId);
-    }
-    if (b.spawnId && b.outcome !== 'lose') removeSpawn(this.s, b.spawnId);
+    clearTimeout(this.autoTimer);
+    this.autoTimer = undefined;
     const z = b.zone && findZone(this.s, b.zone.id);
     this.battle = null;
+    this.battleOrigin = null;
+    this.battleBefore = null;
     closeStatusLegend();
     $('#combat').classList.add('hidden');
     // The map was hidden during the fight: show it as it is now, without enemies rushing into place.
     this.snapNext = true;
     this.map.snap();
-    if (z && !z.cleared) {
-      if (b.outcome === 'win' && next && !isHumiliated(this.s)) {
+    if (z && !z.cleared && b.outcome === 'win') {
+      if (next && !isHumiliated(this.s)) {
         this.startZoneWave(z);
         return;
       }
       abandonZone(this.s, z);
-      if (b.walkedAway && !z.story && !z.tutorial) z.lost = true;
+      this.flush(true);
     }
-    this.flush(true);
+    // DES-36: grant accrued daily rewards, re-check reached places as if just arrived, then restart world.
+    for (const m of claimDailyGoals(this.s, Date.now())) {
+      addLog(this.s, m);
+      toast(m, 4000);
+    }
+    if (this.pos) {
+      this.inRange.clear();
+      this.updateRange();
+      this.updateWorld();
+    }
     this.renderAll();
-    if (this.s.campaign.unread) openStoryCard(this);
-    else if (this.s.tutorial.unread) this.guide();
-    else if (hasRewardCard(this)) openRewardCard(this);
+    this.nextCard();
   }
 
   // ---------- rendering ----------
@@ -628,7 +1010,6 @@ export class App {
     el.classList.remove('hidden');
     renderCombat(this, el, this.battle);
     this.scheduleAuto();
-    this.dirty = true;
   }
 
   renderHud(): void {
@@ -666,7 +1047,7 @@ export class App {
   }
 
   renderSpawns(): void {
-    this.map?.setSpawns(this.s.spawns, this.spawnsInRange, (sp) => this.onSpawnClick(sp));
+    this.map?.setSpawns(this.s.spawns, this.spawnsInRange, (sp) => this.onSpawnClick(sp), (l) => foeLevel(this.s, l));
     this.renderTrack();
   }
 
@@ -706,22 +1087,129 @@ export class App {
   }
 
   private onTimer(): void {
-    const wasHumiliated = this.s.humiliatedUntil !== null;
-    if (!this.battle) tick(this.s);
-    if (wasHumiliated && this.s.humiliatedUntil === null) {
-      toast('You have recovered your Dignity. Back to the streets!');
-      this.updateRange();
+    try {
+      const now = Date.now();
+      // DES-36 step 1: clock fix only when "now" went backwards.
+      if (now < this.lastTimerAt) fixClock(this.s, now);
+      this.lastTimerAt = now;
+      // DES-36 step 2: regen.
+      const wasHumiliated = this.s.humiliatedUntil !== null;
+      tick(this.s, now, !!this.battle || isZoneRunning(this.s));
+      if (wasHumiliated && this.s.humiliatedUntil === null) {
+        toast('You have recovered your Dignity. Back to the streets!');
+        if (!this.battle) this.updateRange();
+      }
+      // DES-36 step 3: walk-away (only in combat); step 4: world (outside combat & fresh pos).
+      if (this.battle) this.checkWalkAway(now);
+      else if (!this.posStale) this.updateWorld();
+      // DES-36 step 5: HUD & tips (no tips in combat).
+      this.renderHud();
+      if (!this.battle) renderTip(this);
+    } catch (e) {
+      this.reportUnexpectedError(e);
     }
-    if (!this.battle) this.updateWorld();
-    else this.checkWalkAway();
-    this.renderHud();
-    renderTip(this);
   }
 
-  flush(force = false): void {
-    if (this.dirty || force) {
-      save(this.s);
-      this.dirty = false;
+  /** Asks for Android 8/9 external backup permission once via priority-1 notice (DES-45). */
+  private async checkBackupPermission(): Promise<void> {
+    const meta = readBackupMeta();
+    if (meta.asked) return;
+    const status = await backupStatus();
+    if (status !== 'prompt') return;
+    this.enqueueNotice({
+      title: 'Backup folder permission',
+      lines: ['Allow Urban Quest to save a daily backup copy in your Downloads folder so your progress survives reinstalls.'],
+      button: 'Allow',
+      onClose: () => {
+        saveBackupMeta({ ...readBackupMeta(), asked: true });
+        void askBackupPermission();
+      },
+    });
+  }
+
+  /** Schedules an external backup file write (DES-45): one in flight, keeps only latest text. */
+  private scheduleExternalWrite(text: string, day: string, at: number): void {
+    this.externalPending = { text, day, at };
+    if (this.externalWriting) return;
+    void this.drainExternalWrites();
+  }
+
+  private async drainExternalWrites(): Promise<void> {
+    this.externalWriting = true;
+    try {
+      while (this.externalPending) {
+        const next = this.externalPending;
+        this.externalPending = null;
+        const res = await writeBackup({
+          format: 1,
+          reason: 'external',
+          seq: 0,
+          savedAt: next.at,
+          day: next.day,
+          build: '1',
+          hero: {
+            name: this.s.player.name,
+            classId: this.s.player.classId,
+            level: this.s.player.level,
+          },
+          text: next.text,
+        });
+        if (res.ok) {
+          this.lastExternalText = next.text;
+          saveBackupMeta({ ...readBackupMeta(), day: next.day, at: next.at, error: null });
+        } else {
+          saveBackupMeta({ ...readBackupMeta(), error: res.error, errorAt: Date.now() });
+        }
+      }
+    } finally {
+      this.externalWriting = false;
+    }
+  }
+
+  private maybeWriteExternal(text: string, isBackground: boolean): void {
+    const now = Date.now();
+    const day = localDay(now);
+    const meta = readBackupMeta();
+    if (isBackground && text !== this.lastExternalText) {
+      this.scheduleExternalWrite(text, day, now);
+      return;
+    }
+    if (meta.day !== day && this.externalAttemptedDay !== day) {
+      this.externalAttemptedDay = day;
+      this.scheduleExternalWrite(text, day, now);
+    }
+  }
+
+  flush(force = false, isBackground = false): void {
+    if (this.booting) return;
+    if (this.dirty || force || this.saveFailed) {
+      const activeBattle = this.battle && !this.battle.outcome ? this.battle : null;
+      if (activeBattle && !activeBattle.zone && this.battleBefore) {
+        // Provide origin/before to saves.writeCurrent without extending DES-31's signature.
+        this.s.battle = {
+          ...(this.s.battle ?? ({} as any)),
+          origin: this.battleOrigin,
+          before: this.battleBefore,
+        };
+      }
+      const ok = writeCurrent(this.s, activeBattle);
+      if (ok) {
+        const recovered = this.saveFailed;
+        this.saveFailed = false;
+        this.dirty = false;
+        if (recovered && this.map) this.renderHud();
+        this.maybeWriteExternal(serialize(this.s), isBackground);
+      } else {
+        const changed = !this.saveFailed;
+        this.saveFailed = true;
+        this.dirty = true;
+        if (changed && this.map) this.renderHud();
+      }
+    } else if (isBackground && this.lastExternalText !== null) {
+      const text = serialize(this.s);
+      if (text !== this.lastExternalText) {
+        this.scheduleExternalWrite(text, localDay(Date.now()), Date.now());
+      }
     }
   }
 

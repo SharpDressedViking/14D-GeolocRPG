@@ -2,6 +2,7 @@
   "appId": "io.github.sharpdressedviking.urbanquest",
   "appName": "Urban Quest",
   "webDir": "dist",
+  "appendUserAgent": "UrbanQuest",
   "plugins": {
     "CapacitorUpdater": {
       "autoUpdate": false,

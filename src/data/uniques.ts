@@ -19,6 +19,7 @@ export interface UniqueDef {
   growth: Partial<Attributes>;
   /** Abilities and the level they arrive at. */
   abilities: { id: string; level: number }[];
+  effect: string;
   style: string;
 }
 
@@ -35,7 +36,10 @@ export const UNIQUES: Record<string, UniqueDef> = {
       { id: 'pointOfOrder', level: 1 },
       { id: 'motionCarried', level: 1 },
       { id: 'readMinutes', level: 10 },
+      { id: 'secondCall', level: 18 },
+      { id: 'adjourned', level: 26 },
     ],
+    effect: 'Quorum: while the whole party is standing, it takes 10% less damage.',
     style: 'Runs the fight like a meeting: stops enemies mid-sentence and keeps the party in order.',
   },
 };

@@ -155,10 +155,22 @@
 > {0} punti statistica da spendere
 < {0} stat point to spend
 > {0} punto statistica da spendere
-< {0} spent the points with the class default.
-> {0} ha speso i punti secondo lo schema della classe.
-< 🤖 Auto-spend (class default)
-> 🤖 Spendi in automatico (schema della classe)
+< {0} spent the points their own way.
+> {0} ha speso i punti a modo suo.
+< {0} is saving a talent point for later.
+> {0} tiene da parte un punto talento.
+< 🤖 Auto-spend (their own way)
+> 🤖 Spendi in automatico (a modo suo)
+< Looks ready to fight over a parking spot.
+> Ha l'aria di chi litiga per un parcheggio.
+< Looks like someone who can take a hit.
+> Ha l'aria di chi incassa bene.
+< Seems to carry half a pharmacy around.
+> Sembra portarsi dietro mezza farmacia.
+< Looks like a team player.
+> Ha l'aria di chi fa squadra.
+< Looks like someone who enjoys wasting your time.
+> Ha l'aria di chi ama far perdere tempo.
 < Tap again to dismiss.
 > Tocca di nuovo per congedarlo.
 < {0} left the party.
@@ -385,6 +397,8 @@
 > 📲 Scarica la nuova app
 < 🔍 Check now
 > 🔍 Controlla ora
+< Cannot move Base during a fight.
+> Non puoi spostare la Base durante un combattimento.
 
 # Create screen
 < Your name
@@ -453,6 +467,14 @@
 > Non è un salvataggio valido.
 < Save is from a newer version ({0}).
 > Il salvataggio è di una versione più recente ({0}).
+< Save is from a newer version.
+> Il salvataggio è di una versione più recente.
+< Could not save your game. Free some space and try again.
+> Impossibile salvare la partita. Libera spazio e riprova.
+< Import failed: invalid save or not enough space.
+> Importazione non riuscita: salvataggio non valido o spazio insufficiente.
+< Could not back up your game. Free some space and try again.
+> Impossibile creare una copia della partita. Libera spazio e riprova.
 < Hero
 > Eroe
 < Save failed
@@ -463,3 +485,69 @@
 > Caricamento non riuscito
 < Sepia
 > Seppia
+
+# Notices, errors and recovery (DES-32, DES-46)
+< ⚠️ Game not saved. Free some space on this device.
+> ⚠️ Partita non salvata. Libera spazio su questo dispositivo.
+< Something went wrong. Your game keeps running.
+> Qualcosa è andato storto. La partita continua.
+< Daily copy
+> Copia del giorno
+< Before update
+> Prima dell'aggiornamento
+< Before import
+> Prima dell'importazione
+< Before new game
+> Prima della nuova partita
+< Unreadable save
+> Salvataggio illeggibile
+< External backup
+> Backup esterno
+< Lv
+> Liv
+< Last external backup: none yet.
+> Ultimo backup esterno: nessuno.
+< Last external backup: {0}.
+> Ultimo backup esterno: {0}.
+< File is too large (max 5 MB).
+> Il file è troppo grande (massimo 5 MB).
+< File is corrupted and could not be read.
+> Il file è rovinato e non può essere letto.
+< Save is from a newer version. Update the app to load it.
+> Il salvataggio è di una versione più recente. Aggiorna l'app per caricarlo.
+< This file is not a valid Urban Quest save.
+> Questo file non è un salvataggio valido di Urban Quest.
+< Not enough space to save the restored game. Free some space and try again.
+> Spazio insufficiente per salvare la partita ripristinata. Libera spazio e riprova.
+< Replace your current game with this save?
+> Sostituire la partita attuale con questo salvataggio?
+< Current: 
+> Attuale: 
+< Restore: 
+> Ripristina: 
+< Confirm replace
+> Conferma sostituzione
+< Cancel
+> Annulla
+< Your saved game could not be read. The original text has been kept in an internal copy. Restore a copy, a backup file, or pasted text below.
+> Non è stato possibile leggere il salvataggio. Il testo originale è conservato in una copia interna. Ripristina una copia, un file di backup o il testo incollato qui sotto.
+< Your saved game comes from a newer version of Urban Quest. Update the app to continue playing it, or restore an older copy below.
+> Il salvataggio proviene da una versione più recente di Urban Quest. Aggiorna l'app per continuare a giocarlo, oppure ripristina una copia più vecchia qui sotto.
+< Check for updates
+> Cerca aggiornamenti
+< Checking for updates…
+> Ricerca aggiornamenti…
+< Note: exported saves and external backups contain your Base location.
+> Nota: i salvataggi esportati e i backup esterni contengono la posizione della Base.
+< Internal copies
+> Copie interne
+< No internal copies found.
+> Nessuna copia interna trovata.
+< Restore
+> Ripristina
+< Backup file
+> File di backup
+< Paste save text
+> Incolla testo del salvataggio
+< Create a character
+> Crea un personaggio

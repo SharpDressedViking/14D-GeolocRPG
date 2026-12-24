@@ -17,38 +17,40 @@
 > Danni subiti +25%
 < Selfie Glow
 > Bagliore da Selfie
-< Damage dealt +20%
-> Danni inflitti +20%
+< Damage dealt +30%
+> Danni inflitti +30%
 < Double Parked
 > In Doppia Fila
-< Draws attacks, damage taken -40%
-> Attira gli attacchi, danni subiti -40%
+< Draws most attacks, damage taken -60%
+> Attira quasi tutti gli attacchi, danni subiti -60%
 < Stuck in Small Talk
 > Bloccato nelle Chiacchiere
 < Loses the next turn
 > Perde il turno successivo
 < Actually Correct
 > Ha Ragione Lui
-< Enemies must attack them
-> I nemici devono attaccarlo
+< Enemies are much more likely to attack them
+> I nemici lo attaccano molto più spesso
 < Karaoke Hype
 > Carica da Karaoke
 < Damage dealt +40%
 > Danni inflitti +40%
 < Cheers
 > Cin Cin
-< Damage taken -15%
-> Danni subiti -15%
+< Damage taken -25%
+> Danni subiti -25%
 < Sanitized
 > Igienizzato
 < Immune to status effects
 > Immune agli stati alterati
-< 40% chance to hit itself
-> 40% di probabilità di colpirsi da solo
+< 80% chance to hit itself
+> 80% di probabilità di colpirsi da solo
 < Loses Dignity every turn
 > Perde Dignità a ogni turno
 < Put in Their Place
 > Messo al Suo Posto
+< Damage dealt -50%
+> Danni inflitti -50%
 < Exposed
 > Scoperto
 < Defence ignored: takes full damage
@@ -149,6 +151,10 @@
 > Te ne vai a metà scontro. Nessuno ti segue. Nessuno applaude, però.
 < The zone closes behind you. No second attempt today.
 > La zona si chiude alle tue spalle. Niente secondo tentativo oggi.
+< Used this fight
+> Già usata in questo scontro
+< Nobody to pick up
+> Nessuno da rialzare
 < Not waiting for input
 > Non è il momento di agire
 < Invalid target
@@ -323,3 +329,28 @@
 > Continua
 < {0}: {1}!
 > {0}: {1}!
+< Already used this fight
+> Già usata in questo scontro
+< No knocked-out party member
+> Nessun membro KO nel gruppo
+< {0} is called to order before the fight begins.
+> {0} viene richiamato all'ordine prima che lo scontro inizi.
+< {0} also catches {1}.
+> {0} becca anche {1}.
+< Second call! {0} is back in session.
+> Seconda convocazione! {0} torna in seduta.
+< {0} leaves for the day.
+> {0} se ne va per oggi.
+< {0} demands a recount.
+> {0} chiede il riconteggio.
+< Resuming your battle.
+> Riprendi il combattimento.
+
+< An interrupted battle could not be resumed.
+> Non è stato possibile riprendere un combattimento interrotto.
+
+< Battle ended
+> Combattimento terminato
+
+< Your interrupted battle could not be resumed after the update.
+> Il combattimento interrotto non è stato ripreso dopo l'aggiornamento.

@@ -9,15 +9,14 @@ export function hasRewardCard(app: App): boolean {
   return !!app.s.rewardCards?.length;
 }
 
-export function openRewardCard(app: App, back?: () => void): void {
+export function openRewardCard(app: App, onDone?: () => void): void {
   const cards = app.s.rewardCards ?? [];
   if (!cards.length) return;
-  const done = () => {
+  const finish = () => {
     app.s.rewardCards = [];
     app.changed();
+    onDone?.();
   };
-  // A story card that arrived meanwhile (e.g. the errand at the same place) opens next.
-  const after = () => (app.s.campaign.unread ? app.showStoryCard() : back?.());
   const body = h('div', { class: 'place reward' },
     ...cards.map((c) =>
       h('div', { class: 'quest-card reward-card' },
@@ -32,8 +31,8 @@ export function openRewardCard(app: App, back?: () => void): void {
         ...c.levelUps.map((l) => h('p', { class: 'reward-level' }, `🌟 ${l}`)),
       ),
     ),
-    h('button', { class: 'btn primary', onclick: () => { closeSheet(); done(); after(); } }, 'Collect'),
+    h('button', { class: 'btn primary', onclick: () => { closeSheet(); finish(); } }, 'Collect'),
   );
   navigator.vibrate?.(80);
-  openSheet(cards.length > 1 ? `✅ ${cards.length} quests complete!` : '✅ Quest complete!', body, () => { done(); after(); }, { modal: true });
+  openSheet(cards.length > 1 ? `✅ ${cards.length} quests complete!` : '✅ Quest complete!', body, finish, { modal: true });
 }

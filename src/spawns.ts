@@ -5,7 +5,7 @@ import { distance, offset, rand, randInt, uid } from './util';
 
 /** Enemies wandering on the map. The player picks fights by walking close and tapping them. */
 export const SPAWN = {
-  target: 8, // enemy groups kept within `radius` of the player: ~3 on screen at zoom 18.25, more at 17.75 (since 20/12)
+  target: 5, // DES-19: enemy groups kept within `radius` of the player (was 8)
   radius: 180, // metres
   minDist: 45, // new spawns never appear right on top of the player
   despawnDist: 500, // groups left this far behind disappear
@@ -23,11 +23,10 @@ export const SPAWN = {
 let lastWander = 0;
 
 /** Moves every group a small step along a slowly turning heading. Returns true when anything moved. */
-export function wanderSpawns(s: GameState, at: { lat: number; lon: number }, now = Date.now()): boolean {
+export function wanderSpawns(s: GameState, at: { lat: number; lon: number }, now = Date.now(), hidden = false): boolean {
   // Nobody watches a hidden app (and its timers are throttled to ~1/min there), and after
   // a pause (fight, background) groups just carry on from where they are: no catch-up
   // jumps that would make them rush across the map.
-  const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
   if (hidden || lastWander === 0 || now < lastWander || now - lastWander > SPAWN.wanderMaxGapMs) {
     lastWander = now;
     return false;

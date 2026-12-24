@@ -135,8 +135,8 @@
 > Accessorio, Pazienza massima +15
 < The Chair's Desk Bell
 > Il Campanello del Presidente
-< Ding. Order. 15% chance to inflict a status.
-> Din. Ordine. 15% di probabilità di infliggere uno stato.
+< Ding. Order. 15% chance to inflict a status; 30% chance that one enemy misses its first turn (not bosses).
+> Ding. Ordine. 15% di mettere un malus; 30% che un nemico salti il primo turno (non i boss).
 
 # Generic numbers
 < +{0} Caffeine

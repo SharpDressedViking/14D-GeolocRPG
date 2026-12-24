@@ -1,13 +1,11 @@
-import { anyHas, autoSpend, clampToMax, hasTalent, createCharacter, defeatLossMult, ensureProgress, maxStats, RESOURCES } from './character';
-import { migrateJournal, newJournal } from './journal';
+import { anyHas, hasTalent, createCharacter, defeatLossMult, maxStats, RESOURCES } from './character';
+import { newJournal } from './journal';
 import { newTutorial } from './guide';
-import { migrateGear } from './gear';
 import type { CampaignState, Character, ClassId, GameState } from './types';
 
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 /** Saves older than this are wiped on load (2026-12-14: progress reset after the XP curve change). */
 export const MIN_SAVE_VERSION = 2;
-const SAVE_KEY = 'urbanrpg.save';
 
 export const REGEN_PER_MIN = { dignity: 0.005, caffeine: 0.01, patience: 0.01 };
 export const DEFEAT_COIN_LOSS = 0.1;
@@ -66,6 +64,8 @@ export function newGame(name: string, classId: ClassId): GameState {
     reserve: [],
     campaign: newCampaign(),
     tutorial: newTutorial(),
+    savedAt: now,
+    battle: null,
   };
 }
 
@@ -91,27 +91,65 @@ export function setCooldown(s: GameState, key: string, ms: number, now = Date.no
   s.cooldowns[key] = now + ms;
 }
 
-/**
- * Applies real-time regeneration and ends humiliation when its timer has run out.
- * Safe to call often; it only uses the time elapsed since the last call.
- */
-export function tick(s: GameState, now = Date.now()): void {
-  if (s.humiliatedUntil !== null) {
-    if (now < s.humiliatedUntil) {
-      s.lastRegenAt = now;
-      return;
-    }
-    // Humiliation over: everyone back at 10% Dignity.
-    for (const c of party(s)) c.cur.dignity = Math.max(c.cur.dignity, Math.round(maxStats(c).dignity * HUMILIATION_RECOVERY));
-    s.humiliatedUntil = null;
-    addLog(s, 'You have recovered your Dignity. Mostly.');
-  }
-  const minutes = (now - s.lastRegenAt) / 60000;
+/** Debug helper: clears cooldowns, tavern offers, and Base move lock. */
+export function clearCooldownsAndOffers(s: GameState): void {
+  s.cooldowns = {};
+  s.tavernOffers = {};
+  if (s.base) s.base.movedAt = null;
+}
+
+/** Debug helper: adds coins to the player's purse. */
+export function addCoins(s: GameState, amount: number): void {
+  s.coins += amount;
+}
+
+/** Debug helper: ends active Humiliation immediately. */
+export function endHumiliation(s: GameState, now = Date.now()): void {
+  if (s.humiliatedUntil) s.humiliatedUntil = now;
+}
+
+function regenFor(s: GameState, minutes: number): void {
   if (minutes <= 0) return;
   for (const c of party(s)) {
     const m = maxStats(c);
     for (const r of RESOURCES) c.cur[r] = Math.min(m[r], c.cur[r] + m[r] * REGEN_PER_MIN[r] * minutes);
   }
+}
+
+/**
+ * Applies real-time regeneration and ends humiliation when its timer has run out (DES-37).
+ * When `blocked` is true (active battle without outcome or running zone), advances `lastRegenAt`
+ * without changing resources. Safe to call often; uses only the time elapsed since `lastRegenAt`.
+ */
+export function tick(s: GameState, now = Date.now(), blocked = false): void {
+  if (blocked) {
+    s.lastRegenAt = now;
+    return;
+  }
+  if (now <= s.lastRegenAt) {
+    if (s.humiliatedUntil !== null && now >= s.humiliatedUntil) {
+      for (const c of party(s)) {
+        c.cur.dignity = Math.max(c.cur.dignity, Math.round(maxStats(c).dignity * HUMILIATION_RECOVERY));
+      }
+      s.humiliatedUntil = null;
+      addLog(s, 'You have recovered your Dignity. Mostly.');
+    }
+    s.lastRegenAt = now;
+    return;
+  }
+  if (s.humiliatedUntil !== null && now >= s.humiliatedUntil) {
+    const split = Math.max(s.lastRegenAt, Math.min(s.humiliatedUntil, now));
+    regenFor(s, (split - s.lastRegenAt) / 60000);
+    for (const c of party(s)) {
+      c.cur.dignity = Math.max(c.cur.dignity, Math.round(maxStats(c).dignity * HUMILIATION_RECOVERY));
+    }
+    s.humiliatedUntil = null;
+    addLog(s, 'You have recovered your Dignity. Mostly.');
+    regenFor(s, (now - split) / 60000);
+    s.lastRegenAt = now;
+    return;
+  }
+  regenFor(s, (now - s.lastRegenAt) / 60000);
   s.lastRegenAt = now;
 }
 
@@ -124,99 +162,45 @@ export function applyDefeat(s: GameState, now = Date.now()): number {
   return lost;
 }
 
-// ---------- persistence ----------
-
-export function serialize(s: GameState): string {
-  return JSON.stringify(s);
-}
-
-export function deserialize(text: string): GameState {
-  const data = JSON.parse(text);
-  if (!data || typeof data !== 'object' || !data.player) throw new Error('Not a valid save.');
-  return migrate(data);
-}
-
-function migrate(data: any): GameState {
-  const v = data.version ?? 0;
-  if (v > SAVE_VERSION) throw new Error(`Save is from a newer version (${v}).`);
-  if (v < MIN_SAVE_VERSION) throw new OutdatedSaveError();
-  // v7: equipment pieces with rarity. Old item ids become Standard pieces (equipped and in the bag).
-  migrateGear(data);
-  // v3: 6 stats; v4: talents. Older characters get their class start, own root talent and unspent points;
-  // companions from those saves spend theirs. Since v5 the player spends companions' points too.
-  ensureProgress(data.player);
-  for (const c of data.companions ?? []) {
-    const old = !c.attrs || !c.talents;
-    ensureProgress(c);
-    if (old) autoSpend(c);
-  }
-  for (const o of Object.values(data.tavernOffers ?? {}) as any[]) for (const c of o.companions ?? []) { ensureProgress(c); autoSpend(c); }
-  const base = newGame(data.player.name ?? 'Hero', data.player.classId ?? 'bard');
-  const s: GameState = { ...base, ...data, version: SAVE_VERSION };
-  s.settings = { ...base.settings, ...(data.settings ?? {}) };
-  // v10: Night is the default map style; saves still on the old default (Parchment) switch once.
-  if (v < 10 && s.settings.mapStyle === 'parchment') s.settings.mapStyle = 'night';
-  s.walk = { ...base.walk, ...(data.walk ?? {}) };
-  // v9: campaign and companions waiting at the Base.
-  s.campaign = { ...newCampaign(), ...(data.campaign ?? {}) };
-  s.reserve = Array.isArray(data.reserve) ? data.reserve : [];
-  // Saves from before the guided tutorial skip it.
-  s.tutorial = data.tutorial ? { ...newTutorial(), ...data.tutorial } : newTutorial(true);
-  for (const c of s.reserve) ensureProgress(c);
-  // v6: journal. Older saves keep their lifetime distance, the other counts start now.
-  s.journal = migrateJournal(data.journal, s.walk.total);
-  // Saves from before the tips: skip the welcome, the rest still shows when it first matters.
-  if (!Array.isArray(data.tips)) s.tips = ['welcome'];
-  for (const c of party(s)) clampToMax(c);
-  return s;
-}
+const HOUR_MS = 60 * 60 * 1000;
+const MIN_MS = 60 * 1000;
 
 /**
- * Set once the save has been wiped or replaced and the page is about to reload: the running
- * game must not write its old state back (the reload fires visibilitychange → flush).
+ * Clamp saved timestamps that lie in the future back into their maximum valid window (DES-49, INV-20).
+ * Called on game start, on returning to foreground, and when a tick sees `now` < previous `now`.
  */
-let saveLocked = false;
+export function fixClock(s: GameState, now = Date.now()): void {
+  if (s.lastRegenAt > now) s.lastRegenAt = now;
+  if (s.lastSpawnAt > now) s.lastSpawnAt = now;
+  if (s.walk.lastFixAt !== undefined && s.walk.lastFixAt > now) s.walk.lastFixAt = now;
+  if (s.base && s.base.movedAt !== null && s.base.movedAt > now) s.base.movedAt = now;
+  if (s.walk.anchor && s.walk.anchor.t > now) s.walk.anchor = null;
 
-export function save(s: GameState): void {
-  if (saveLocked) return;
-  try {
-    localStorage.setItem(SAVE_KEY, serialize(s));
-  } catch (e) {
-    console.warn('Save failed', e);
+  const maxHumiliated = now + 15 * MIN_MS;
+  if (s.humiliatedUntil !== null && s.humiliatedUntil > maxHumiliated) {
+    s.humiliatedUntil = maxHumiliated;
   }
-}
 
-export class OutdatedSaveError extends Error {
-  constructor() {
-    super('This save is from before the progress reset. Start a new character.');
+  const nextMidnightDate = new Date(now);
+  nextMidnightDate.setHours(24, 0, 0, 0);
+  const nextMidnight = nextMidnightDate.getTime();
+  for (const key of Object.keys(s.cooldowns)) {
+    const val = s.cooldowns[key];
+    const maxVal = key.startsWith('travel:')
+      ? now + HOUR_MS
+      : key.startsWith('zone:')
+        ? now + 30 * MIN_MS
+        : nextMidnight;
+    if (val > maxVal) s.cooldowns[key] = maxVal;
   }
-}
 
-export function load(): GameState | null {
-  const text = localStorage.getItem(SAVE_KEY);
-  if (!text) return null;
-  try {
-    return deserialize(text);
-  } catch (e) {
-    if (e instanceof OutdatedSaveError) {
-      // Keep a copy just in case, then start fresh.
-      localStorage.setItem(`${SAVE_KEY}.old`, text);
-      localStorage.removeItem(SAVE_KEY);
-      return null;
-    }
-    console.warn('Load failed', e);
-    return null;
+  const maxOffer = now + 2 * HOUR_MS;
+  for (const offer of Object.values(s.tavernOffers)) {
+    if (offer.expires > maxOffer) offer.expires = maxOffer;
   }
-}
 
-export function wipeSave(): void {
-  saveLocked = true;
-  localStorage.removeItem(SAVE_KEY);
-}
-
-/** Overwrite the save with another game (import) and stop the running one from saving over it. */
-export function replaceSave(s: GameState): void {
-  saveLocked = false;
-  save(s);
-  saveLocked = true;
+  const maxSpawn = now + 20 * MIN_MS;
+  for (const sp of s.spawns) {
+    if (!sp.tutorial && sp.expires > maxSpawn) sp.expires = maxSpawn;
+  }
 }

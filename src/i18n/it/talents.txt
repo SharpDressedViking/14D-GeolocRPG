@@ -1,12 +1,12 @@
 # Talents and abilities
 < Road Rage
 > Rabbia al Volante
-< Huge damage. Costs some Dignity.
-> Danni enormi. Costa un po' di Dignità.
+< Huge damage. Costs Dignity, refunded if it knocks the enemy out.
+> Danni enormi. Costa Dignità, che torna se mette KO il nemico.
 < Double Parking
 > Doppia Fila
-< Draws enemy attacks and takes 40% less damage until the end of your 2nd turn after this one.
-> Attira gli attacchi nemici e subisce il 40% di danni in meno fino alla fine del tuo 2° turno successivo.
+< Draws most enemy attacks and takes 60% less damage until the end of your 2nd turn after this one.
+> Attira quasi tutti gli attacchi nemici e subisce il 60% di danni in meno fino alla fine del tuo 2° turno successivo.
 < Bull Bar
 > Paraurti Rinforzato
 < Enemies that hit you take a little damage back.
@@ -42,8 +42,8 @@
 
 < Unexpected Item in Bagging Area
 > Articolo Inatteso nell'Area di Imbustamento
-< Light damage and steals a few coins (sometimes an item).
-> Danni leggeri e ruba qualche moneta (a volte un oggetto).
+< Light damage, restores 4% max Dignity, and steals a few coins (sometimes an item).
+> Danni leggeri, recupera il 4% di Dignità massima e ruba qualche moneta (a volte un oggetto).
 < Skip the Queue
 > Saltafila
 < Quick hit, then act again right away (not from the extra turn itself).
@@ -124,16 +124,20 @@
 
 < Happy Hour
 > Happy Hour
-< The party recovers some Patience and deals +20% damage for 2 turns.
-> Il gruppo recupera un po' di Pazienza e fa +20% di danni per 2 turni.
+< The party recovers Dignity and deals +30% damage for 3 turns.
+> Il gruppo recupera Dignità e fa +30% di danni per 3 turni.
+< Left on Read
+> Visualizzato e Non Risposto
+< Mental damage based on Small Talk.
+> Danno mentale basato su Small Talk.
 < Bottomless Spritz
 > Spritz Senza Fondo
 < The Bard's buffs last one turn longer.
 > I bonus del Bardo durano un turno in più.
 < Toast to Friendship
 > Brindisi all'Amicizia
-< Light heal and -15% damage taken for the party, 3 turns.
-> Cura leggera e -15% danni subiti per il gruppo, 3 turni.
+< Light heal and -25% damage taken for the party, 3 turns.
+> Cura leggera e -25% danni subiti per il gruppo, 3 turni.
 < Karaoke Night
 > Serata Karaoke
 < The party deals +40% damage for 3 turns. Costs Dignity.
@@ -148,8 +152,8 @@
 > Un compagno in più nel gruppo.
 < Unsolicited Anecdote
 > Aneddoto Non Richiesto
-< The enemy is trapped in conversation: 50% chance it loses its next turn.
-> Il nemico resta intrappolato nella conversazione: 50% di probabilità che perda il turno successivo.
+< Light mental damage; 50% chance the enemy loses its next 2 turns (1 for bosses).
+> Leggero danno mentale; 50% di far perdere al nemico i prossimi 2 turni (1 ai boss).
 < Name Dropper
 > Conosco Uno Che...
 < Your distractions and debuffs succeed 20% more often.
@@ -158,10 +162,6 @@
 > Complimento Passivo-Aggressivo
 < Heavy damage based on Small Talk; the enemy loses its defence for 3 turns.
 > Danni pesanti basati sulla Chiacchiera; il nemico perde la difesa per 3 turni.
-< Talks Their Way Out
-> Se la Cava con le Chiacchiere
-< Fleeing always works (not against bosses).
-> La fuga riesce sempre (non contro i boss).
 
 < VLOOKUP
 > CERCA.VERT
@@ -169,12 +169,12 @@
 > Danni mentali che ignorano la difesa; il nemico resta scoperto per 2 turni.
 < Per My Last Email
 > Come da Mia Precedente Email
-< Mental damage; the enemy deals 30% less damage for 2 turns.
-> Danni mentali; il nemico fa il 30% di danni in meno per 2 turni.
+< Mental damage; the enemy deals 50% less damage for 3 turns.
+> Danni mentali; il nemico fa il 50% di danni in meno per 3 turni.
 < Circular Reference
 > Riferimento Circolare
-< The enemy is confused for 3 turns and may hit itself.
-> Il nemico è confuso per 3 turni e può colpirsi da solo.
+< The enemy is confused for 3 turns (90%) and may hit itself (80%).
+> Il nemico è confuso per 3 turni (90%) e può colpirsi da solo (80%).
 < Mandatory Meeting
 > Riunione Obbligatoria
 < Every enemy loses its next turn (bosses 50%). Costs a lot of Patience.
@@ -189,12 +189,12 @@
 > Una volta per scontro, eviti completamente un attacco.
 < Keyboard Shortcuts
 > Scorciatoie da Tastiera
-< Mental abilities cost 15% less.
-> Le abilità mentali costano il 15% in meno.
+< Mental abilities cost 30% less.
+> Le abilità mentali costano il 30% in meno.
 < Pivot Table
 > Tabella Pivot
-< +15% mental damage.
-> +15% danni mentali.
+< +20% mental damage.
+> +20% danni mentali.
 < Reply All
 > Rispondi a Tutti
 < Mental damage to every enemy.
@@ -206,8 +206,8 @@
 
 < Well, Actually
 > Beh, in Realtà
-< Mental damage based on Thick Skin; enemies must attack you until the end of your next turn.
-> Danni mentali basati sul Pelo sullo Stomaco; i nemici devono attaccarti fino alla fine del tuo turno successivo.
+< Mental damage based on Thick Skin; draws most enemy attacks until the end of your next turn.
+> Danni mentali basati sul Pelo sullo Stomaco; attira quasi tutti gli attacchi nemici fino alla fine del tuo turno successivo.
 < Source?
 > Fonte?
 < Small mental damage + Embarrassed (takes +25% damage).
@@ -218,16 +218,16 @@
 > Danni mentali che crescono ogni volta che lo ripeti nello stesso scontro.
 < Comment Section War
 > Guerra nei Commenti
-< All enemies must attack you until the end of your 2nd turn after this one; -10% damage taken per enemy (max -40%).
-> Tutti i nemici devono attaccarti fino alla fine del tuo 2° turno successivo; -10% danni subiti per nemico (max -40%).
+< Draws most enemy attacks until the end of your 2nd turn after this one; -7.5% damage taken per enemy (max -40%).
+> Attira quasi tutti gli attacchi nemici fino alla fine del tuo 2° turno successivo; -7,5% danni subiti per nemico (max -40%).
 < Doxxing Threat
 > Minaccia di Doxxing
-< The enemy deals 30% less damage for 3 turns.
-> Il nemico fa il 30% di danni in meno per 3 turni.
+< The enemy deals 50% less damage for 4 turns.
+> Il nemico fa il 50% di danni in meno per 4 turni.
 < Blocked & Reported
 > Bloccato e Segnalato
-< -15% damage taken.
-> -15% danni subiti.
+< -28% damage taken.
+> -28% danni subiti.
 < Never Wrong
 > Ha Sempre Ragione
 < Immune to Exhaustion and Embarrassed.
@@ -250,5 +250,13 @@
 > Danni mentali; 60% di probabilità che il nemico perda il turno successivo (meno sui boss).
 < Mental damage to every enemy, 30% chance each of Exhaustion.
 > Danni mentali a tutti i nemici, 30% di probabilità ciascuno di Sfinimento.
-< The party recovers a little Dignity and takes 15% less damage for 3 turns.
-> Il gruppo recupera un po' di Dignità e subisce il 15% di danni in meno per 3 turni.
+< The party recovers Dignity and takes 25% less damage for 3 turns.
+> Il gruppo recupera Dignità e subisce il 25% di danni in meno per 3 turni.
+< Second Call
+> Seconda Convocazione
+< Once per fight: a knocked-out party member gets back up with 30% Dignity.
+> Una volta per scontro: un membro KO si rialza con il 30% di Dignità.
+< Meeting Adjourned
+> Seduta Aggiornata
+< Once per fight: 90% chance each enemy loses its next turn (70% for bosses).
+> Una volta per scontro: ogni nemico ha il 90% di perdere il prossimo turno (70% i boss).

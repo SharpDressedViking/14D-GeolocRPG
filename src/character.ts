@@ -3,12 +3,11 @@ import { cost } from './data/economy';
 import { GRADE, ITEMS, FIST_POWER, type GearEffect } from './data/items';
 import { AFFIXES, KNOCKOFF } from './data/gear';
 import { charAffix, effectMult } from './gear';
-import { STAT, STAT_IDS, STAT_PIVOT } from './data/stats';
-import { ABILITIES, coneCost, coneRoot, hexDistance, TALENTS, type TalentDef } from './data/talents';
-import { EPITHETS, FIRST_NAMES } from './data/text';
+import { STAT, STAT_PIVOT } from './data/stats';
+import { ABILITIES, coneCost, coneRoot, TALENTS, type TalentDef } from './data/talents';
 import { UNIQUES } from './data/uniques';
 import type { AttrId, Attributes, Character, ClassId, GameState, ResourceId, Stats } from './types';
-import { pick, uid } from './util';
+import { uid } from './util';
 
 export const RESOURCES: ResourceId[] = ['dignity', 'caffeine', 'patience'];
 
@@ -149,7 +148,7 @@ const XP_SLOWDOWN = 1.15;
 function baseXpToNext(level: number): number {
   const n = level - 1;
   // Up to Lv10: quick first levels (~4 fights), ~17 solo fights at Lv9 (before XP_SLOWDOWN).
-  if (level < 10) return 50 + 23 * n * n;
+  if (level < 10) return 70 + 23 * n * n;
   // After: about 17 fights at Lv10 growing to ~30 at Lv32 (a won fight gives roughly 8.85 x (level + 1) XP).
   const fights = 17 + 0.6 * (level - 9);
   return fights * 8.85 * (level + 1);
@@ -175,14 +174,6 @@ export function createCharacter(name: string, classId: ClassId, level = 1): Char
     accessory: null,
   };
   c.cur = { ...maxStats(c) };
-  return c;
-}
-
-export function randomCompanion(aroundLevel: number, forceClass?: ClassId): Character {
-  const classId = forceClass ?? pick(Object.keys(CLASSES) as ClassId[]);
-  const level = Math.max(1, Math.min(MAX_LEVEL, aroundLevel + pick([-1, 0, 0, 1])));
-  const c = createCharacter(`${pick(FIRST_NAMES)} ${pick(EPITHETS)}`, classId, level);
-  autoSpend(c);
   return c;
 }
 
@@ -286,19 +277,6 @@ export function applyUniqueProgress(c: Character): string[] {
   return learned;
 }
 
-/** Bots and companions: points alternate between the class's two best stats, talents follow their own cone. */
-export function autoSpend(c: Character): void {
-  if (c.unique) {
-    applyUniqueProgress(c);
-    return;
-  }
-  const start = CLASSES[c.classId].attrs;
-  const best = [...STAT_IDS].sort((x, y) => start[y] - start[x]).slice(0, 2);
-  let i = 0;
-  while (c.statPoints > 0) spendPoint(c, best[i++ % 2]);
-  autoTalents(c);
-}
-
 // ---------- talents ----------
 
 export interface LearnCheck {
@@ -337,18 +315,6 @@ export function learnTalent(c: Character, id: string): boolean {
   return true;
 }
 
-/** Companions: learn what they can in their own cone, inner rings first, actives first. */
-export function autoTalents(c: Character): void {
-  const order = Object.values(TALENTS)
-    .filter((t) => hexDistance(c.classId, t.cone) === 0)
-    .sort((a, b) => a.ring - b.ring || (a.kind === b.kind ? 0 : a.kind === 'active' ? -1 : 1));
-  let learned = true;
-  while (learned && c.talentPoints > 0) {
-    learned = false;
-    for (const t of order) if (learnTalent(c, t.id)) { learned = true; break; }
-  }
-}
-
 /** Older saves: stats from the class start, talents = own root, points for the levels already done. */
 export function ensureProgress(c: Character): void {
   if (!c.attrs) {
@@ -374,20 +340,20 @@ export function scaleMult(c: Character, id: AttrId): number {
   return Math.max(0.9, 1 + STAT.scalePct * above(c, id));
 }
 export function initiative(c: Character): number {
-  return 25 + STAT.initPer * effAttrs(c).reflexes + 2 * c.level;
+  return STAT.initBase + STAT.initPer * effAttrs(c).reflexes + 2 * c.level;
 }
 export function dodgeChance(c: Character): number {
   return clamp(STAT.dodgePer * above(c, 'reflexes') + 0.1 * gearMult(c, 'dodge') + charAffix(c, 'slippery') / 100, 0, 0.35);
 }
 export function damageTakenMult(c: Character): number {
   let m = clamp(1 - STAT.armorPct * above(c, 'thickSkin'), 0.6, 1.1);
-  if (hasTalent(c, 'blockedReported')) m *= 0.85;
+  if (hasTalent(c, 'blockedReported')) m *= 0.72;
   if (hasTalent(c, 'insuranceFraud') && c.cur.dignity < maxStats(c).dignity * 0.25) m *= 0.8;
   m *= Math.max(0.5, 1 - charAffix(c, 'padded') / 100);
   return m;
 }
 export function costMult(c: Character): number {
-  return clamp(1 - STAT.costPct * above(c, 'bureaucratese'), 0.6, 1.1);
+  return clamp(1 - STAT.costPct * above(c, 'bureaucratese'), 1 - STAT.maxCostCut, 1.1);
 }
 export function critChance(c: Character): number {
   return clamp(0.03 + STAT.critPer * above(c, 'streetSmarts') + 0.1 * gearMult(c, 'crit') + charAffix(c, 'lucky') / 100, 0, 0.5);
@@ -403,7 +369,7 @@ export function socialBonus(c: Character): number {
   let b = STAT.socialPer * above(c, 'smallTalk');
   if (hasTalent(c, 'nameDropper')) b += 0.2;
   b += 0.15 * gearMult(c, 'debuff');
-  return clamp(b, -0.2, 0.5);
+  return clamp(b, -0.2, STAT.maxSocial);
 }
 export function fleeBonus(c: Character): number {
   return STAT.fleePer * above(c, 'reflexes');

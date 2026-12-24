@@ -174,8 +174,8 @@ export const ITEMS: Record<string, ItemDef> = {
     price: 40, // One of a Kind x10: sells for 200
     soldAt: [],
     power: 6,
-    scaling: { bureaucratese: 'A', smallTalk: 'B' },
-    desc: 'Ding. Order. 15% chance to inflict a status.',
+    scaling: { smallTalk: 'S', bureaucratese: 'A' },
+    desc: 'Ding. Order. 15% chance to inflict a status; 30% chance that one enemy misses its first turn (not bosses).',
     effect: 'statusHits',
   },
 };
