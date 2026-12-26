@@ -37,7 +37,8 @@ export function statRows(
           h('span', { class: 'stat-val' }, String(v), gained > 0 ? h('small', null, ` +${gained}`) : null, gear ? h('small', { class: 'gear-bonus', title: 'from accessory' }, ` +${gear}`) : null),
           opts.onPlus ? h('button', { class: 'btn small plus', onclick: () => opts.onPlus!(id) }, '+') : null,
         ),
-        opts.explain === false ? null : h('div', { class: 'stat-effects' }, st.effects.join(' · ')),
+        // One text per effect: joined, a translation pattern could match across several of them.
+        opts.explain === false ? null : h('div', { class: 'stat-effects' }, st.effects.flatMap((e, i) => (i ? [' · ', e] : [e]))),
       );
     }),
   );

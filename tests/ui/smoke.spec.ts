@@ -29,3 +29,14 @@ test('dist opens as Android app, creates character, receives GPS fix, and shows 
 
   phone.assertClean();
 });
+
+test('stat effects on the class card are fully in Italian', async ({ context }) => {
+  await context.addInitScript(() => localStorage.setItem('urbanrpg.lang', 'it'));
+  const phone = await createPhone(context);
+  await phone.page.goto('/');
+  await phone.page.locator('.class-tile').first().click();
+  const effects = phone.page.locator('.stat-effects');
+  await expect(effects).toHaveCount(6);
+  await expect(effects.filter({ hasText: 'Pazienza massima per punto' })).toHaveCount(1);
+  expect((await effects.allTextContents()).filter((x) => x.includes('per point'))).toEqual([]);
+});
