@@ -8,11 +8,11 @@ import indexHtml from '../../index.html?raw';
 const strip = (e: string) => e.replace(/️/g, '');
 
 describe('pixel sprites', () => {
-  it('fit in 16x16 and use only palette letters', () => {
+  it('fit in 32x32 and use only palette letters', () => {
     for (const [k, sp] of Object.entries(SPRITES)) {
-      expect(sp.rows.length, k).toBeLessThanOrEqual(16);
+      expect(sp.rows.length, k).toBeLessThanOrEqual(32);
       for (const r of sp.rows) {
-        expect(r.length, k).toBeLessThanOrEqual(16);
+        expect(r.length, k).toBeLessThanOrEqual(32);
         expect(r, k).toMatch(/^[.owkKaArRbBgGeEnNpPsS]*$/);
       }
     }

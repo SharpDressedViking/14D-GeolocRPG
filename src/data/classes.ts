@@ -66,7 +66,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   cleric: {
     id: 'cleric',
     name: 'Ibuprofen Cleric',
-    icon: '💊',
+    icon: '⛑️',
     attrs: a(4, 7, 1, 3, 10, 5),
     role: 'Healer',
     style: 'Heals and cures status effects.',
@@ -102,7 +102,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   warrior: {
     id: 'warrior',
     name: 'Keyboard Warrior',
-    icon: '⌨️',
+    icon: '🦁',
     attrs: a(5, 3, 10, 7, 1, 4),
     role: 'Tank with mental damage',
     style: 'Draws attacks and argues enemies down.',

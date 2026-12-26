@@ -60,7 +60,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     id: 'salesman',
     name: 'Phone Contract Salesman',
     plural: 'Phone Contract Salesmen',
-    icon: '📱',
+    icon: '📝',
     hp: 16,
     power: 1,
     defense: 1,

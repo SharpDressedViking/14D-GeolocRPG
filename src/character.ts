@@ -214,7 +214,7 @@ export const BASE_XP_SHARE = 0.15;
 export function baseShareXp(s: GameState, playerXp: number): string[] {
   const xp = Math.round(playerXp * BASE_XP_SHARE);
   if (xp <= 0) return [];
-  return s.reserve.flatMap((c) => gainXp(c, xp).map((m) => `🏠 ${m}`));
+  return s.reserve.flatMap((c) => gainXp(c, xp).map((m) => `🛋️ ${m}`));
 }
 
 export function recruitCost(c: Character, buyer?: Character, discount = 0): number {

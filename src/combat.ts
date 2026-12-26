@@ -21,7 +21,7 @@ export const STATUS_INFO: Record<StatusId, { name: string; icon: string; desc: s
   embarrassed: { name: 'Embarrassed', icon: '😳', desc: 'Damage taken +25%' },
   pumped: { name: 'Selfie Glow', icon: '🤳', desc: 'Damage dealt +30%' },
   taunt: { name: 'Double Parked', icon: '🚧', desc: 'Draws most attacks, damage taken -60%' },
-  stunned: { name: 'Stuck in Small Talk', icon: '💬', desc: 'Loses the next turn' },
+  stunned: { name: 'Stuck in Small Talk', icon: '🗨️', desc: 'Loses the next turn' },
   spotlight: { name: 'Actually Correct', icon: '☝️', desc: 'Enemies are much more likely to attack them' },
   hyped: { name: 'Karaoke Hype', icon: '🎤', desc: 'Damage dealt +40%' },
   toasted: { name: 'Cheers', icon: '🥂', desc: 'Damage taken -25%' },

@@ -98,7 +98,7 @@ export const STATS: Record<AttrId, StatDef> = {
     id: 'smallTalk',
     name: 'Small Talk',
     short: 'TLK',
-    icon: '💬',
+    icon: '🗨️',
     dnd: 'CHA',
     blurb: 'Can discuss the weather for forty minutes.',
     effects: [`+${pct(STAT.socialPer)}% success for distractions and debuffs per point`, `-${pct(STAT.discountPer)}% shop and companion prices per point`],

@@ -60,7 +60,7 @@ const GEAR: ItemDef[] = [
   weapon('orgChart', 'Laminated Org Chart', '🗂️', 100, 4, { bureaucratese: 'A' }, 'Attacks deal mental damage.', 'mentalHits'),
   weapon('receipt', 'Pharmacy Receipt (1 m long)', '🧾', 100, 4, { streetSmarts: 'A' }, '15% chance to inflict a status.', 'statusHits'),
   weapon('selfieStick', 'Selfie Stick', '🤳', 100, 4, { smallTalk: 'A' }, '25% chance to give the party Selfie Glow.', 'selfieHits'),
-  weapon('antenna', 'Car Antenna', '📡', 140, 4, { audacity: 'B', reflexes: 'B' }, 'Whippy and fast.'),
+  weapon('antenna', 'Car Antenna', '📻', 140, 4, { audacity: 'B', reflexes: 'B' }, 'Whippy and fast.'),
   weapon('ergoKeyboard', 'Ergonomic Keyboard', '⌨️', 140, 4, { thickSkin: 'B', bureaucratese: 'B' }, 'Split layout, split skulls.'),
   weapon('corkscrew', 'Wine Bottle Opener', '🍷', 140, 4, { smallTalk: 'B', streetSmarts: 'B' }, 'For aperitivo emergencies.'),
   weapon('stapler', 'Stapler of Authority', '📎', 140, 4, { audacity: 'B', bureaucratese: 'B' }, 'Approved by management.'),
