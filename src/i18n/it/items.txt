@@ -114,7 +114,7 @@
 < +30 Patience
 > +30 Pazienza
 < Ibuprofen 400
-> Tachipirina 1000
+> Paracetamolo 1000
 < +40 Dignity
 > +40 Dignità
 < Universal Antacid

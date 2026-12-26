@@ -109,7 +109,7 @@
 < Fragile, and abilities cost more (no Bureaucratese at all).
 > Fragile, e le abilità costano di più (Burocratese zero).
 < Ibuprofen Cleric
-> Chierico della Tachipirina
+> Chierico del Paracetamolo
 < Healer
 > Guaritore
 < Heals and cures status effects.

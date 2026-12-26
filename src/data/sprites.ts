@@ -1075,7 +1075,7 @@ export const SPRITES: Record<string, { name: string; rows: string[] }> = {
     '...ooKKoo.............oKKKo..',
     '.....oo................ooo...',
   ] },
-  '💬': { name: "WhatsApp Admin", rows: [
+  '💬': { name: "Group Chat Admin", rows: [
     '...............oooooooo.........',
     '.............ooKKKKKKKKoo.......',
     '............oKKKKKKKKKKKKo......',
@@ -4866,12 +4866,12 @@ export const SPRITES: Record<string, { name: string; rows: string[] }> = {
   '⛑': { name: "Ibuprofen Cleric", rows: [
     '...oooooooooooooooooooo.........',
     '..owwwwwwwwwwwwwwwwwwwwo........',
-    '..owwwwwwwwwrrwwwwwwwwwo........',
-    '...owwwwwwwwrrwwwwwwwwo.........',
-    '...owwwwwwrrrrrrwwwwwwo.........',
-    '...owwwwwwrrrrrrwwwwwwo.........',
-    '....owwwwwwwrrwwwwwwwo..........',
-    '....owwwwwwwrrwwwwwwwo....ooo...',
+    '..owwwwwwwwwGGwwwwwwwwwo........',
+    '...owwwwwwwwGGwwwwwwwwo.........',
+    '...owwwwwwGGGGGGwwwwwwo.........',
+    '...owwwwwwGGGGGGwwwwwwo.........',
+    '....owwwwwwwGGwwwwwwwo..........',
+    '....owwwwwwwGGwwwwwwwo....ooo...',
     '....okkkkkkkkkkkkkkkko...orrro..',
     '....oooooooooooooooooo..orrrrro.',
     '....ooNNNNNNNooNNNNNoo.orrrrrrro',

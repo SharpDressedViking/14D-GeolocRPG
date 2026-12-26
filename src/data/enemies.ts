@@ -253,8 +253,8 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   groupAdmin: {
     id: 'groupAdmin',
-    name: 'Condo WhatsApp Group Admin',
-    plural: 'Condo WhatsApp Group Admins',
+    name: 'Condo Group Chat Admin',
+    plural: 'Condo Group Chat Admins',
     icon: '💬',
     hp: 18, power: 2, defense: 1, speed: 55, xp: 12, tier: 3,
     special: { name: '@everyone', chance: 0.35, damageMult: 0, drainPatience: 14, status: 'exhaustion' },

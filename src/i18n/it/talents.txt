@@ -86,7 +86,7 @@
 < Heals one ally and removes their status effects.
 > Cura un alleato e rimuove i suoi stati alterati.
 < Hand Sanitizer
-> Amuchina
+> Gel Igienizzante
 < One ally is immune to status effects for 2 turns.
 > Un alleato è immune agli stati alterati per 2 turni.
 < First Aid Kit Throw
