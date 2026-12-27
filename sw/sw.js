@@ -1,6 +1,7 @@
 /* Urban Quest service worker: offline app shell + map tile cache.
  * Built by the swPlugin in vite.config.ts, which fills in __VERSION__ and __PRECACHE__.
- * Overpass (POST) is not touched here: src/pois.ts has its own cache and fallback. */
+ * Overpass (POST) is not touched here: src/pois.ts has its own cache and fallback.
+ * Web-only OTA update check revision 1. */
 const VERSION = '__VERSION__';
 const PRECACHE = __PRECACHE__;
 const SHELL = `uq-shell-${VERSION}`;
