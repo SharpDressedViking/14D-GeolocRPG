@@ -24,7 +24,7 @@ import { openGuideCard } from './ui/guide';
 import { hasRewardCard, openRewardCard } from './ui/questReward';
 import { trackTarget } from './tracking';
 import { renderTracker } from './ui/tracker';
-import { $, closeSheet, h, openSheet, reopenableSheet, toast } from './ui/dom';
+import { $, closeSheet, h, openSheet, reopenableSheet, sheetOpen, toast } from './ui/dom';
 import { Gps, keepScreenOn, type Fix, type GpsStatus } from './ui/gps';
 import { GameMap } from './ui/map';
 import { renderHud } from './ui/hud';
@@ -355,7 +355,9 @@ export class App {
 
   /** Debug: move the simulated position. */
   moveTo(lat: number, lon: number, opts: { teleport?: boolean } = {}): void {
+    const hadPos = !!this.pos;
     this.handlePosition({ lat, lon, accuracy: 5, time: Date.now(), simulated: true, teleport: opts.teleport });
+    if (hadPos) this.flush(true);
   }
 
   simStep(north: number, east: number): void {
@@ -730,6 +732,7 @@ export class App {
    * Reopens a covered place/Base panel once the queue is empty.
    */
   nextCard(back?: () => void): void {
+    if (this.cardOpen && !sheetOpen()) this.cardOpen = false;
     if (this.battle || this.cardOpen) return;
     const hasNotice = this.notices.length > 0;
     const hasReward = hasRewardCard(this);
@@ -913,6 +916,7 @@ export class App {
   }
 
   startEncounter(specs: EnemySpec[], opts: BattleOpts = {}): void {
+    if (this.cardOpen && !sheetOpen()) this.cardOpen = false;
     if (this.battle || isHumiliated(this.s) || this.cardOpen) return;
     closeSheet();
     // DES-38: recover resources up to now, capture `before`, then startBattle.
