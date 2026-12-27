@@ -1,0 +1,17 @@
+{
+  "version": 0.6,
+  "elements": [
+    {
+      "type": "way",
+      "id": 2001,
+      "tags": {
+        "highway": "residential",
+        "name": "Via Prova"
+      },
+      "geometry": [
+        { "lat": 44.999, "lon": 9.0 },
+        { "lat": 45.001, "lon": 9.0 }
+      ]
+    }
+  ]
+}

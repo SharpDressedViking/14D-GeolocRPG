@@ -69,7 +69,7 @@ export function reopenableSheet(): (() => void) | null {
  * `modal`: a tap outside doesn't close it (cards that must be read: a stray tap, e.g. on the debug pad
  * under it, used to throw a story card away unseen; user 21/12).
  */
-export function openSheet(title: string, content: Node, onClose?: () => void, opts: { modal?: boolean } = {}): () => void {
+export function openSheet(title: string, content: Node, onClose?: () => void, opts: { modal?: boolean; noClose?: boolean } = {}): () => void {
   const root = $('#sheet');
   sheetReopen = null;
   const close = () => {
@@ -78,11 +78,11 @@ export function openSheet(title: string, content: Node, onClose?: () => void, op
     onClose?.();
   };
   root.replaceChildren(
-    h('div', { class: 'sheet-backdrop', onclick: opts.modal ? undefined : close }),
+    h('div', { class: 'sheet-backdrop', onclick: opts.modal || opts.noClose ? undefined : close }),
     h(
       'div',
       { class: 'sheet-panel' },
-      h('div', { class: 'sheet-head' }, h('h2', null, title), h('button', { class: 'icon-btn', onclick: close, 'aria-label': 'Close' }, '✕')),
+      h('div', { class: 'sheet-head' }, h('h2', null, title), opts.noClose ? null : h('button', { class: 'icon-btn', onclick: close, 'aria-label': 'Close' }, '✕')),
       h('div', { class: 'sheet-body' }, content),
     ),
   );

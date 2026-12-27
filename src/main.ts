@@ -4,24 +4,87 @@ import { initLang, setLang, translateStatic } from './i18n';
 import { langRow } from './ui/lang';
 import { CLASS_IDS } from './data/classes';
 import { registerServiceWorker } from './offline';
-import { deserialize, load, newGame, save } from './state';
-import type { ClassId } from './types';
+import { init as initSaves, loadCurrent, preserveCurrentAsUnreadable, startNew, takeDroppedSpawnId } from './saves';
+import { newGame } from './state';
+import * as storage from './storage';
+import type { ClassId, GameState } from './types';
 import { classDetail, classTile } from './ui/classCard';
 import { $, h, toast } from './ui/dom';
 import { startPixelIcons } from './ui/pixelIcons';
-import { announceUpdate, scheduleChecks, startUpdater, update } from './update';
+import { renderRecoveryBlock } from './ui/recovery';
+import { announceUpdate, notifyAppReadyOnce, scheduleChecks, startUpdater, update } from './update';
 
-function boot(): void {
-  const s = load();
-  initLang(!!s);
+function startUpdateChecks(): void {
+  window.setTimeout(() => void announceUpdate(), 1500);
+  scheduleChecks();
+}
+
+function enterGame(s: GameState, opts?: { battleDropped?: boolean; droppedSpawnId?: string | null }): void {
+  const app = new App(s);
+  (window as any).app = app; // handy for debugging from the console
+  app.start(opts);
+  notifyAppReadyOnce();
+  startUpdateChecks();
+}
+
+async function boot(): Promise<void> {
+  // DES-34 state 1: `aggiornamento`
+  const reloading = await startUpdater();
+  if (reloading) return;
+
+  // DES-34 state 2: `versione`
+  const build = await update.localBuild();
+  initSaves(build);
+
+  // DES-34 state 3: `lettura`
+  const loaded = loadCurrent();
+  const s = loaded.outcome === 'ok' ? loaded.state : null;
+  initLang(
+    !!s,
+    () => storage.get('urbanrpg.lang'),
+    (l) => storage.set('urbanrpg.lang', l),
+  );
   translateStatic();
   startPixelIcons();
-  if (s) {
-    const app = new App(s);
-    (window as any).app = app; // handy for debugging from the console
-    app.start();
+
+  if (loaded.outcome === 'ok') {
+    try {
+      enterGame(loaded.state, {
+        battleDropped: loaded.battleDropped,
+        droppedSpawnId: takeDroppedSpawnId(),
+      });
+    } catch (e) {
+      // DES-34 failure mode: keep saved text intact, make unreadable copy, show recovery, DO NOT confirm startup.
+      console.error('Boot into game failed', e);
+      preserveCurrentAsUnreadable();
+      $('#game').classList.add('hidden');
+      showRecoveryBoot('unreadable', false);
+    }
+  } else if (loaded.outcome === 'unreadable' || loaded.outcome === 'newer') {
+    showRecoveryBoot(loaded.outcome, true);
   } else {
     showCreate();
+  }
+}
+
+function showRecoveryBoot(mode: 'unreadable' | 'newer', confirmReady = true): void {
+  const root = $('#create');
+  root.replaceChildren(
+    h(
+      'div',
+      { class: 'create-inner' },
+      h('h1', { class: 'title' }, h('img', { class: 'logo', src: './logo.png', alt: '' }), 'Urban Quest'),
+      langRow((l) => {
+        setLang(l);
+        showRecoveryBoot(mode, confirmReady);
+      }),
+      renderRecoveryBlock({ mode, onCreateNew: () => showCreate() }),
+    ),
+  );
+  root.classList.remove('hidden');
+  if (confirmReady) {
+    notifyAppReadyOnce();
+    startUpdateChecks();
   }
 }
 
@@ -36,7 +99,6 @@ function showCreate(): void {
     detail.replaceChildren(classDetail(chosen));
   };
   render();
-  const importArea = h('textarea', { class: 'save-text', rows: 2, placeholder: 'Paste an exported save…' });
   root.replaceChildren(
     h(
       'div',
@@ -61,11 +123,9 @@ function showCreate(): void {
             const name = (nameInput as HTMLInputElement).value.trim();
             if (!name) return toast('Every hero needs a name.');
             const s = newGame(name, chosen);
-            save(s);
+            if (!startNew(s)) return toast('Could not save your game. Free some space and try again.');
             root.classList.add('hidden');
-            const app = new App(s);
-            (window as any).app = app;
-            app.start();
+            enterGame(s);
           },
         },
         'Start the adventure',
@@ -74,34 +134,15 @@ function showCreate(): void {
         'details',
         { class: 'import' },
         h('summary', null, 'Import a save'),
-        importArea,
-        h(
-          'button',
-          {
-            class: 'btn small',
-            onclick: () => {
-              try {
-                save(deserialize((importArea as HTMLTextAreaElement).value.trim()));
-                location.reload();
-              } catch (e) {
-                toast(`Import failed: ${(e as Error).message}`);
-              }
-            },
-          },
-          'Load',
-        ),
+        renderRecoveryBlock({ mode: 'create' }),
       ),
     ),
   );
   root.classList.remove('hidden');
+  notifyAppReadyOnce();
+  startUpdateChecks();
 }
 
 registerServiceWorker();
 update.notify = (m) => toast(m, 5000);
-// Android app: switch to an update downloaded last time before showing the game.
-startUpdater().then((reloading) => {
-  if (reloading) return;
-  boot();
-  window.setTimeout(() => void announceUpdate(), 1500);
-  scheduleChecks();
-});
+void boot();

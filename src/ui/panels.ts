@@ -2,8 +2,10 @@ import { setLang, translateStatic } from '../i18n';
 import { langRow } from './lang';
 import type { App } from '../app';
 import { cost, income } from '../data/economy';
-import { applyItem } from '../combat';
-import { accessoryBonus, autoSpend, clampToMax, gearAttack, gearAttrBonus, maxStats, priceMult, randomCompanion, recruitCost, spendPoint, unlockedAbilities, xpToNext, RESOURCES } from '../character';
+import { applyItem, foeLevel } from '../combat';
+import { applyEvent } from '../events';
+import { autoSpend, randomCompanion, temperament } from '../build';
+import { accessoryBonus, clampToMax, gearAttack, gearAttrBonus, maxStats, priceMult, recruitCost, spendPoint, unlockedAbilities, xpToNext, RESOURCES } from '../character';
 import { ABILITIES, CLASSES, MAX_LEVEL } from '../data/classes';
 import { localDay } from '../walk';
 import { TRAVEL_EVENTS, type TravelEvent } from '../data/events';
@@ -22,8 +24,10 @@ import { resetTips } from '../tutorial';
 import { atBase, BASE, BASE_REST, canPlaceBase, deposit, moveCost, movedThisWeek, nextWeeklyReset, placeBase, storageFull, storeCompanion, swapCompanion, takeCompanion, withdraw } from '../base';
 import { canReportDelivery, generateQuestOffers, questBonusText, questStatus, reportDeliveryUnreachable, turnInQuests } from '../quests';
 import { knownOffStreet } from '../roads';
+import { clearCurrent } from '../saves';
+import { renderRecoveryBlock } from './recovery';
 import {
-  addLog, COMPANION_DEPOT, deserialize, isHumiliated, MAX_ACTIVE_QUESTS, maxCompanions, onCooldown, partyDiscount, party, save, serialize, setCooldown, replaceSave, wipeSave,
+  addLog, COMPANION_DEPOT, isHumiliated, MAX_ACTIVE_QUESTS, maxCompanions, onCooldown, partyDiscount, party, setCooldown,
 } from '../state';
 import type { AttrId, Attributes, Character, GameState, Gear, Poi, Quest, Spawn, TavernOffer, Zone } from '../types';
 import { chance, distance, formatDistance, formatDuration, pick, uid } from '../util';
@@ -31,7 +35,6 @@ import { statRows } from './classCard';
 import { openTalents } from './talents';
 import { oppositeClass, TALENTS } from '../data/talents';
 import { activeTrack, setTrack, STORY_TRACK } from '../tracking';
-import { openRewardCard } from './questReward';
 import { bar, closeSheet, h, openSheet, pushSheet, setSheetReopen, toast } from './dom';
 import { MAP_STYLES } from './map';
 import { ICON_STYLES, setIconPrefs } from './pixelIcons';
@@ -177,7 +180,7 @@ export function openSpawn(app: App, sp: Spawn): void {
     'div',
     { class: 'place' },
     h('p', { class: 'muted' }, lead.line),
-    h('ul', null, sp.enemies.map((e) => h('li', null, `${ENEMIES[e.id].icon} ${ENEMIES[e.id].name} Lv${e.level}`))),
+    h('ul', null, sp.enemies.map((e) => h('li', null, `${ENEMIES[e.id].icon} ${ENEMIES[e.id].name} Lv${foeLevel(s, e.level)}`))),
     sp.tutorial ? h('p', { class: 'muted' }, 'It will wait for you.') : h('p', { class: 'muted' }, `Leaves in ${formatDuration(sp.expires - Date.now())}.`),
   );
   if (isHumiliated(s)) body.append(h('p', null, 'You are in no state to pick a fight. Recover your Dignity first.'));
@@ -327,8 +330,8 @@ function handInSection(app: App, reopen: () => void, at?: Poi): HTMLElement {
           const msgs = turnInQuests(s, at);
           for (const m of msgs) addLog(s, m);
           app.flush(true);
-          // The reward popup first; closing it brings the place back (or the tutorial card).
-          openRewardCard(app, reopen);
+          // The reward popup goes through App.nextCard; closing it brings the place back.
+          app.nextCard(reopen);
         },
       },
       `📜 Hand in ${ready.length} completed quest${ready.length > 1 ? 's' : ''}`,
@@ -371,34 +374,80 @@ function questBoard(app: App, poi: Poi, reopen: () => void): HTMLElement {
   return section('Quest board', ...(intro ? [h('p', { class: 'muted' }, intro)] : []), ...list);
 }
 
-function recruitSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
+const TEMPERAMENT_TEXT: Record<ReturnType<typeof temperament>, string> = {
+  attack: 'Looks ready to fight over a parking spot.',
+  resistance: 'Looks like someone who can take a hit.',
+  healing: 'Seems to carry half a pharmacy around.',
+  support: 'Looks like a team player.',
+  disruption: 'Looks like someone who enjoys wasting your time.',
+};
+
+function openRecruitSheet(app: App, poi: Poi, c: Character, offer: TavernOffer, back: () => void, reopen: () => void): void {
   const s = app.s;
-  const offer = tavernOffer(app, poi);
   const full = s.companions.length >= maxCompanions(s);
+  const cost = offer.freeId === c.id ? 0 : recruitCost(c, s.player, partyDiscount(s, 'tavern'));
+  const activeIds = unlockedAbilities(c);
+  const passiveIds = c.talents.filter((id) => TALENTS[id]?.kind === 'passive');
+  const talentsList = h(
+    'ul',
+    { class: 'abilities' },
+    ...activeIds.map((id) => h('li', null, h('b', null, ABILITIES[id].name), ` · ${ABILITIES[id].desc}`)),
+    ...passiveIds.map((id) => h('li', { class: 'locked' }, h('b', null, TALENTS[id].name), ` · ${TALENTS[id].desc}`)),
+  );
+  const body = h(
+    'div',
+    { class: 'party-card recruit-detail' },
+    memberLine(c),
+    h('div', { class: 'muted' }, CLASSES[c.classId].style),
+    h('div', { class: 'muted small' }, TEMPERAMENT_TEXT[temperament(c)]),
+    h('div', { class: 'stats-box' },
+      h('div', { class: 'muted' }, 'Stats'),
+      statRows(c.attrs, { start: CLASSES[c.classId].attrs }),
+    ),
+    h('div', { class: 'class-effect' }, CLASSES[c.classId].effect),
+    talentsList,
+    h(
+      'button',
+      {
+        class: 'btn primary',
+        disabled: full || s.coins < cost,
+        onclick: () => {
+          const curOffer = s.tavernOffers[poi.id];
+          if (!curOffer || !curOffer.companions.some((x) => x.id === c.id)) return;
+          if (s.companions.length >= maxCompanions(s)) return;
+          const curCost = curOffer.freeId === c.id ? 0 : recruitCost(c, s.player, partyDiscount(s, 'tavern'));
+          if (s.coins < curCost) return;
+          s.coins -= curCost;
+          s.companions.push(c);
+          curOffer.companions = curOffer.companions.filter((x) => x.id !== c.id);
+          addLog(s, `${c.name} joined the party.`);
+          toast(`${c.name} joined the party!`);
+          close();
+          reopen();
+        },
+      },
+      full ? 'Party full' : cost === 0 ? 'Recruit (free this once)' : `Recruit for 🪙 ${cost}`,
+    ),
+  );
+  const close = pushSheet(`${charIcon(c)} ${c.name}`, body, back);
+}
+
+function recruitSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
+  const offer = tavernOffer(app, poi);
+  const back = () => openPlace(app, poi);
   const list = offer.companions.length
     ? offer.companions.map((c) => {
-        const cost = offer.freeId === c.id ? 0 : recruitCost(c, s.player, partyDiscount(s, 'tavern'));
         return h(
           'div',
-          { class: 'recruit' },
+          {
+            class: 'recruit',
+            role: 'button',
+            tabindex: 0,
+            onclick: () => openRecruitSheet(app, poi, c, offer, back, reopen),
+          },
           memberLine(c),
           h('div', { class: 'muted' }, CLASSES[c.classId].style),
-          h(
-            'button',
-            {
-              class: 'btn',
-              disabled: full || s.coins < cost,
-              onclick: () => {
-                s.coins -= cost;
-                s.companions.push(c);
-                offer.companions = offer.companions.filter((x) => x !== c);
-                addLog(s, `${c.name} joined the party.`);
-                toast(`${c.name} joined the party!`);
-                reopen();
-              },
-            },
-            full ? 'Party full' : cost === 0 ? 'Recruit (free this once)' : `Recruit for 🪙 ${cost}`,
-          ),
+          h('div', { class: 'muted small' }, TEMPERAMENT_TEXT[temperament(c)]),
         );
       })
     : [h('p', { class: 'muted' }, 'Nobody else is looking for work.')];
@@ -542,7 +591,7 @@ function travelSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
           onclick: () => {
             const good = c.chance === undefined || chance(c.chance);
             const res = good ? { outcome: c.outcome, effects: c.effects } : c.fail!;
-            const summary = applyEventEffects(s, res.effects);
+            const summary = applyEvent(s, res.effects);
             setCooldown(s, key, COOLDOWNS_MS.travel);
             travelEventFor.delete(poi.id);
             addLog(s, `${event.title}: ${res.outcome}`);
@@ -558,28 +607,6 @@ function travelSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
     ),
   );
   void reopen;
-}
-
-function applyEventEffects(s: GameState, effects: Partial<Record<string, number>>): string {
-  const p = s.player;
-  const m = maxStats(p);
-  const parts: string[] = [];
-  const icons: Record<string, string> = { dignity: '🎩', caffeine: '☕', patience: '🧘', coins: '🪙' };
-  for (const [k, v] of Object.entries(effects)) {
-    if (!v) continue;
-    if (k === 'coins') {
-      const before = s.coins;
-      s.coins = Math.max(0, s.coins + v);
-      parts.push(`${icons.coins} ${s.coins - before >= 0 ? '+' : ''}${s.coins - before}`);
-    } else if ((RESOURCES as string[]).includes(k)) {
-      const r = k as keyof typeof m;
-      const before = p.cur[r];
-      p.cur[r] = Math.max(r === 'dignity' ? 1 : 0, Math.min(m[r], p.cur[r] + v));
-      const diff = Math.round(p.cur[r] - before);
-      parts.push(`${icons[k]} ${diff >= 0 ? '+' : ''}${diff}`);
-    }
-  }
-  return parts.join('  ');
 }
 
 // ---------- bottom bar sheets ----------
@@ -626,6 +653,7 @@ function openCharacter(app: App, c: Character, back: () => void): void {
     wrap.replaceChildren(h('div', { class: 'party-card character-sheet' },
       memberLine(c),
       h('div', { class: 'muted' }, `${c.level >= MAX_LEVEL ? 'Max level' : `XP ${c.xp}/${xpToNext(c.level)}`} · ⚔️ Attack ${gearAttack(c)}`),
+      h('div', { class: 'class-effect' }, c.unique ? UNIQUES[c.unique].effect : CLASSES[c.classId].effect),
       h('div', { class: 'equip' }, slotButton(app, c, 'weapon', render), slotButton(app, c, 'accessory', render)),
       h('ul', { class: 'abilities' }, abil),
       c.unique ? h('p', { class: 'muted' }, `Unique companion: fixed progression. ${uniqueNext(c)}`) : null,
@@ -636,12 +664,13 @@ function openCharacter(app: App, c: Character, back: () => void): void {
         ? h('button', {
             class: 'btn ghost small',
             onclick: () => {
-              autoSpend(c);
-              addLog(s, `${c.name} spent the points with the class default.`);
+              const spent = autoSpend(c);
+              if (spent) addLog(s, `${c.name} spent the points their own way.`);
+              if (c.talentPoints === 1) toast(`${c.name} is saving a talent point for later.`);
               app.changed();
               render();
             },
-          }, '🤖 Auto-spend (class default)')
+          }, '🤖 Auto-spend (their own way)')
         : null,
       h('div', { class: 'stats-box' },
         h('div', { class: 'muted' }, 'Stats'),
@@ -948,9 +977,6 @@ export function openMenu(app: App): void {
     },
   }), ' Round background behind icons');
 
-  const exportArea = h('textarea', { class: 'save-text', readonly: true, rows: 3 });
-  const importArea = h('textarea', { class: 'save-text', rows: 3, placeholder: 'Paste a save here…' });
-
   const body = h(
     'div',
     null,
@@ -971,37 +997,7 @@ export function openMenu(app: App): void {
       h('button', { class: 'btn small', onclick: () => { resetTips(s); app.changed(); closeSheet(); toast('Tips will show again.'); } }, '💡 Show tips again'),
       h('button', { class: 'btn small', onclick: () => { app.useRealPois(); closeSheet(); } }, '🔄 Reload places'),
     ),
-    section('Save',
-      h('p', { class: 'muted' }, 'The game saves automatically on this device. Export a copy before uninstalling or clearing browser data.'),
-      h('button', {
-        class: 'btn small',
-        onclick: async () => {
-          save(s);
-          exportArea.value = serialize(s);
-          exportArea.select();
-          try {
-            await navigator.clipboard.writeText(exportArea.value);
-            toast('Save copied to clipboard.');
-          } catch {
-            toast('Select the text and copy it.');
-          }
-        },
-      }, '📤 Export'),
-      exportArea,
-      importArea,
-      h('button', {
-        class: 'btn small',
-        onclick: () => {
-          try {
-            const ns = deserialize(importArea.value.trim());
-            replaceSave(ns);
-            location.reload();
-          } catch (e) {
-            toast(`Import failed: ${(e as Error).message}`);
-          }
-        },
-      }, '📥 Import (replaces current game)'),
-    ),
+    section('Save', renderRecoveryBlock({ mode: 'menu', currentState: s, onBeforeExport: () => app.flush(true) })),
     update.status !== 'off' && section('App updates', appUpdateBox(app)),
     section('Log', h('div', { class: 'log' }, s.log.slice(0, 20).map((l) => h('div', null, l)))),
     section('Danger zone',
@@ -1009,7 +1005,7 @@ export function openMenu(app: App): void {
         class: 'btn ghost small',
         onclick: () => {
           if (!confirmTwice('reset')) return toast('Tap again to delete your character forever.');
-          wipeSave();
+          if (!clearCurrent()) return toast('Could not back up your game. Free some space and try again.');
           location.reload();
         },
       }, '🗑️ New game (deletes save)'),
@@ -1025,17 +1021,21 @@ export function openMenu(app: App): void {
 function baseMenuSection(app: App): HTMLElement {
   const s = app.s;
   const here = app.pos;
+  const canMoveHere = !!here && !app.battle && !app.posStale;
   const check = canPlaceBase(s);
   const place = () => {
-    if (!here) return toast('Waiting for your position.');
+    if (app.battle) return toast('Cannot move Base during a fight.');
+    if (!here || app.posStale) return toast('Waiting for your position.');
     if (s.base && !confirmTwice('move-base')) return toast(`Tap again to move your Base here for ${moveCost(s)} coins.`);
     const first = !s.base;
     const r = placeBase(s, here);
     if (!r.ok) return toast(r.reason);
+    if (first) guideOnBaseSetUp(s);
     toast(r.cost ? `Base moved here (−🪙 ${r.cost}). Your storage came along.` : '🛋️ Base set up here!');
+    app.flush(true);
+    app.onBaseMoved();
     app.changed();
     if (!first) return openMenu(app);
-    guideOnBaseSetUp(s);
     closeSheet();
     app.renderAll();
     app.guide();
@@ -1043,7 +1043,7 @@ function baseMenuSection(app: App): HTMLElement {
   if (!s.base) {
     return section('Base',
       h('p', { class: 'muted' }, `Pick a spot as your Base: cheap rest and a storage for ${BASE.storageMax} pieces of equipment. Setting it up is free; after that you can move it once a week for a small fee.`),
-      h('button', { class: 'btn primary', disabled: !here, onclick: place }, '🛋️ Set up Base here'),
+      h('button', { class: 'btn primary', disabled: !canMoveHere, onclick: place }, '🛋️ Set up Base here'),
     );
   }
   const dist = here ? distance(here, s.base) : null;
@@ -1053,7 +1053,7 @@ function baseMenuSection(app: App): HTMLElement {
   return section('Base',
     h('p', null, `🛋️ ${dist === null ? '' : dist <= BASE.radius ? 'You are at your Base. ' : `${formatDistance(dist)} away. `}Storage ${s.base.storage.length}/${BASE.storageMax}.`),
     h('p', { class: 'muted' }, week),
-    h('button', { class: 'btn small', disabled: !here || !check.ok, onclick: place }, `Move Base here · 🪙 ${moveCost(s)}`),
+    h('button', { class: 'btn small', disabled: !canMoveHere || !check.ok, onclick: place }, `Move Base here · 🪙 ${moveCost(s)}`),
   );
 }
 
@@ -1072,10 +1072,12 @@ export function openBase(app: App): void {
     body.append(h('p', null, `You are ${formatDistance(dist)} away. Get within ${BASE.radius} m to use it. Storage ${base.storage.length}/${BASE.storageMax}.`));
     if (s.settings.debug) body.append(h('button', { class: 'btn', onclick: () => { app.moveTo(base.lat, base.lon, { teleport: true }); if (!arrivalCard(app)) openBase(app); } }, '🐞 Teleport here'));
     openSheet('🛋️ Base', body);
+    setSheetReopen(() => openBase(app));
     return;
   }
   body.append(restSection(app, BASE_REST, undefined, reopen), companionSection(app, reopen), storageSection(app, reopen));
   openSheet('🛋️ Base', body);
+  setSheetReopen(() => openBase(app));
 }
 
 /** Companions waiting at the Base (max COMPANION_DEPOT, on top of the party). The player always stays. */

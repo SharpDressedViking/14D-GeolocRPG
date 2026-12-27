@@ -169,10 +169,10 @@
 < The insulated backpack is the size of a fridge. It is coming at you.
 > Lo zaino termico è grande come un frigo. E ti sta venendo addosso.
 
-< Condo WhatsApp Group Admin
-> Admin del Gruppo WhatsApp del Condominio
-< Condo WhatsApp Group Admins
-> Admin dei Gruppi WhatsApp del Condominio
+< Condo Group Chat Admin
+> Admin della Chat di Gruppo del Condominio
+< Condo Group Chat Admins
+> Admin delle Chat di Gruppo del Condominio
 < @everyone
 > @tutti
 < "Whoever left the bins open: WE KNOW WHO YOU ARE." (247 unread)

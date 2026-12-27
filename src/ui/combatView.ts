@@ -249,15 +249,18 @@ function actionPanel(app: App, b: Battle, actor: Combatant): HTMLElement {
       const cost = [
         real.caffeine ? `☕${real.caffeine}` : '',
         real.patience ? `🧘${real.patience}` : '',
-        def.cost.dignityPct ? `🎩${def.cost.dignityPct}%` : '',
+        def.cost.dignityPct ? `🎩${def.cost.dignityPct}%` : real.dignity ? `🎩${real.dignity}` : '',
       ].filter(Boolean).join(' ');
-      const ok = canAfford(ch, id);
+      const usedOnce = (id === 'secondCall' || id === 'adjourned') && (actor.uses?.[id] ?? 0) > 0;
+      const noKo = id === 'secondCall' && !usedOnce && !b.party.some((p) => !alive(p));
+      const note = usedOnce ? 'Used this fight' : noKo ? 'Nobody to pick up' : '';
+      const ok = !usedOnce && !noKo && canAfford(ch, id);
       const onclick = () => {
         if (def.target === 'enemy') setMenu(app, { kind: 'target', side: 'enemy', title: def.name, make: (t) => ({ type: 'ability', id, target: t }) });
         else if (def.target === 'ally') setMenu(app, { kind: 'target', side: 'party', title: def.name, make: (t) => ({ type: 'ability', id, target: t }) });
         else app.combatAction({ type: 'ability', id });
       };
-      return h('button', { class: 'btn list', disabled: !ok, onclick }, h('b', null, def.name), h('span', { class: 'cost' }, cost), h('small', null, def.desc));
+      return h('button', { class: 'btn list', disabled: !ok, onclick }, h('b', null, def.name), h('span', { class: 'cost' }, cost), h('small', null, def.desc), note ? h('small', { class: 'muted' }, note) : null);
     });
     return h('div', { class: 'controls' }, head, h('div', { class: 'list-wrap' }, list), back);
   }

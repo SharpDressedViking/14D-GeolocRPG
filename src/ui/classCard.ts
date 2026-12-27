@@ -37,7 +37,8 @@ export function statRows(
           h('span', { class: 'stat-val' }, String(v), gained > 0 ? h('small', null, ` +${gained}`) : null, gear ? h('small', { class: 'gear-bonus', title: 'from accessory' }, ` +${gear}`) : null),
           opts.onPlus ? h('button', { class: 'btn small plus', onclick: () => opts.onPlus!(id) }, '+') : null,
         ),
-        opts.explain === false ? null : h('div', { class: 'stat-effects' }, st.effects.join(' · ')),
+        // One text per effect: joined, a translation pattern could match across several of them.
+        opts.explain === false ? null : h('div', { class: 'stat-effects' }, st.effects.flatMap((e, i) => (i ? [' · ', e] : [e]))),
       );
     }),
   );
@@ -90,6 +91,7 @@ export function classDetail(id: ClassId): HTMLElement {
     { class: 'class-detail' },
     h('div', { class: 'cd-head' }, h('span', { class: 'cd-icon' }, c.icon), h('div', null, h('h2', null, c.name), h('div', { class: 'cd-role' }, c.role))),
     h('p', { class: 'cd-play' }, c.playstyle),
+    h('div', { class: 'class-effect' }, c.effect),
     h('div', { class: 'cd-pros' }, h('div', null, h('b', null, '👍 '), c.strengths), h('div', null, h('b', null, '👎 '), c.weaknesses)),
     h('h3', null, 'Resources at level 1'),
     res('🎩', 'Dignity', m.dignity, 'dignity', 'Your health. At 0 you are out.'),
@@ -103,7 +105,7 @@ export function classDetail(id: ClassId): HTMLElement {
       const root = coneRoot(id);
       const def = ABILITIES[root.id];
       const cost = abilityCost(ch, root.id);
-      const costTxt = [cost.caffeine ? `☕${cost.caffeine}` : '', cost.patience ? `🧘${cost.patience}` : '', def.cost.dignityPct ? `🎩${def.cost.dignityPct}%` : '']
+      const costTxt = [cost.caffeine ? `☕${cost.caffeine}` : '', cost.patience ? `🧘${cost.patience}` : '', def.cost.dignityPct ? `🎩${def.cost.dignityPct}%` : cost.dignity ? `🎩${cost.dignity}` : '']
         .filter(Boolean)
         .join(' ');
       return h(

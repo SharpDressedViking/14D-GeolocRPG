@@ -74,6 +74,18 @@ export function notePlace(s: GameState, id: string): void {
   if (p.length > MAX_PLACES) p.splice(0, p.length - MAX_PLACES);
 }
 
+export function noteZoneCleared(s: GameState): void {
+  s.journal.zonesCleared++;
+}
+
+export function noteQuestDone(s: GameState): void {
+  s.journal.questsDone++;
+}
+
+export function noteFind(s: GameState): void {
+  s.journal.finds++;
+}
+
 export function enemiesDefeated(s: GameState): number {
   return Object.values(s.journal.defeated).reduce((a, b) => a + b, 0);
 }

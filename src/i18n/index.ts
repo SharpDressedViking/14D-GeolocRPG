@@ -15,10 +15,11 @@ export const LANGS: { id: Lang; name: string }[] = [
   { id: 'it', name: 'Italiano' },
 ];
 
-const KEY = 'urbanrpg.lang';
 const DICTS: Record<Exclude<Lang, 'en'>, Record<string, string>> = { it: IT };
 
 let lang: Lang = 'en';
+let readLang: () => string | null = () => null;
+let writeLang: (l: Lang) => void = () => {};
 
 interface Pattern { re: RegExp; out: string; weight: number }
 interface Compiled { exact: Map<string, string>; patterns: Pattern[]; cache: Map<string, string> }
@@ -155,7 +156,7 @@ export function getLang(): Lang {
 export function setLang(l: Lang): void {
   lang = l;
   try {
-    localStorage.setItem(KEY, l);
+    writeLang(l);
   } catch {
     /* private mode: the choice lasts until reload */
   }
@@ -163,10 +164,16 @@ export function setLang(l: Lang): void {
 }
 
 /** Called at boot. A saved choice wins; otherwise new players get the phone's language. */
-export function initLang(hasSave: boolean): void {
+export function initLang(
+  hasSave: boolean,
+  read: () => string | null = () => null,
+  write: (l: Lang) => void = () => {},
+): void {
+  readLang = read;
+  writeLang = write;
   let l: string | null = null;
   try {
-    l = localStorage.getItem(KEY);
+    l = readLang();
   } catch {
     /* ignore */
   }

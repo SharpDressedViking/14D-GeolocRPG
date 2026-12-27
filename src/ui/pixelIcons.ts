@@ -24,9 +24,10 @@ const BG = {
   sepia: { fill: 'rgba(241,223,184,0.9)', rim: '#6b4a2f' },
 };
 
-const SCALE = 8; // source pixels per sprite pixel; the browser scales the image down smoothly
-const GRID = 16;
-const BG_GRID = 20;
+const SCALE = 4; // source pixels per sprite pixel; the browser scales the image down smoothly
+const GRID = 32;
+const BG_GRID = 40;
+const RIM = 8; // thickness of the backdrop's rim, in source pixels
 
 let style: IconStyle = 'neon';
 let withBg = true;
@@ -46,10 +47,10 @@ export function spriteUrl(key: string, st: Exclude<IconStyle, 'emoji'>, bg: bool
   if (bg) {
     const r = (n * SCALE) / 2;
     x.beginPath();
-    x.arc(r, r, r - SCALE * 0.6, 0, Math.PI * 2);
+    x.arc(r, r, r - RIM * 0.6, 0, Math.PI * 2);
     x.fillStyle = BG[st].fill;
     x.fill();
-    x.lineWidth = SCALE;
+    x.lineWidth = RIM;
     x.strokeStyle = BG[st].rim;
     x.stroke();
   }

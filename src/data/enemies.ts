@@ -60,7 +60,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     id: 'salesman',
     name: 'Phone Contract Salesman',
     plural: 'Phone Contract Salesmen',
-    icon: '📱',
+    icon: '📝',
     hp: 16,
     power: 1,
     defense: 1,
@@ -253,8 +253,8 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   groupAdmin: {
     id: 'groupAdmin',
-    name: 'Condo WhatsApp Group Admin',
-    plural: 'Condo WhatsApp Group Admins',
+    name: 'Condo Group Chat Admin',
+    plural: 'Condo Group Chat Admins',
     icon: '💬',
     hp: 18, power: 2, defense: 1, speed: 55, xp: 12, tier: 3,
     special: { name: '@everyone', chance: 0.35, damageMult: 0, drainPatience: 14, status: 'exhaustion' },
@@ -384,7 +384,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     line: 'It has a scar, a limp and a reputation. The other pigeons kiss its claw.',
   },
   ticketOracle: {
-    id: 'ticketOracle', name: 'Ticket Dispenser Oracle', plural: 'Ticket Dispenser Oracles', icon: '🧾',
+    id: 'ticketOracle', name: 'Ticket Dispenser Oracle', plural: 'Ticket Dispenser Oracles', icon: '🔮',
     hp: 50, power: 2, defense: 2, speed: 35, xp: 45, tier: 1, boss: true, zoneBoss: true, themes: ['queue', 'industrial'],
     special: { name: 'Now Serving Number 0', chance: 0.4, damageMult: 0.3, aoe: true, status: 'exhaustion' },
     moves: [
@@ -397,7 +397,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
 
   // tier 2: Neighbourhood
   condoPresident: {
-    id: 'condoPresident', name: 'Condo Board President', plural: 'Condo Board Presidents', icon: '🏛️',
+    id: 'condoPresident', name: 'Condo Board President', plural: 'Condo Board Presidents', icon: '🤵',
     hp: 65, power: 3, defense: 2, speed: 45, xp: 45, tier: 2, boss: true, zoneBoss: true, themes: ['queue', 'roadworks'],
     special: { name: 'Extraordinary General Assembly', chance: 0.45, damageMult: 0.3, aoe: true, drainPatience: 8, status: 'exhaustion' },
     moves: [
@@ -432,7 +432,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
 
   // tier 3: Downtown
   permitMonolith: {
-    id: 'permitMonolith', name: 'Permit Office Monolith', plural: 'Permit Office Monoliths', icon: '🚧',
+    id: 'permitMonolith', name: 'Permit Office Monolith', plural: 'Permit Office Monoliths', icon: '🗿',
     hp: 80, power: 2, defense: 3, speed: 30, xp: 45, tier: 3, boss: true, zoneBoss: true, themes: ['roadworks', 'queue'],
     special: { name: 'Form in Triplicate', chance: 0.45, damageMult: 0.3, aoe: true, drainPatience: 12 },
     moves: [
@@ -443,7 +443,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     line: 'A concrete block with a counter window. Open Tuesdays 10:00 to 10:15.',
   },
   megaInfluencer: {
-    id: 'megaInfluencer', name: 'Influencer With a Ring Light Army', plural: 'Influencers With Ring Light Armies', icon: '🌟',
+    id: 'megaInfluencer', name: 'Influencer With a Ring Light Army', plural: 'Influencers With Ring Light Armies', icon: '📸',
     hp: 55, power: 3, defense: 1, speed: 75, xp: 45, tier: 3, boss: true, zoneBoss: true, themes: ['park', 'promo'],
     special: { name: 'Going Live', chance: 0.45, damageMult: 0.5, aoe: true, status: 'embarrassed' },
     moves: [

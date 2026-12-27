@@ -15,12 +15,15 @@ export type GpsStatus = 'off' | 'waiting' | 'ok' | 'denied' | 'unavailable' | 'i
  * location plugin (fused provider, own permission prompt); in the browser it
  * uses navigator.geolocation.watchPosition.
  */
+const RETRY_UNAVAILABLE_MS = 30_000;
+
 export class Gps {
   private watchId: number | null = null;
   private nativeId: string | null = null;
   private starting = false;
   /** False after stop(): a native start still waiting on the permission prompt must not begin watching. */
   private wanted = false;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
   status: GpsStatus = 'off';
   last: Fix | null = null;
 
@@ -31,6 +34,7 @@ export class Gps {
 
   start(): void {
     this.wanted = true;
+    this.clearRetry();
     if (this.starting) {
       this.set('waiting');
       return;
@@ -45,7 +49,11 @@ export class Gps {
     this.set('waiting');
     this.watchId = navigator.geolocation.watchPosition(
       (p) => this.fix(p.coords.latitude, p.coords.longitude, p.coords.accuracy, p.timestamp),
-      (err) => this.set(err.code === err.PERMISSION_DENIED ? 'denied' : 'unavailable'),
+      (err) => {
+        if (!this.wanted) return;
+        if (err.code === err.PERMISSION_DENIED) this.set('denied');
+        else this.markUnavailable();
+      },
       { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 },
     );
   }
@@ -55,37 +63,71 @@ export class Gps {
     this.set('waiting');
     try {
       let perm = await Geolocation.checkPermissions();
+      if (!this.wanted) return;
       if (perm.location !== 'granted') perm = await Geolocation.requestPermissions({ permissions: ['location'] });
       if (!this.wanted) return;
       if (perm.location !== 'granted') return this.set('denied');
-      this.nativeId = await Geolocation.watchPosition(
-        { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000, minimumUpdateInterval: 1000, interval: 2000 },
+      const id = await Geolocation.watchPosition(
+        { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000, minimumUpdateInterval: 2000, interval: 2000 },
         (p, err) => {
+          if (!this.wanted) return;
           if (p) this.fix(p.coords.latitude, p.coords.longitude, p.coords.accuracy, p.timestamp);
-          else if (err) this.set(/denied|permission/i.test(String(err?.message ?? err)) ? 'denied' : 'unavailable');
+          else if (err) {
+            if (/denied|permission/i.test(String(err?.message ?? err))) this.set('denied');
+            else this.markUnavailable();
+          }
         },
       );
       // stop() may have been called while we were waiting for the permission prompt.
       if (!this.wanted) {
-        void Geolocation.clearWatch({ id: this.nativeId });
-        this.nativeId = null;
+        void Geolocation.clearWatch({ id });
+        return;
       }
+      this.nativeId = id;
     } catch {
       // Throws when system location services are switched off.
-      this.set('unavailable');
+      if (this.wanted) this.markUnavailable();
     } finally {
       this.starting = false;
     }
   }
 
   private fix(lat: number, lon: number, accuracy: number, time: number): void {
+    if (!this.wanted) return;
+    this.clearRetry();
     this.last = { lat, lon, accuracy, time: time || Date.now() };
     this.set('ok');
     this.onFix(this.last);
   }
 
+  private markUnavailable(): void {
+    this.set('unavailable');
+    this.clearRetry();
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      if (!this.wanted || this.status !== 'unavailable') return;
+      if (this.watchId !== null) {
+        navigator.geolocation.clearWatch(this.watchId);
+        this.watchId = null;
+      }
+      if (this.nativeId !== null) {
+        void Geolocation.clearWatch({ id: this.nativeId });
+        this.nativeId = null;
+      }
+      this.start();
+    }, RETRY_UNAVAILABLE_MS);
+  }
+
+  private clearRetry(): void {
+    if (this.retryTimer !== null) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
+  }
+
   stop(): void {
     this.wanted = false;
+    this.clearRetry();
     if (this.watchId !== null) navigator.geolocation.clearWatch(this.watchId);
     if (this.nativeId !== null) void Geolocation.clearWatch({ id: this.nativeId });
     this.watchId = null;

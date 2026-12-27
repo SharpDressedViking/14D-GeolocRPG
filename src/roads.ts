@@ -1,4 +1,3 @@
-import { endpointOrder, query } from './pois';
 import { distance } from './util';
 
 /**
@@ -15,17 +14,11 @@ export const ROADS = {
   cell: 40, // metres, spatial index grid
 };
 
-const CACHE_KEY = 'urbanrpg.roads.v1';
 const WALKABLE =
   'footway|pedestrian|path|living_street|residential|service|unclassified|tertiary|tertiary_link|secondary|secondary_link|primary|primary_link|cycleway|steps|road';
 
 /** A polyline as flat [lat, lon, lat, lon, ...]. */
 type Line = number[];
-interface RoadData {
-  center: { lat: number; lon: number };
-  time: number;
-  lines: Line[];
-}
 
 export function buildRoadQuery(lat: number, lon: number, r = ROADS.radius): string {
   return `[out:json][timeout:20];
@@ -152,23 +145,13 @@ export class RoadIndex {
   }
 }
 
-// ---------- loading / caching ----------
+// ---------- active index ----------
 
 let index: RoadIndex | null = null;
-let loading = false;
-let failedAt = 0;
 
-function readCache(): RoadData | null {
-  try {
-    const c = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null');
-    return c && Array.isArray(c.lines) && c.center ? c : null;
-  } catch {
-    return null;
-  }
-}
-
-function usable(d: { center: { lat: number; lon: number } }, at: { lat: number; lon: number }): boolean {
-  return distance(d.center, at) < ROADS.refetchDist;
+/** Current loaded road index (for places.ts). */
+export function getRoadIndex(): RoadIndex | null {
+  return index;
 }
 
 /** The road index around `at`, if any is loaded (null = enemies wander freely). */
@@ -227,44 +210,7 @@ export function knownOffStreet(p: { lat: number; lon: number }, reach = 60): boo
   return !n || n.dist > reach;
 }
 
-/** Test hook. */
+/** Test hook / loader setter. */
 export function setRoads(center: { lat: number; lon: number } | null, lines: Line[] = []): void {
   index = center ? new RoadIndex(center, lines) : null;
-}
-
-/** Makes sure ways around `at` are loaded: from cache, else from Overpass (quietly, in background). */
-export function ensureRoads(at: { lat: number; lon: number }, online: boolean, now = Date.now()): void {
-  if (index && usable(index, at)) return;
-  const c = readCache();
-  if (c && usable(c, at) && (now - c.time < ROADS.ttl || !online)) {
-    index = new RoadIndex(c.center, c.lines);
-    return;
-  }
-  if (!online || loading || now - failedAt < ROADS.retryMs) {
-    // keep whatever we have if it still covers us, stale cache included
-    if (!index && c && usable(c, at)) index = new RoadIndex(c.center, c.lines);
-    return;
-  }
-  loading = true;
-  const center = { lat: at.lat, lon: at.lon };
-  void (async () => {
-    const q = buildRoadQuery(center.lat, center.lon);
-    for (const url of endpointOrder()) {
-      try {
-        const lines = parseRoads(await query(url, q));
-        index = new RoadIndex(center, lines);
-        try {
-          localStorage.setItem(CACHE_KEY, JSON.stringify({ center, time: Date.now(), lines } satisfies RoadData));
-        } catch {
-          // storage full: keep them in memory only
-        }
-        loading = false;
-        return;
-      } catch (e) {
-        console.warn(e);
-      }
-    }
-    failedAt = Date.now();
-    loading = false;
-  })();
 }
