@@ -256,9 +256,18 @@ export async function checkForUpdate(manual = false): Promise<void> {
 export async function applyUpdateNow(): Promise<void> {
   const pending = readPending();
   if (!pending) return;
+  const prevTried = storage.get(TRIED_KEY);
   storage.remove(PENDING_KEY);
   storage.set(TRIED_KEY, pending.version);
-  await CapacitorUpdater.set({ id: pending.id });
+  try {
+    await CapacitorUpdater.set({ id: pending.id });
+  } catch (e) {
+    storage.set(PENDING_KEY, JSON.stringify(pending));
+    if (prevTried !== null) storage.set(TRIED_KEY, prevTried);
+    else storage.remove(TRIED_KEY);
+    update.error = (e as Error).message;
+    setStatus('error');
+  }
 }
 
 /** One line for the Menu. */

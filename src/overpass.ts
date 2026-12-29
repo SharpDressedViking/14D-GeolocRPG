@@ -55,8 +55,18 @@ export function backoffDelay(failures: number): number {
 
 /** ms until the next Overpass attempt is allowed for `group` (0 = now). */
 export function retryIn(group: OverpassGroup, now = Date.now()): number {
-  if (group === 'roads') return Math.min(ROADS_BACKOFF_MS, Math.max(0, roadsUntil - now));
-  return Math.min(MAX_BACKOFF_MS, Math.max(0, readBackoff().until - now));
+  if (group === 'roads') {
+    if (roadsUntil > now + ROADS_BACKOFF_MS) {
+      roadsUntil = now + ROADS_BACKOFF_MS;
+    }
+    return Math.max(0, roadsUntil - now);
+  }
+  const b = readBackoff();
+  if (b.until > now + MAX_BACKOFF_MS) {
+    b.until = now + MAX_BACKOFF_MS;
+    storage.set(BACKOFF_KEY, JSON.stringify(b));
+  }
+  return Math.max(0, b.until - now);
 }
 
 /** Clears the backoff wait for `group`. */
@@ -125,8 +135,8 @@ async function fetchOne(url: string, data: string, parentSignal: AbortSignal): P
     } catch {
       throw new Error(`Overpass non-JSON reply at ${url}`);
     }
-    // Overpass can answer 200 with a runtime error and partial/empty data.
-    if (typeof json?.remark === 'string' && /runtime error|timed out|out of memory/i.test(json.remark)) {
+    // Overpass can answer 200 with an error remark and partial/empty data (DES-25).
+    if (typeof json?.remark === 'string' && json.remark.trim().length > 0) {
       throw new Error(`Overpass ${json.remark} at ${url}`);
     }
     return json;

@@ -153,4 +153,150 @@ describe('Gps (DES-28)', () => {
     await vi.advanceTimersByTimeAsync(30_000);
     expect(mocks.watchPosition).toHaveBeenCalledTimes(3);
   });
+
+  it('clears a native watch that finishes starting after stop()', async () => {
+    let resolveWatch!: (id: string) => void;
+    mocks.checkPermissions.mockResolvedValue({ location: 'granted' });
+    mocks.watchPosition.mockReturnValue(
+      new Promise((r) => {
+        resolveWatch = r;
+      }),
+    );
+
+    const gps = new Gps(
+      () => {},
+      () => {},
+    );
+    gps.start();
+    await Promise.resolve();
+    await Promise.resolve();
+    gps.stop();
+    resolveWatch('w-late');
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(mocks.clearWatch).toHaveBeenCalledWith({ id: 'w-late' });
+    expect(gps.status).toBe('off');
+  });
+
+  it('delivers latitude and longitude without swapping them', async () => {
+    let cb!: (p: any, err?: any) => void;
+    mocks.checkPermissions.mockResolvedValue({ location: 'granted' });
+    mocks.watchPosition.mockImplementation(async (_opts: any, callback: any) => {
+      cb = callback;
+      return 'w-coords';
+    });
+
+    const fixes: Fix[] = [];
+    const gps = new Gps(
+      (f) => fixes.push(f),
+      () => {},
+    );
+    gps.start();
+    await Promise.resolve();
+    await Promise.resolve();
+    cb({ coords: { latitude: 45.1234, longitude: 9.5678, accuracy: 8 }, timestamp: 5000 });
+
+    expect(fixes).toEqual([{ lat: 45.1234, lon: 9.5678, accuracy: 8, time: 5000 }]);
+  });
+
+  it('reports denied when a permission error arrives during watching', async () => {
+    let cb!: (p: any, err?: any) => void;
+    mocks.checkPermissions.mockResolvedValue({ location: 'granted' });
+    mocks.watchPosition.mockImplementation(async (_opts: any, callback: any) => {
+      cb = callback;
+      return 'w-perm';
+    });
+
+    const gps = new Gps(
+      () => {},
+      () => {},
+    );
+    gps.start();
+    await Promise.resolve();
+    await Promise.resolve();
+    cb(null, { message: 'Location permission denied' });
+
+    expect(gps.status).toBe('denied');
+  });
+
+  it('treats declined enable-location dialog as unavailable and retries after 30 s', async () => {
+    let cb!: (p: any, err?: any) => void;
+    mocks.checkPermissions.mockResolvedValue({ location: 'granted' });
+    mocks.watchPosition
+      .mockImplementationOnce(async (_opts: any, callback: any) => {
+        cb = callback;
+        return 'w-dlg';
+      })
+      .mockResolvedValueOnce('w-dlg-retry');
+
+    const gps = new Gps(
+      () => {},
+      () => {},
+    );
+    gps.start();
+    await Promise.resolve();
+    await Promise.resolve();
+    cb(null, { message: 'Request to enable location was denied.' });
+
+    expect(gps.status).toBe('unavailable');
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(mocks.watchPosition).toHaveBeenCalledTimes(2);
+  });
+
+  it('marks ok -> unavailable when location stops delivering fixes and retries after 30 s', async () => {
+    let cb!: (p: any, err?: any) => void;
+    mocks.checkPermissions.mockResolvedValue({ location: 'granted' });
+    mocks.watchPosition
+      .mockImplementationOnce(async (_opts: any, callback: any) => {
+        cb = callback;
+        return 'w-stale';
+      })
+      .mockResolvedValueOnce('w-stale-retry');
+
+    const gps = new Gps(
+      () => {},
+      () => {},
+    );
+    gps.start();
+    await Promise.resolve();
+    await Promise.resolve();
+    cb({ coords: { latitude: 45, longitude: 9, accuracy: 5 }, timestamp: 1000 });
+    expect(gps.status).toBe('ok');
+
+    await vi.advanceTimersByTimeAsync(19_999);
+    expect(gps.status).toBe('ok');
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(gps.status).toBe('unavailable');
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(mocks.watchPosition).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the 30 s retry timer when start() is called again after a timeout', async () => {
+    let cb!: (p: any, err?: any) => void;
+    mocks.checkPermissions.mockResolvedValue({ location: 'granted' });
+    mocks.watchPosition
+      .mockImplementationOnce(async (_opts: any, callback: any) => {
+        cb = callback;
+        return 'w-t1';
+      })
+      .mockResolvedValueOnce('w-t2');
+
+    const gps = new Gps(
+      () => {},
+      () => {},
+    );
+    gps.start();
+    await Promise.resolve();
+    await Promise.resolve();
+    cb(null, { message: 'timeout' });
+    expect(gps.status).toBe('unavailable');
+
+    // Second start() while waiting for retry must not cancel the timer
+    gps.start();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(mocks.watchPosition).toHaveBeenCalledTimes(2);
+  });
 });

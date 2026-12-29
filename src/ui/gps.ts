@@ -16,6 +16,7 @@ export type GpsStatus = 'off' | 'waiting' | 'ok' | 'denied' | 'unavailable' | 'i
  * uses navigator.geolocation.watchPosition.
  */
 const RETRY_UNAVAILABLE_MS = 30_000;
+const STALE_FIX_MS = 20_000;
 
 export class Gps {
   private watchId: number | null = null;
@@ -24,6 +25,7 @@ export class Gps {
   /** False after stop(): a native start still waiting on the permission prompt must not begin watching. */
   private wanted = false;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private staleTimer: ReturnType<typeof setTimeout> | null = null;
   status: GpsStatus = 'off';
   last: Fix | null = null;
 
@@ -34,12 +36,12 @@ export class Gps {
 
   start(): void {
     this.wanted = true;
-    this.clearRetry();
     if (this.starting) {
       this.set('waiting');
       return;
     }
     if (this.watchId !== null || this.nativeId !== null) return;
+    this.clearRetry();
     if (Capacitor.isNativePlatform()) {
       void this.startNative();
       return;
@@ -73,7 +75,9 @@ export class Gps {
           if (!this.wanted) return;
           if (p) this.fix(p.coords.latitude, p.coords.longitude, p.coords.accuracy, p.timestamp);
           else if (err) {
-            if (/denied|permission/i.test(String(err?.message ?? err))) this.set('denied');
+            const msg = String(err?.message ?? err);
+            if (/request to enable location/i.test(msg)) this.markUnavailable();
+            else if (/permission/i.test(msg)) this.set('denied');
             else this.markUnavailable();
           }
         },
@@ -95,12 +99,30 @@ export class Gps {
   private fix(lat: number, lon: number, accuracy: number, time: number): void {
     if (!this.wanted) return;
     this.clearRetry();
+    this.resetStaleTimer();
     this.last = { lat, lon, accuracy, time: time || Date.now() };
     this.set('ok');
     this.onFix(this.last);
   }
 
+  private resetStaleTimer(): void {
+    this.clearStaleTimer();
+    this.staleTimer = setTimeout(() => {
+      this.staleTimer = null;
+      if (!this.wanted || this.status !== 'ok') return;
+      this.markUnavailable();
+    }, STALE_FIX_MS);
+  }
+
+  private clearStaleTimer(): void {
+    if (this.staleTimer !== null) {
+      clearTimeout(this.staleTimer);
+      this.staleTimer = null;
+    }
+  }
+
   private markUnavailable(): void {
+    this.clearStaleTimer();
     this.set('unavailable');
     this.clearRetry();
     this.retryTimer = setTimeout(() => {
@@ -128,6 +150,7 @@ export class Gps {
   stop(): void {
     this.wanted = false;
     this.clearRetry();
+    this.clearStaleTimer();
     if (this.watchId !== null) navigator.geolocation.clearWatch(this.watchId);
     if (this.nativeId !== null) void Geolocation.clearWatch({ id: this.nativeId });
     this.watchId = null;

@@ -626,6 +626,7 @@ export class App {
   }
 
   useRealPois(): void {
+    resetRetry('places');
     this.poiStatus = 'idle';
     this.ensurePois(true);
   }

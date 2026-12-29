@@ -2,15 +2,38 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import { createServer } from 'vite';
 
 const ROOT = process.cwd();
 const EXPECTED_CSP =
   "connect-src 'self' https://overpass.private.coffee https://ovp.dresel.systems https://overpass-api.de https://sharpdressedviking.github.io; img-src 'self' data: blob: https://tile.openstreetmap.org";
 
+function stripComments(src) {
+  return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+}
+
 describe('CSP, user agent, and map tiles (DES-24, DES-27, DES-57)', () => {
-  it('dist/index.html contains DES-24 CSP before every script, and source index.html omits it', () => {
+  it('dist/index.html contains DES-24 CSP before every script, and dev server omits it', async () => {
     const srcHtml = readFileSync(join(ROOT, 'index.html'), 'utf8');
-    assert.ok(!/Content-Security-Policy/i.test(srcHtml), 'source index.html (dev) must not contain CSP');
+    assert.ok(!/Content-Security-Policy/i.test(srcHtml), 'source index.html must not contain CSP');
+
+    const server = await createServer({
+      root: ROOT,
+      configFile: join(ROOT, 'vite.config.ts'),
+      logLevel: 'silent',
+      server: { port: 0, host: '127.0.0.1' },
+    });
+    try {
+      await server.listen();
+      const addr = server.httpServer?.address();
+      assert.ok(addr && typeof addr === 'object', 'dev server must bind a local port');
+      const res = await fetch(`http://127.0.0.1:${addr.port}/`);
+      assert.ok(res.ok, 'dev server must serve index.html');
+      const devHtml = await res.text();
+      assert.ok(!/Content-Security-Policy/i.test(devHtml), 'page served in dev must not contain CSP');
+    } finally {
+      await server.close();
+    }
 
     const distPath = join(ROOT, 'dist', 'index.html');
     assert.ok(existsSync(distPath), 'dist/index.html must exist (run npm run build first)');
@@ -51,11 +74,31 @@ describe('CSP, user agent, and map tiles (DES-24, DES-27, DES-57)', () => {
     assert.match(mapSrc, /OpenStreetMap contributors/);
   });
 
-  it('sw/sw.js does not prefetch map tiles during install', () => {
-    const swSrc = readFileSync(join(ROOT, 'sw', 'sw.js'), 'utf8');
-    const installBlock = swSrc.match(/addEventListener\(\s*'install'[\s\S]*?\}\);/);
-    assert.ok(installBlock, 'sw/sw.js must have an install listener');
-    assert.ok(!/tile\.openstreetmap\.org/i.test(installBlock[0]), 'install handler must not prefetch OSM tiles');
-    assert.ok(!/fetch\s*\(/i.test(installBlock[0]), 'install handler must not fetch tiles');
+  it('sw/sw.js does not prefetch map tiles anywhere in the file', () => {
+    const swSrc = stripComments(readFileSync(join(ROOT, 'sw', 'sw.js'), 'utf8'));
+
+    // install and activate handlers must never fetch or reference tiles
+    for (const evt of ['install', 'activate']) {
+      const block = swSrc.match(new RegExp(`addEventListener\\(\\s*'${evt}'[\\s\\S]*?\\n\\}\\);`));
+      assert.ok(block, `sw/sw.js must have an ${evt} listener`);
+      assert.ok(!/tile\.openstreetmap\.org/i.test(block[0]), `${evt} handler must not reference OSM tiles`);
+      assert.ok(!/\bfetch\s*\(/i.test(block[0]), `${evt} handler must not call fetch()`);
+      assert.ok(!/\bfetchTile\s*\(/i.test(block[0]), `${evt} handler must not call fetchTile()`);
+    }
+
+    // No tile URL construction anywhere in sw/sw.js (only hostname checks are allowed)
+    assert.ok(!/https?:\/\/[^\s'"]*tile\.openstreetmap\.org/i.test(swSrc), 'sw/sw.js must not construct OSM tile URLs');
+
+    // Only the two hostname checks in the fetch handler may mention tile.openstreetmap.org
+    const tileHostMatches = swSrc.match(/tile\.openstreetmap\.org/gi) ?? [];
+    assert.equal(tileHostMatches.length, 2, 'tile.openstreetmap.org may only appear in the fetch hostname check');
+
+    // Only the 4 expected fetch() calls (page, asset, 2 inside fetchTile) and 2 fetchTile() calls (stale refresh, miss)
+    const fetchCalls = swSrc.match(/\bfetch\s*\(/g) ?? [];
+    assert.equal(fetchCalls.length, 4, 'sw/sw.js must only contain the 4 expected fetch() calls');
+
+    const fetchTileCalls = swSrc.match(/\bfetchTile\s*\(/g) ?? [];
+    // 1 definition + 2 calls inside tile()
+    assert.equal(fetchTileCalls.length, 3, 'sw/sw.js must not call fetchTile() extra times for prefetching');
   });
 });
