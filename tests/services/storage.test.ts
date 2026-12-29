@@ -108,4 +108,20 @@ describe('storage (DES-1)', () => {
     expect(removeItem).not.toHaveBeenCalled();
     expect(storage.keys()).toEqual([]);
   });
+
+  it('returns empty string from installId when urbanrpg.install is readable but not writable', () => {
+    const setItem = vi.fn(() => {
+      throw new Error('QuotaExceededError');
+    });
+    vi.stubGlobal('localStorage', {
+      length: 0,
+      clear: vi.fn(),
+      getItem: vi.fn(() => null),
+      key: vi.fn(() => null),
+      removeItem: vi.fn(),
+      setItem,
+    });
+    expect(storage.installId()).toBe('');
+    expect(setItem).toHaveBeenCalledTimes(1);
+  });
 });

@@ -104,6 +104,5 @@ export function installId(): string {
   if (!res.ok) return '';
   if (res.value && /^[a-z0-9]{6}$/.test(res.value)) return res.value;
   const id = makeInstallId();
-  set('urbanrpg.install', id);
-  return id;
+  return set('urbanrpg.install', id) ? id : '';
 }

@@ -165,11 +165,19 @@ public class BackupFilePlugin extends Plugin {
 
     private static Pattern installFilePattern(String install) {
         return Pattern.compile(
-            "^" + Pattern.quote(FILE_PREFIX) + "\\d{4}-\\d{2}-\\d{2}-" + Pattern.quote(install) + Pattern.quote(FILE_EXT) + "$"
+            "^" + Pattern.quote(FILE_PREFIX) + "\\d{4}-\\d{2}-\\d{2}-" + Pattern.quote(install) +
+            "(?: \\(\\d+\\))?" + Pattern.quote(FILE_EXT) + "$"
         );
     }
 
-    private static String classifyIoError(IOException e) {
+    private static Pattern installTempFilePattern(String install) {
+        return Pattern.compile(
+            "^" + Pattern.quote(FILE_PREFIX) + "\\d{4}-\\d{2}-\\d{2}-" + Pattern.quote(install) +
+            Pattern.quote(FILE_EXT + ".tmp") + "$"
+        );
+    }
+
+    static String classifyIoError(IOException e) {
         String msg = e.getMessage();
         if (msg != null) {
             String lower = msg.toLowerCase(Locale.ROOT);
@@ -190,23 +198,35 @@ public class BackupFilePlugin extends Plugin {
         return new String(out.toByteArray(), StandardCharsets.UTF_8);
     }
 
+    @FunctionalInterface
+    interface InputOpener {
+        InputStream open(ContentResolver resolver, Uri uri) throws IOException;
+    }
+
     private static String writeMediaStore(Context context, String name, String text, String install, int keep)
+        throws BackupException {
+        return writeMediaStore(context, name, text, install, keep, ContentResolver::openInputStream);
+    }
+
+    static String writeMediaStore(Context context, String name, String text, String install, int keep, InputOpener opener)
         throws BackupException {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             throw new BackupException("io", "MediaStore.Downloads requires API 29+");
         }
         ContentResolver resolver = context.getContentResolver();
         Uri collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+        Uri queryCollection = MediaStore.setIncludePending(collection);
         String relativePath = Environment.DIRECTORY_DOWNLOADS + "/" + FOLDER_NAME + "/";
         String basePrefix = stripExtension(name);
         byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
 
         Uri targetUri = null;
+        boolean newlyInserted = false;
         String writtenName = name;
         try {
-            // Find existing entry owned by this app whose DISPLAY_NAME starts with name without extension.
-            List<Uri> existingMatches = new ArrayList<>();
-            List<String> existingNames = new ArrayList<>();
+            // Find existing entry owned by this app (including pending rows from a crashed write)
+            // whose DISPLAY_NAME starts with name without extension.
+            List<NamedUri> existingMatches = new ArrayList<>();
             String[] projection = new String[] {
                 MediaStore.Downloads._ID,
                 MediaStore.Downloads.DISPLAY_NAME
@@ -218,24 +238,32 @@ public class BackupFilePlugin extends Plugin {
                 basePrefix + "%",
                 Environment.DIRECTORY_DOWNLOADS + "/" + FOLDER_NAME + "%"
             };
-            try (Cursor cursor = resolver.query(collection, projection, selection, selectionArgs, null)) {
+            try (Cursor cursor = resolver.query(queryCollection, projection, selection, selectionArgs, null)) {
                 if (cursor != null) {
                     int idCol = cursor.getColumnIndexOrThrow(MediaStore.Downloads._ID);
                     int nameCol = cursor.getColumnIndexOrThrow(MediaStore.Downloads.DISPLAY_NAME);
                     while (cursor.moveToNext()) {
-                        long id = cursor.getLong(idCol);
-                        existingMatches.add(ContentUris.withAppendedId(collection, id));
-                        existingNames.add(cursor.getString(nameCol));
+                        String displayName = cursor.getString(nameCol);
+                        if (displayName != null && displayName.startsWith(basePrefix)) {
+                            long id = cursor.getLong(idCol);
+                            existingMatches.add(new NamedUri(displayName, ContentUris.withAppendedId(collection, id)));
+                        }
                     }
                 }
             }
 
             if (!existingMatches.isEmpty()) {
-                targetUri = existingMatches.get(0);
-                writtenName = existingNames.get(0);
-                // Remove any extra duplicates matching the same day prefix.
+                // Prefer exact name without duplicate " (1)" suffix; delete extras.
+                Collections.sort(existingMatches, (a, b) -> {
+                    boolean aExact = name.equals(a.name);
+                    boolean bExact = name.equals(b.name);
+                    if (aExact != bExact) return aExact ? -1 : 1;
+                    return b.name.compareTo(a.name);
+                });
+                targetUri = existingMatches.get(0).uri;
+                writtenName = existingMatches.get(0).name;
                 for (int i = 1; i < existingMatches.size(); i++) {
-                    resolver.delete(existingMatches.get(i), null, null);
+                    resolver.delete(existingMatches.get(i).uri, null, null);
                 }
                 try (OutputStream out = resolver.openOutputStream(targetUri, "wt")) {
                     if (out == null) {
@@ -244,6 +272,9 @@ public class BackupFilePlugin extends Plugin {
                     out.write(bytes);
                     out.flush();
                 }
+                ContentValues doneValues = new ContentValues();
+                doneValues.put(MediaStore.Downloads.IS_PENDING, 0);
+                resolver.update(targetUri, doneValues, null, null);
             } else {
                 ContentValues values = new ContentValues();
                 values.put(MediaStore.Downloads.DISPLAY_NAME, name);
@@ -255,6 +286,7 @@ public class BackupFilePlugin extends Plugin {
                 if (targetUri == null) {
                     throw new BackupException("io", "Failed to create backup entry in MediaStore");
                 }
+                newlyInserted = true;
                 try (OutputStream out = resolver.openOutputStream(targetUri, "w")) {
                     if (out == null) {
                         throw new BackupException("io", "Failed to open new backup file for writing");
@@ -269,7 +301,7 @@ public class BackupFilePlugin extends Plugin {
 
             // Re-read and verify exact equality before pruning older files.
             String readBack;
-            try (InputStream in = resolver.openInputStream(targetUri)) {
+            try (InputStream in = opener.open(resolver, targetUri)) {
                 if (in == null) {
                     throw new BackupException("io", "Failed to re-read backup file");
                 }
@@ -282,10 +314,31 @@ public class BackupFilePlugin extends Plugin {
             pruneMediaStore(resolver, collection, install, keep);
             return writtenName;
         } catch (BackupException e) {
+            if (newlyInserted && targetUri != null) {
+                try {
+                    resolver.delete(targetUri, null, null);
+                } catch (Exception ignored) {
+                    /* ignore cleanup error */
+                }
+            }
             throw e;
         } catch (SecurityException e) {
+            if (newlyInserted && targetUri != null) {
+                try {
+                    resolver.delete(targetUri, null, null);
+                } catch (Exception ignored) {
+                    /* ignore cleanup error */
+                }
+            }
             throw new BackupException("permission", e.getMessage(), e);
         } catch (IOException e) {
+            if (newlyInserted && targetUri != null) {
+                try {
+                    resolver.delete(targetUri, null, null);
+                } catch (Exception ignored) {
+                    /* ignore cleanup error */
+                }
+            }
             throw new BackupException(classifyIoError(e), e.getMessage(), e);
         }
     }
@@ -294,6 +347,7 @@ public class BackupFilePlugin extends Plugin {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             return;
         }
+        Uri queryCollection = MediaStore.setIncludePending(collection);
         Pattern pattern = installFilePattern(install);
         String[] projection = new String[] {
             MediaStore.Downloads._ID,
@@ -303,11 +357,11 @@ public class BackupFilePlugin extends Plugin {
             MediaStore.Downloads.DISPLAY_NAME + " LIKE ? AND " +
             MediaStore.Downloads.RELATIVE_PATH + " LIKE ?";
         String[] selectionArgs = new String[] {
-            FILE_PREFIX + "%-" + install + FILE_EXT,
+            FILE_PREFIX + "%-" + install + "%",
             Environment.DIRECTORY_DOWNLOADS + "/" + FOLDER_NAME + "%"
         };
         List<NamedUri> entries = new ArrayList<>();
-        try (Cursor cursor = resolver.query(collection, projection, selection, selectionArgs, null)) {
+        try (Cursor cursor = resolver.query(queryCollection, projection, selection, selectionArgs, null)) {
             if (cursor != null) {
                 int idCol = cursor.getColumnIndexOrThrow(MediaStore.Downloads._ID);
                 int nameCol = cursor.getColumnIndexOrThrow(MediaStore.Downloads.DISPLAY_NAME);
@@ -403,13 +457,20 @@ public class BackupFilePlugin extends Plugin {
 
     private static void pruneDirectFiles(File dir, String install, int keep) {
         Pattern pattern = installFilePattern(install);
+        Pattern tempPattern = installTempFilePattern(install);
         File[] files = dir.listFiles();
         if (files == null) {
             return;
         }
         List<File> matching = new ArrayList<>();
         for (File file : files) {
-            if (file.isFile() && pattern.matcher(file.getName()).matches()) {
+            if (!file.isFile()) continue;
+            if (tempPattern.matcher(file.getName()).matches()) {
+                //noinspection ResultOfMethodCallIgnored
+                file.delete();
+                continue;
+            }
+            if (pattern.matcher(file.getName()).matches()) {
                 matching.add(file);
             }
         }
