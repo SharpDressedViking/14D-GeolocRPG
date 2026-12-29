@@ -14,9 +14,15 @@ describe('offline service worker registration (DES-13)', () => {
       Capacitor: { isNativePlatform: () => true },
       addEventListener,
     });
-    const { registerServiceWorker } = await import('../../src/offline');
-    registerServiceWorker();
-    expect(register).not.toHaveBeenCalled();
+    const origProd = import.meta.env.PROD;
+    (import.meta.env as { PROD: boolean }).PROD = true;
+    try {
+      const { registerServiceWorker } = await import('../../src/offline');
+      registerServiceWorker();
+      expect(register).not.toHaveBeenCalled();
+    } finally {
+      (import.meta.env as { PROD: boolean }).PROD = origProd;
+    }
   });
 
   it('registers the service worker in the browser on production builds', async () => {

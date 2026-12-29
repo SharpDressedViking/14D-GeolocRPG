@@ -14,6 +14,7 @@
     "build": "npm run check && tsc --noEmit && vite build --configLoader native",
     "preview": "vite preview --host",
     "test": "vitest run --configLoader native",
+    "test:tools": "node --test scripts/*.test.mjs tests/product/*.test.mjs",
     "test:ui": "playwright test",
     "test:balance": "vitest run --configLoader native --config vitest.balance.config.ts",
     "typecheck": "tsc --noEmit"

@@ -51,6 +51,7 @@ export function get(key: string): string | null {
 
 export function set(key: string, value: string): boolean {
   assertAllowed(key);
+  if (!isReadable()) return false;
   try {
     localStorage.setItem(key, value);
     return true;
@@ -61,6 +62,7 @@ export function set(key: string, value: string): boolean {
 
 export function remove(key: string): void {
   assertAllowed(key);
+  if (!isReadable()) return;
   try {
     localStorage.removeItem(key);
   } catch {

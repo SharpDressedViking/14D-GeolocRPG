@@ -28,6 +28,9 @@ function enterGame(s: GameState, opts?: { battleDropped?: boolean; droppedSpawnI
 }
 
 async function boot(): Promise<void> {
+  // DES-1: create urbanrpg.install once on first boot, also in the browser.
+  storage.installId();
+
   // DES-34 state 1: `aggiornamento`
   const reloading = await startUpdater();
   if (reloading) return;
