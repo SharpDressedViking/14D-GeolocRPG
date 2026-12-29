@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { act, startBattle, walkAway, type Battle } from '../../src/combat';
 import { settle } from '../../src/outcome';
-import { readSave, serialize } from '../../src/saves';
+import { exportText, readSave } from '../../src/saves';
+const serialize = (s: Parameters<typeof exportText>[0]) => exportText(s, null);
 import { newGame, onCooldown } from '../../src/state';
 import { ZONE_RULES } from '../../src/data/zones';
 import type { Zone } from '../../src/types';

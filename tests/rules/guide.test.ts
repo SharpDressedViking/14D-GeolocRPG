@@ -6,7 +6,14 @@ import { storyStatus } from '../../src/campaign';
 import { turnInQuests } from '../../src/quests';
 import { updateSpawns } from '../../src/spawns';
 import { roadsCovering, setRoads } from '../../src/roads';
-import { deserialize, serialize } from '../../src/saves';
+import { exportText, readSave } from '../../src/saves';
+
+function deserialize(text: string) {
+  const res = readSave(text);
+  if (res.outcome !== 'ok') throw new Error(`readSave failed: ${res.outcome}`);
+  return res.state;
+}
+const serialize = (s: Parameters<typeof exportText>[0]) => exportText(s, null);
 import { newGame } from '../../src/state';
 import type { Poi } from '../../src/types';
 import { distance, offset } from '../../src/util';

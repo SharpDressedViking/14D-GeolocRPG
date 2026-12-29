@@ -1,6 +1,6 @@
 import { CLASSES } from '../data/classes';
 import { tr } from '../i18n';
-import { listCopies, readCopy, readSave, replaceCurrent, serialize, writeCurrent, type CopyInfo, type CopyReason } from '../saves';
+import { exportText, listCopies, readCopy, readSave, replaceCurrent, writeCurrent, type CopyInfo, type CopyReason } from '../saves';
 import * as storage from '../storage';
 import type { GameState } from '../types';
 import { checkForUpdate } from '../update';
@@ -186,7 +186,7 @@ export function renderRecoveryBlock(opts: RecoveryOptions): HTMLElement {
         onclick: async () => {
           opts.onBeforeExport?.();
           writeCurrent(currentState, null);
-          exportArea.value = serialize(currentState);
+          exportArea.value = exportText(currentState, null);
           exportArea.select();
           try {
             await navigator.clipboard.writeText(exportArea.value);

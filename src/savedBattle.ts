@@ -37,6 +37,10 @@ export interface SavedBattle {
   before: SavedBattleBefore;
 }
 
+function hasOwn(obj: object, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
 function allNumbersFinite(value: unknown): boolean {
   if (typeof value === 'number') return Number.isFinite(value);
   if (Array.isArray(value)) return value.every(allNumbersFinite);
@@ -160,6 +164,8 @@ export function canRestoreBattle(sb: unknown, s: GameState, build: string): sb i
     if (typeof c.key !== 'string' || !c.key) return false;
     if (typeof c.charId !== 'string' || !roster.has(c.charId)) return false;
     if (typeof c.next !== 'number' || !Number.isFinite(c.next)) return false;
+    if (typeof c.hp !== 'number' || !Number.isFinite(c.hp)) return false;
+    if (typeof c.maxHp !== 'number' || !Number.isFinite(c.maxHp)) return false;
     keys.add(c.key);
   }
 
@@ -167,8 +173,10 @@ export function canRestoreBattle(sb: unknown, s: GameState, build: string): sb i
     if (!item || typeof item !== 'object') return false;
     const c = item as Record<string, unknown>;
     if (typeof c.key !== 'string' || !c.key) return false;
-    if (typeof c.enemyId !== 'string' || !(c.enemyId in ENEMIES)) return false;
+    if (typeof c.enemyId !== 'string' || !hasOwn(ENEMIES, c.enemyId)) return false;
     if (typeof c.next !== 'number' || !Number.isFinite(c.next)) return false;
+    if (typeof c.hp !== 'number' || !Number.isFinite(c.hp)) return false;
+    if (typeof c.maxHp !== 'number' || !Number.isFinite(c.maxHp)) return false;
     keys.add(c.key);
   }
 

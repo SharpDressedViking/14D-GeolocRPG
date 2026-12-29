@@ -12,7 +12,7 @@ import { cacheCenter, cachedPois, cachedStoryPois, cacheFar, ensureRoads, fetchF
 import { fakePois, REFETCH_DISTANCE } from './pois';
 import { onVisit, onWalked } from './quests';
 import { captureBefore, fromSavedBattle, type SavedBattleBefore } from './savedBattle';
-import { serialize, stopWriting, writeCurrent } from './saves';
+import { externalCopy, stopWriting, writeCurrent } from './saves';
 import { addLog, fixClock, isHumiliated, onCooldown, tick } from './state';
 import { SPAWN, updateSpawns, wanderSpawns } from './spawns';
 import type { GameState, Poi, Spawn, Zone } from './types';
@@ -1202,7 +1202,8 @@ export class App {
         this.saveFailed = false;
         this.dirty = false;
         if (recovered && this.map) this.renderHud();
-        this.maybeWriteExternal(serialize(this.s), isBackground);
+        const copy = externalCopy();
+        if (copy) this.maybeWriteExternal(copy.text, isBackground);
       } else {
         const changed = !this.saveFailed;
         this.saveFailed = true;
@@ -1210,9 +1211,9 @@ export class App {
         if (changed && this.map) this.renderHud();
       }
     } else if (isBackground && this.lastExternalText !== null) {
-      const text = serialize(this.s);
-      if (text !== this.lastExternalText) {
-        this.scheduleExternalWrite(text, localDay(Date.now()), Date.now());
+      const copy = externalCopy();
+      if (copy && copy.text !== this.lastExternalText) {
+        this.scheduleExternalWrite(copy.text, localDay(Date.now()), Date.now());
       }
     }
   }

@@ -4,7 +4,7 @@ import { initLang, setLang, translateStatic } from './i18n';
 import { langRow } from './ui/lang';
 import { CLASS_IDS } from './data/classes';
 import { registerServiceWorker } from './offline';
-import { init as initSaves, loadCurrent, preserveCurrentAsUnreadable, startNew, takeDroppedSpawnId } from './saves';
+import { init as initSaves, keepUnreadable, loadCurrent, startNew } from './saves';
 import { newGame } from './state';
 import * as storage from './storage';
 import type { ClassId, GameState } from './types';
@@ -54,12 +54,12 @@ async function boot(): Promise<void> {
     try {
       enterGame(loaded.state, {
         battleDropped: loaded.battleDropped,
-        droppedSpawnId: takeDroppedSpawnId(),
+        droppedSpawnId: loaded.droppedSpawnId,
       });
     } catch (e) {
       // DES-34 failure mode: keep saved text intact, make unreadable copy, show recovery, DO NOT confirm startup.
       console.error('Boot into game failed', e);
-      preserveCurrentAsUnreadable();
+      keepUnreadable();
       $('#game').classList.add('hidden');
       showRecoveryBoot('unreadable', false);
     }

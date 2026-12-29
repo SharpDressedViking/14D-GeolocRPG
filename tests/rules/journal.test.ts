@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { deserialize, serialize } from '../../src/saves';
+import { exportText, readSave } from '../../src/saves';
+
+function deserialize(text: string) {
+  const res = readSave(text);
+  if (res.outcome !== 'ok') throw new Error(`readSave failed: ${res.outcome}`);
+  return res.state;
+}
+const serialize = (s: Parameters<typeof exportText>[0]) => exportText(s, null);
 import { newGame } from '../../src/state';
 import { processPosition } from '../../src/walk';
 import { enemiesDefeated, noteBattle, notePlace } from '../../src/journal';

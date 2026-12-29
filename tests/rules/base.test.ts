@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { atBase, BASE, BASE_REST, canPlaceBase, deposit, lastWeeklyReset, moveCost, nextWeeklyReset, placeBase, withdraw } from '../../src/base';
 import { GEAR_BAG_MAX } from '../../src/data/gear';
 import { restCost, restTiers } from '../../src/rest';
-import { deserialize, serialize } from '../../src/saves';
+import { exportText, readSave } from '../../src/saves';
+
+function deserialize(text: string) {
+  const res = readSave(text);
+  if (res.outcome !== 'ok') throw new Error(`readSave failed: ${res.outcome}`);
+  return res.state;
+}
+const serialize = (s: Parameters<typeof exportText>[0]) => exportText(s, null);
 import { newGame } from '../../src/state';
 import type { Gear } from '../../src/types';
 import { offset } from '../../src/util';

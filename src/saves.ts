@@ -64,7 +64,7 @@ export interface CopyInfo {
 }
 
 export type ReadSaveResult =
-  | { outcome: 'ok'; state: GameState; battleDropped: boolean }
+  | { outcome: 'ok'; state: GameState; battleDropped: boolean; droppedSpawnId: string | null }
   | { outcome: 'newer' | 'outdated' | 'unreadable' };
 
 export type LoadCurrentResult = ReadSaveResult | { outcome: 'none' };
@@ -73,7 +73,6 @@ let currentBuild = 'dev';
 let saveLocked = false;
 let migrationCopyPending = false;
 let unreadableCopyFailed = false;
-let lastDroppedSpawnId: string | null = null;
 
 const textEncoder = new TextEncoder();
 
@@ -88,6 +87,10 @@ function localDay(ms: number): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+function hasOwn(obj: object, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(obj, key);
 }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
@@ -122,21 +125,21 @@ function isValidCoord(v: unknown): v is { lat: number; lon: number } {
 function isValidGear(g: unknown): g is Gear {
   if (!isPlainObject(g)) return false;
   if (typeof g.uid !== 'string' || !g.uid) return false;
-  if (typeof g.base !== 'string' || !(g.base in ITEMS)) return false;
+  if (typeof g.base !== 'string' || !hasOwn(ITEMS, g.base)) return false;
   const itemKind = ITEMS[g.base].kind;
   if (itemKind !== 'weapon' && itemKind !== 'accessory') return false;
   if (typeof g.rarity !== 'string' || !RARITY_SET.has(g.rarity)) return false;
   if (typeof g.ilvl !== 'number' || !Number.isFinite(g.ilvl)) return false;
   if (!Array.isArray(g.affixes)) return false;
   for (const a of g.affixes) {
-    if (typeof a !== 'string' || !(a in AFFIXES)) return false;
+    if (typeof a !== 'string' || !hasOwn(AFFIXES, a)) return false;
   }
   return true;
 }
 
 function isValidPoi(p: unknown): p is Poi {
   if (!isPlainObject(p)) return false;
-  if (typeof p.type !== 'string' || !(p.type in PLACES)) return false;
+  if (typeof p.type !== 'string' || !hasOwn(PLACES, p.type)) return false;
   if (!isValidCoord(p)) return false;
   return true;
 }
@@ -145,8 +148,8 @@ function isValidQuest(q: unknown): q is Quest {
   if (!isPlainObject(q)) return false;
   if (typeof q.id !== 'string' || !q.id) return false;
   if (typeof q.kind !== 'string' || !QUEST_KINDS.has(q.kind)) return false;
-  if (q.enemyId !== undefined && (typeof q.enemyId !== 'string' || !(q.enemyId in ENEMIES))) return false;
-  if (q.placeType !== undefined && (typeof q.placeType !== 'string' || !(q.placeType in PLACES))) return false;
+  if (q.enemyId !== undefined && (typeof q.enemyId !== 'string' || !hasOwn(ENEMIES, q.enemyId))) return false;
+  if (q.placeType !== undefined && (typeof q.placeType !== 'string' || !hasOwn(PLACES, q.placeType))) return false;
   if (q.pickupPoi !== undefined && !isValidPoi(q.pickupPoi)) return false;
   if (q.dropPoi !== undefined && !isValidPoi(q.dropPoi)) return false;
   if (q.zonePoi !== undefined && !isValidPoi(q.zonePoi)) return false;
@@ -179,7 +182,7 @@ function isValidCharacterBase(c: unknown): c is Character {
 }
 
 function isKnownTalent(id: unknown): boolean {
-  return typeof id === 'string' && (id in TALENTS || id in ABILITIES);
+  return typeof id === 'string' && (hasOwn(TALENTS, id) || hasOwn(ABILITIES, id));
 }
 
 function stripUnknownTalents(c: Character): void {
@@ -395,12 +398,26 @@ function migrateData(data: Record<string, any>, now: number): { state: GameState
   return { state: s, fromVersion: v };
 }
 
+function sanitizeInventory(s: GameState): void {
+  if (isPlainObject(s.inventory)) {
+    const cleanInv: Record<string, number> = {};
+    for (const [id, qty] of Object.entries(s.inventory)) {
+      if (hasOwn(ITEMS, id) && typeof qty === 'number' && Number.isInteger(qty) && qty >= 1) {
+        cleanInv[id] = qty;
+      }
+    }
+    s.inventory = cleanInv;
+  } else {
+    s.inventory = {};
+  }
+}
+
 function validateAndSanitize(s: GameState, fromVersion: number): boolean {
   const checkTalentsStrict = fromVersion === SAVE_VERSION;
 
   const checkCharacter = (c: unknown): c is Character => {
     if (!isValidCharacterBase(c)) return false;
-    if (c.unique !== undefined && (typeof c.unique !== 'string' || !(c.unique in UNIQUES))) return false;
+    if (c.unique !== undefined && (typeof c.unique !== 'string' || !hasOwn(UNIQUES, c.unique))) return false;
     if (checkTalentsStrict && Array.isArray(c.talents)) {
       for (const t of c.talents) {
         if (!isKnownTalent(t)) return false;
@@ -420,13 +437,15 @@ function validateAndSanitize(s: GameState, fromVersion: number): boolean {
     charIds.add(c.id);
   }
 
-  // Tavern offer companions check
+  // Tavern offer companions check (DES-3: Character.id unique across the document)
   if (isPlainObject(s.tavernOffers)) {
     for (const o of Object.values(s.tavernOffers)) {
       if (!isPlainObject(o)) continue;
       if (Array.isArray(o.companions)) {
         for (const c of o.companions) {
           if (!checkCharacter(c)) return false;
+          if (charIds.has(c.id)) return false;
+          charIds.add(c.id);
         }
       }
       if (Array.isArray(o.quests)) {
@@ -502,17 +521,7 @@ function validateAndSanitize(s: GameState, fromVersion: number): boolean {
   }
 
   // Inventory (DES-50): drop unknown items or invalid quantities
-  if (isPlainObject(s.inventory)) {
-    const cleanInv: Record<string, number> = {};
-    for (const [id, qty] of Object.entries(s.inventory)) {
-      if (id in ITEMS && typeof qty === 'number' && Number.isInteger(qty) && qty >= 1) {
-        cleanInv[id] = qty;
-      }
-    }
-    s.inventory = cleanInv;
-  } else {
-    s.inventory = {};
-  }
+  sanitizeInventory(s);
 
   // Spawns (DES-50): drop invalid entries
   if (Array.isArray(s.spawns)) {
@@ -523,7 +532,7 @@ function validateAndSanitize(s: GameState, fromVersion: number): boolean {
         (e) =>
           isPlainObject(e) &&
           typeof e.id === 'string' &&
-          e.id in ENEMIES &&
+          hasOwn(ENEMIES, e.id) &&
           typeof e.level === 'number' &&
           Number.isFinite(e.level),
       );
@@ -539,7 +548,7 @@ function validateAndSanitize(s: GameState, fromVersion: number): boolean {
         isPlainObject(z) &&
         isValidCoord(z) &&
         typeof z.theme === 'string' &&
-        z.theme in ZONE_THEME_BY_KEY,
+        hasOwn(ZONE_THEME_BY_KEY, z.theme),
     );
   }
 
@@ -589,18 +598,37 @@ function readSaveInner(text: string, allowEnvelope: boolean, now: number): { res
     const restored = restoreBattle(state.battle, state, currentBuild);
     if (restored.dropped) {
       state.battle = null;
-      lastDroppedSpawnId = restored.spawnId ?? null;
-    } else {
-      lastDroppedSpawnId = null;
+      // DES-50: sanitize inventory after reverting to battle.before so invalid entries cannot sneak in (R2/R-4).
+      sanitizeInventory(state);
     }
 
     return {
-      result: { outcome: 'ok', state, battleDropped: restored.dropped },
+      result: {
+        outcome: 'ok',
+        state,
+        battleDropped: restored.dropped,
+        droppedSpawnId: restored.dropped ? (restored.spawnId ?? null) : null,
+      },
       fromVersion,
     };
   } catch {
     return { result: { outcome: 'unreadable' } };
   }
+}
+
+function formatSaveText(state: GameState, battle: Battle | null, now: number): string {
+  let savedBattle = null;
+  if (battle !== null && !battle.zone && (battle.phase === 'input' || battle.phase === 'auto')) {
+    const prevOrigin = state.battle?.origin ?? null;
+    const prevBefore = state.battle?.before ?? {
+      coins: state.coins,
+      inventory: { ...state.inventory },
+      gear: state.gear.map((g) => g.uid),
+      cur: Object.fromEntries(party(state).map((c) => [c.id, { ...c.cur }])),
+    };
+    savedBattle = toSavedBattle(battle, prevOrigin, prevBefore, currentBuild);
+  }
+  return JSON.stringify({ ...state, savedAt: now, battle: savedBattle });
 }
 
 // ---------- DES-31 public contract ----------
@@ -610,25 +638,6 @@ export function init(build: string): void {
   saveLocked = false;
   migrationCopyPending = false;
   unreadableCopyFailed = false;
-  lastDroppedSpawnId = null;
-}
-
-/** Returns and clears the `spawnId` of the last battle dropped during `loadCurrent()` (DES-34). */
-export function takeDroppedSpawnId(): string | null {
-  const id = lastDroppedSpawnId;
-  lastDroppedSpawnId = null;
-  return id;
-}
-
-/** Preserves the raw `urbanrpg.save` text in a DES-9 unreadable copy without altering the save (DES-34 failure mode). */
-export function preserveCurrentAsUnreadable(): boolean {
-  const raw = storage.get(SAVE_KEY);
-  if (raw === null) return false;
-  if (hasUnreadableCopyWithText(raw)) return true;
-  const now = Date.now();
-  const ok = writeVerifiedCopy(`${COPY_UNREADABLE_PREFIX}${now}`, 'unreadable', raw, now);
-  if (!ok) unreadableCopyFailed = true;
-  return ok;
 }
 
 export function stopWriting(): void {
@@ -647,7 +656,10 @@ export function loadCurrent(): LoadCurrentResult {
   const { result, fromVersion } = readSaveInner(raw, true, now);
 
   if (result.outcome === 'outdated') {
-    storage.set(SAVE_OLD_KEY, raw);
+    // R2/R-1 / DES-9: never remove urbanrpg.save if copying to save.old fails.
+    if (!freeSpaceAndRetry(() => storage.set(SAVE_OLD_KEY, raw))) {
+      return { outcome: 'outdated' };
+    }
     storage.remove(SAVE_KEY);
     return { outcome: 'outdated' };
   }
@@ -670,7 +682,7 @@ export function loadCurrent(): LoadCurrentResult {
 }
 
 export function writeCurrent(state: GameState, battle: Battle | null): boolean {
-  if (saveLocked) return false;
+  if (saveLocked || !storage.isReadable()) return false;
   const now = Date.now();
 
   if (migrationCopyPending) {
@@ -685,6 +697,7 @@ export function writeCurrent(state: GameState, battle: Battle | null): boolean {
 
   ensureDailyCopy(now);
 
+  const serialized = formatSaveText(state, battle, now);
   state.savedAt = now;
   if (battle !== null && !battle.zone && (battle.phase === 'input' || battle.phase === 'auto')) {
     const prevOrigin = state.battle?.origin ?? null;
@@ -699,11 +712,16 @@ export function writeCurrent(state: GameState, battle: Battle | null): boolean {
     state.battle = null;
   }
 
-  return writeRawSave(JSON.stringify(state));
+  return writeRawSave(serialized);
 }
 
 export function replaceCurrent(text: string, reason: 'import'): boolean {
-  if (saveLocked || unreadableCopyFailed) return false;
+  if (saveLocked || !storage.isReadable()) return false;
+  if (unreadableCopyFailed) {
+    // R2/R-8: retry the unreadable copy after space may have been freed.
+    if (!keepUnreadable()) return false;
+    unreadableCopyFailed = false;
+  }
   const res = readSave(text);
   if (res.outcome !== 'ok') return false;
 
@@ -725,7 +743,12 @@ export function replaceCurrent(text: string, reason: 'import'): boolean {
 }
 
 export function startNew(state: GameState): boolean {
-  if (saveLocked || unreadableCopyFailed) return false;
+  if (saveLocked || !storage.isReadable()) return false;
+  if (unreadableCopyFailed) {
+    // R2/R-8: retry the unreadable copy after space may have been freed.
+    if (!keepUnreadable()) return false;
+    unreadableCopyFailed = false;
+  }
   const now = Date.now();
   state.savedAt = now;
   state.battle = null;
@@ -736,7 +759,7 @@ export function startNew(state: GameState): boolean {
 }
 
 export function clearCurrent(): boolean {
-  if (saveLocked) return false;
+  if (saveLocked || !storage.isReadable()) return false;
   const now = Date.now();
   const existing = storage.get(SAVE_KEY);
   if (existing !== null) {
@@ -779,22 +802,39 @@ export function readCopy(key: string): string | null {
   return env ? env.text : null;
 }
 
-// ---------- legacy helpers kept for existing callers/tests ----------
-
-export class OutdatedSaveError extends Error {
-  constructor() {
-    super('This save is from before the progress reset. Start a new character.');
+/** Preserves the raw `urbanrpg.save` text in a DES-9 unreadable copy without altering the save. */
+export function keepUnreadable(): boolean {
+  if (!storage.isReadable()) return false;
+  const raw = storage.get(SAVE_KEY);
+  if (raw === null) return false;
+  if (hasUnreadableCopyWithText(raw)) {
+    unreadableCopyFailed = false;
+    return true;
   }
+  const now = Date.now();
+  const ok = writeVerifiedCopy(`${COPY_UNREADABLE_PREFIX}${now}`, 'unreadable', raw, now);
+  unreadableCopyFailed = !ok;
+  return ok;
 }
 
-export function serialize(s: GameState): string {
-  return JSON.stringify(s);
+/** Builds a DES-6 external copy envelope from the current `urbanrpg.save` text, or null if absent. */
+export function externalCopy(): CopyEnvelope | null {
+  const raw = storage.get(SAVE_KEY);
+  if (raw === null) return null;
+  const now = Date.now();
+  return {
+    format: 1,
+    reason: 'external',
+    seq: nextSeq(),
+    savedAt: now,
+    day: extractSavedDay(raw, now),
+    build: currentBuild,
+    hero: extractHero(raw),
+    text: raw,
+  };
 }
 
-export function deserialize(text: string): GameState {
-  const res = readSave(text);
-  if (res.outcome === 'ok') return res.state;
-  if (res.outcome === 'outdated') throw new OutdatedSaveError();
-  if (res.outcome === 'newer') throw new Error('Save is from a newer version.');
-  throw new Error('Not a valid save.');
+/** Returns the exact JSON text that `writeCurrent` would write, without mutating state or storage. */
+export function exportText(state: GameState, battle: Battle | null): string {
+  return formatSaveText(state, battle, Date.now());
 }

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { vi } from 'vitest';
-import { init, readSave, serialize } from '../../src/saves';
+import { init, readSave } from '../../src/saves';
 import { SAVE_VERSION } from '../../src/state';
 
 function makeMemoryStorage(): Storage {
@@ -63,7 +63,7 @@ describe('sample saves level 3 checks (DES-68)', () => {
       }
 
       // Rewrite and re-read yields the same document
-      const rewritten = serialize(res.state);
+      const rewritten = JSON.stringify(res.state);
       const reread = readSave(rewritten);
       expect(reread.outcome, `${path} reread`).toBe('ok');
       if (reread.outcome === 'ok') {

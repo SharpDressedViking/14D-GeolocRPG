@@ -1,14 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import v10Raw from '../saves/v10.json?raw';
+import * as savesMod from '../../src/saves';
 import {
   clearCurrent,
+  exportText,
+  externalCopy,
   init,
+  keepUnreadable,
   listCopies,
   loadCurrent,
   readCopy,
   readSave,
   replaceCurrent,
-  serialize,
   startNew,
   stopWriting,
   writeCurrent,
@@ -117,6 +120,62 @@ describe('saves contract (DES-31)', () => {
     expect(copies.some((c) => c.reason === 'newgame')).toBe(true);
     expect(readCopy(copies.find((c) => c.reason === 'newgame')!.key)).toContain('"Aldo"');
   });
+
+  it('exports the exact closed list of DES-31 functions and nothing else (R2/R-10)', () => {
+    const exported = Object.keys(savesMod).sort();
+    expect(exported).toEqual([
+      'clearCurrent',
+      'exportText',
+      'externalCopy',
+      'init',
+      'keepUnreadable',
+      'listCopies',
+      'loadCurrent',
+      'readCopy',
+      'readSave',
+      'replaceCurrent',
+      'startNew',
+      'stopWriting',
+      'writeCurrent',
+    ]);
+  });
+
+  it('externalCopy returns a DES-6 envelope with reason external or null when empty', () => {
+    expect(externalCopy()).toBeNull();
+    const s = newGame('Aldo', 'warrior');
+    expect(writeCurrent(s, null)).toBe(true);
+    const raw = localStorage.getItem('urbanrpg.save')!;
+    const env = externalCopy();
+    expect(env).not.toBeNull();
+    expect(env!.format).toBe(1);
+    expect(env!.reason).toBe('external');
+    expect(env!.seq).toBe(1);
+    expect(env!.build).toBe('build-a');
+    expect(env!.hero).toEqual({ name: 'Aldo', classId: 'warrior', level: s.player.level });
+    expect(env!.text).toBe(raw);
+  });
+
+  it('exportText produces the exact text writeCurrent would write without mutating state or storage', () => {
+    const s = newGame('Aldo', 'warrior');
+    const origSavedAt = s.savedAt;
+    const text = exportText(s, null);
+    expect(s.savedAt).toBe(origSavedAt);
+    expect(localStorage.getItem('urbanrpg.save')).toBeNull();
+    expect(writeCurrent(s, null)).toBe(true);
+    expect(localStorage.getItem('urbanrpg.save')).toBe(text);
+  });
+
+  it('keepUnreadable preserves raw save once and returns true if already copied', () => {
+    expect(keepUnreadable()).toBe(false);
+    const broken = '{broken';
+    localStorage.setItem('urbanrpg.save', broken);
+    expect(keepUnreadable()).toBe(true);
+    expect(keepUnreadable()).toBe(true);
+    const copies = listCopies().filter((c) => c.reason === 'unreadable');
+    expect(copies.length).toBe(1);
+    expect(readCopy(copies[0].key)).toBe(broken);
+    expect(localStorage.getItem('urbanrpg.save')).toBe(broken);
+  });
 });
 
 function collectCoords(value: unknown, path: string, out: { path: string; lat: number; lon: number }[] = []) {
@@ -178,7 +237,7 @@ describe('v10 sample save content and coordinates (DES-11, DES-68)', () => {
     const first = readSave(v10Raw);
     expect(first.outcome).toBe('ok');
     if (first.outcome !== 'ok') return;
-    const written = serialize(first.state);
+    const written = exportText(first.state, null);
     const second = readSave(written);
     expect(second.outcome).toBe('ok');
     if (second.outcome !== 'ok') return;

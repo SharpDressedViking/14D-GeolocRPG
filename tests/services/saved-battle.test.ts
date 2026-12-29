@@ -47,9 +47,16 @@ function makeSampleBattle(s = newGame('Aldo', 'warrior')): Battle {
 }
 
 describe('savedBattle (DES-2)', () => {
-  it('round-trips Battle -> SavedBattle -> Battle with identical fields', () => {
+  it('round-trips Battle -> SavedBattle -> Battle with identical fields including all optional DES-2 fields', () => {
     const s = newGame('Aldo', 'warrior');
-    const b = makeSampleBattle(s);
+    const b: Battle = {
+      ...makeSampleBattle(s),
+      story: true,
+      skip: 'p0',
+      extraTurn: 'e0',
+      enemyActed: true,
+      bonusTurn: 'p0',
+    };
     const before = captureBefore(s);
     const origin = { lat: 45.0, lon: 9.0 };
 
@@ -62,7 +69,8 @@ describe('savedBattle (DES-2)', () => {
     expect(sb.before).toEqual(before);
     expect(sb.origin).toEqual(origin);
 
-    const back = fromSavedBattle(sb, s);
+    const parsed = JSON.parse(JSON.stringify(sb));
+    const back = fromSavedBattle(parsed, s);
     expect(back.actor).toBe(b.actor);
     expect(back.time).toBe(b.time);
     expect(back.turnNo).toBe(b.turnNo);
@@ -72,6 +80,11 @@ describe('savedBattle (DES-2)', () => {
     expect(back.hostile).toBe(b.hostile);
     expect(back.phase).toBe(b.phase);
     expect(back.spawnId).toBe(b.spawnId);
+    expect(back.story).toBe(true);
+    expect(back.skip).toBe('p0');
+    expect(back.extraTurn).toBe('e0');
+    expect(back.enemyActed).toBe(true);
+    expect(back.bonusTurn).toBe('p0');
     expect(back.party[0].char).toBe(s.player);
     expect(back.enemies).toEqual(b.enemies);
   });
@@ -165,6 +178,33 @@ describe('savedBattle (DES-2)', () => {
     {
       const { s, sb } = makeStateAndSaved();
       sb.time = Number.NaN;
+      expect(restoreBattle(sb, s, 'b1').dropped).toBe(true);
+    }
+
+    // Non-finite number in JSON (null or missing hp / maxHp, R2/R-5)
+    {
+      const { s, sb } = makeStateAndSaved();
+      const nullHp = JSON.parse(JSON.stringify(sb));
+      nullHp.enemies[0].hp = null;
+      expect(restoreBattle(nullHp, s, 'b1').dropped).toBe(true);
+    }
+    {
+      const { s, sb } = makeStateAndSaved();
+      const missingHp = JSON.parse(JSON.stringify(sb));
+      delete missingHp.enemies[0].hp;
+      expect(restoreBattle(missingHp, s, 'b1').dropped).toBe(true);
+    }
+    {
+      const { s, sb } = makeStateAndSaved();
+      const nullMaxHp = JSON.parse(JSON.stringify(sb));
+      nullMaxHp.enemies[0].maxHp = null;
+      expect(restoreBattle(nullMaxHp, s, 'b1').dropped).toBe(true);
+    }
+
+    // Inherited property name as enemyId (R2/R-4)
+    {
+      const { s, sb } = makeStateAndSaved();
+      sb.enemies[0].enemyId = 'toString';
       expect(restoreBattle(sb, s, 'b1').dropped).toBe(true);
     }
 

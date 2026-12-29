@@ -316,4 +316,205 @@ describe('readSave (DES-7, DES-11, DES-50)', () => {
     expect(r10.state.tavernOffers.t1.companions[0].statPoints).toBe(10);
     expect(r10.state.tavernOffers.t1.companions[0].talentPoints).toBe(2);
   });
+
+  // R2/R-3: every remaining DES-50 row
+  it('DES-50: rejects invalid companion classId, reserve unknown talent, duplicate base.storage uid, invalid quest placeType/places, invalid campaign.place, invalid tavern offer, invalid zone coords', () => {
+    const base = makeValidDoc();
+
+    // Companion classId
+    const badCompClass = structuredClone(base);
+    badCompClass.companions.push({ ...structuredClone(base.player), id: 'c-bad', classId: 'ninja' as any });
+    expect(readSave(JSON.stringify(badCompClass)).outcome).toBe('unreadable');
+
+    // Reserve unknown talent (on v11)
+    const badReserveTalent = structuredClone(base);
+    badReserveTalent.reserve.push({ ...structuredClone(base.player), id: 'c-res', talents: ['noSuchTalent'] });
+    expect(readSave(JSON.stringify(badReserveTalent)).outcome).toBe('unreadable');
+
+    // Base storage duplicate uid (duplicate with another storage item)
+    const dupStorage = structuredClone(base);
+    dupStorage.base = {
+      lat: 45, lon: 9, setAt: Date.now(), movedAt: null,
+      storage: [
+        { uid: 'dup-st', base: 'broom', rarity: 'standard', ilvl: 1, affixes: [] },
+        { uid: 'dup-st', base: 'broom', rarity: 'standard', ilvl: 1, affixes: [] },
+      ],
+    };
+    expect(readSave(JSON.stringify(dupStorage)).outcome).toBe('unreadable');
+
+    // Quest placeType
+    const badQuestPlaceType = structuredClone(base);
+    badQuestPlaceType.quests.push({
+      id: 'q-pt', kind: 'delivery', placeType: 'casino' as any,
+      title: 'T', text: 'T', rewardCoins: 1, rewardXp: 1, done: false,
+    });
+    expect(readSave(JSON.stringify(badQuestPlaceType)).outcome).toBe('unreadable');
+
+    // Quest pickupPoi / dropPoi / zonePoi invalid coords
+    const badPickup = structuredClone(base);
+    badPickup.quests.push({
+      id: 'q-pick', kind: 'delivery',
+      pickupPoi: { id: 'p1', name: 'P', type: 'tavern', lat: 95, lon: 9 },
+      title: 'T', text: 'T', rewardCoins: 1, rewardXp: 1, done: false,
+    });
+    expect(readSave(JSON.stringify(badPickup)).outcome).toBe('unreadable');
+
+    const badDrop = structuredClone(base);
+    badDrop.quests.push({
+      id: 'q-drop', kind: 'delivery',
+      dropPoi: { id: 'p2', name: 'D', type: 'tavern', lat: 45, lon: 200 },
+      title: 'T', text: 'T', rewardCoins: 1, rewardXp: 1, done: false,
+    });
+    expect(readSave(JSON.stringify(badDrop)).outcome).toBe('unreadable');
+
+    const badZonePoi = structuredClone(base);
+    badZonePoi.quests.push({
+      id: 'q-zp', kind: 'zoneClearing',
+      zonePoi: { id: 'p3', name: 'Z', type: 'guild', lat: 91, lon: 9 },
+      title: 'T', text: 'T', rewardCoins: 1, rewardXp: 1, done: false,
+    });
+    expect(readSave(JSON.stringify(badZonePoi)).outcome).toBe('unreadable');
+
+    // Campaign place invalid coords
+    const badCampaignPlace = structuredClone(base);
+    badCampaignPlace.campaign.place = { id: 'cp', name: 'C', type: 'cafe', lat: 45, lon: -190 } as any;
+    expect(readSave(JSON.stringify(badCampaignPlace)).outcome).toBe('unreadable');
+
+    // Tavern offer invalid companion
+    const badOfferComp = structuredClone(base);
+    badOfferComp.tavernOffers = {
+      t1: {
+        expires: Date.now() + 60_000,
+        companions: [{ ...structuredClone(base.player), id: 'offer-1', classId: 'ninja' as any }],
+        quests: [],
+      },
+    };
+    expect(readSave(JSON.stringify(badOfferComp)).outcome).toBe('unreadable');
+
+    // Tavern offer invalid quest
+    const badOfferQuest = structuredClone(base);
+    badOfferQuest.tavernOffers = {
+      t1: {
+        expires: Date.now() + 60_000,
+        companions: [],
+        quests: [{ id: 'oq1', kind: 'nope' as any, title: 'T', text: 'T', rewardCoins: 1, rewardXp: 1, done: false }],
+      },
+    };
+    expect(readSave(JSON.stringify(badOfferQuest)).outcome).toBe('unreadable');
+
+    // Zone invalid coordinates dropped
+    const badZoneCoord = structuredClone(base);
+    badZoneCoord.zones.list = [
+      { id: 'z-ok', name: 'Ok', theme: 'park', lat: 45, lon: 9, found: false, wave: 0, cleared: false },
+      { id: 'z-bad-c', name: 'Bad', theme: 'park', lat: 45, lon: 185, found: false, wave: 0, cleared: false },
+    ];
+    const zRes = readSave(JSON.stringify(badZoneCoord));
+    expect(zRes.outcome).toBe('ok');
+    if (zRes.outcome === 'ok') {
+      expect(zRes.state.zones.list.map((z) => z.id)).toEqual(['z-ok']);
+    }
+  });
+
+  // R2/R-9: tavern offer companion with duplicate id
+  it('DES-3: rejects tavern offer companion whose id matches the player', () => {
+    const base = makeValidDoc();
+    base.tavernOffers = {
+      t1: {
+        expires: Date.now() + 60_000,
+        companions: [structuredClone(base.player)],
+        quests: [],
+      },
+    };
+    expect(readSave(JSON.stringify(base)).outcome).toBe('unreadable');
+  });
+
+  // R2/R-4: inherited property names (toString) must be rejected everywhere
+  it('DES-50: rejects inherited property names like toString in every lookup table', () => {
+    const base = makeValidDoc();
+
+    // Talent
+    const t = structuredClone(base);
+    t.player.talents = [...t.player.talents, 'toString'];
+    expect(readSave(JSON.stringify(t)).outcome).toBe('unreadable');
+
+    // Gear affix
+    const ga = structuredClone(base);
+    ga.gear.push({ uid: 'g-ts', base: 'broom', rarity: 'brand', ilvl: 1, affixes: ['toString' as any] });
+    expect(readSave(JSON.stringify(ga)).outcome).toBe('unreadable');
+
+    // Gear base
+    const gb = structuredClone(base);
+    gb.gear.push({ uid: 'g-ts2', base: 'toString', rarity: 'standard', ilvl: 1, affixes: [] });
+    expect(readSave(JSON.stringify(gb)).outcome).toBe('unreadable');
+
+    // Unique
+    const u = structuredClone(base);
+    u.companions.push({ ...structuredClone(base.player), id: 'c-ts', unique: 'toString' });
+    expect(readSave(JSON.stringify(u)).outcome).toBe('unreadable');
+
+    // Quest enemyId
+    const qe = structuredClone(base);
+    qe.quests.push({ id: 'q-ts', kind: 'pestControl', enemyId: 'toString', title: 'T', text: 'T', rewardCoins: 1, rewardXp: 1, done: false });
+    expect(readSave(JSON.stringify(qe)).outcome).toBe('unreadable');
+
+    // Quest placeType
+    const qp = structuredClone(base);
+    qp.quests.push({ id: 'q-ts2', kind: 'delivery', placeType: 'toString' as any, title: 'T', text: 'T', rewardCoins: 1, rewardXp: 1, done: false });
+    expect(readSave(JSON.stringify(qp)).outcome).toBe('unreadable');
+
+    // Spawn enemy id (dropped)
+    const sp = structuredClone(base);
+    sp.spawns = [{ id: 'sp-ts', lat: 45, lon: 9, enemies: [{ id: 'toString', level: 1 }], expires: Date.now() + 1000 }];
+    const spRes = readSave(JSON.stringify(sp));
+    expect(spRes.outcome).toBe('ok');
+    if (spRes.outcome === 'ok') expect(spRes.state.spawns).toEqual([]);
+
+    // Zone theme (dropped)
+    const z = structuredClone(base);
+    z.zones.list = [{ id: 'z-ts', name: 'Z', theme: 'toString', lat: 45, lon: 9, found: false, wave: 0, cleared: false }];
+    const zRes = readSave(JSON.stringify(z));
+    expect(zRes.outcome).toBe('ok');
+    if (zRes.outcome === 'ok') expect(zRes.state.zones.list).toEqual([]);
+
+    // Inventory item (dropped)
+    const inv = structuredClone(base);
+    inv.inventory = { espresso: 1, toString: 3 };
+    const invRes = readSave(JSON.stringify(inv));
+    expect(invRes.outcome).toBe('ok');
+    if (invRes.outcome === 'ok') expect(invRes.state.inventory).toEqual({ espresso: 1 });
+  });
+
+  // R2/R-4: battle.before.inventory sanitized after dropping battle
+  it('DES-50: sanitizes before.inventory when a battle is dropped and returns droppedSpawnId', () => {
+    const base = makeValidDoc();
+    base.coins = 5;
+    base.battle = {
+      build: 'wrong-build',
+      origin: null,
+      party: [{ key: 'p0', side: 'party', name: 'Aldo', icon: '⚔️', level: 1, charId: base.player.id, hp: 0, maxHp: 0, statuses: {}, next: 100 }],
+      enemies: [{ key: 'e0', side: 'enemy', name: 'Pigeon', icon: '🐦', level: 1, enemyId: 'pigeon', hp: 20, maxHp: 20, statuses: {}, next: 120 }],
+      actor: 'p0',
+      time: 100,
+      turnNo: 1,
+      round: 1,
+      log: [],
+      boss: false,
+      hostile: false,
+      phase: 'input',
+      spawnId: 'sp-dropped',
+      before: {
+        coins: 42,
+        inventory: { espresso: 2, unknownItem: 5, croissant: 0, water: 1.5, toString: 1 },
+        gear: [],
+        cur: { [base.player.id]: { ...base.player.cur } },
+      },
+    };
+    const res = readSave(JSON.stringify(base));
+    expect(res.outcome).toBe('ok');
+    if (res.outcome !== 'ok') return;
+    expect(res.battleDropped).toBe(true);
+    expect(res.droppedSpawnId).toBe('sp-dropped');
+    expect(res.state.coins).toBe(42);
+    expect(res.state.inventory).toEqual({ espresso: 2 });
+  });
 });
