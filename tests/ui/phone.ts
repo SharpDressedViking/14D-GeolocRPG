@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { BrowserContext, Page, Route } from '@playwright/test';
+import { test, type BrowserContext, type Page, type Route } from '@playwright/test';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = join(HERE, 'data');
@@ -53,6 +53,8 @@ export interface PhoneOptions {
   backupPermission?: 'granted' | 'prompt' | 'denied';
   gpsPermission?: 'granted' | 'prompt' | 'denied';
   allow?: PhoneAllow;
+  /** Automatically call assertClean() in test.afterEach (DES-66). Default: true. */
+  autoAssert?: boolean;
 }
 
 export interface PhoneFix {
@@ -78,14 +80,66 @@ export interface Phone {
   assertClean(allow?: PhoneAllow): void;
 }
 
+const ALLOWED_PLUGINS: Record<string, string[]> = {
+  Geolocation: ['checkPermissions', 'requestPermissions', 'watchPosition', 'clearWatch', 'getCurrentPosition', 'getLocationButtonState', 'addListener', 'removeListener'],
+  App: ['addListener', 'removeListener', 'removeAllListeners'],
+  CapacitorUpdater: ['notifyAppReady', 'current', 'download', 'next', 'set', 'list', 'delete', 'addListener', 'removeListener'],
+  BackupFile: ['status', 'requestPermission', 'write', 'addListener', 'removeListener'],
+};
+
+// Full method surfaces of the real plugins so @capacitor/core forwards even
+// disallowed calls (e.g. CapacitorUpdater.reset()) through the bridge check.
+const PLUGIN_HEADER_METHODS: Record<string, string[]> = {
+  Geolocation: [
+    'getCurrentPosition', 'watchPosition', 'clearWatch', 'checkPermissions',
+    'requestPermissions', 'getLocationButtonState', 'addListener', 'removeListener', 'removeAllListeners',
+  ],
+  App: [
+    'exitApp', 'getInfo', 'getState', 'getLaunchUrl', 'minimizeApp', 'getAppLanguage',
+    'toggleBackButtonHandler', 'toggleEdgeGestureHandler', 'addListener', 'removeListener', 'removeAllListeners',
+  ],
+  CapacitorUpdater: [
+    'notifyAppReady', 'setUpdateUrl', 'setStatsUrl', 'setChannelUrl', 'download', 'next', 'set',
+    'startPreviewSession', 'listPreviews', 'setPreview', 'resetPreview', 'deletePreview',
+    'checkPreviewUpdate', 'updatePreview', 'delete', 'setBundleError', 'list', 'reset', 'current',
+    'reload', 'setMultiDelay', 'cancelDelay', 'triggerUpdateCheck', 'getLatest',
+    'getMissingBundleFiles', 'getBundleDownloadSize', 'setChannel', 'unsetChannel', 'getChannel',
+    'listChannels', 'setCustomId', 'getBuiltinVersion', 'getDeviceId', 'getPluginVersion',
+    'isAutoUpdateEnabled', 'removeAllListeners', 'addListener', 'removeListener',
+    'isAutoUpdateAvailable', 'getNextBundle', 'getFailedUpdate', 'setShakeMenu',
+    'isShakeMenuEnabled', 'setShakeChannelSelector', 'isShakeChannelSelectorEnabled',
+    'getAppId', 'setAppId', 'getAppUpdateInfo', 'openAppStore', 'performImmediateUpdate',
+    'startFlexibleUpdate', 'completeFlexibleUpdate',
+  ],
+  BackupFile: ['status', 'requestPermission', 'write', 'addListener', 'removeListener'],
+};
+
+interface TrackedPhone {
+  phone: Phone;
+  allowOverride?: PhoneAllow;
+}
+
+const activePhones: TrackedPhone[] = [];
+
+test.afterEach(() => {
+  const batch = activePhones.splice(0, activePhones.length);
+  const errors: string[] = [];
+  for (const item of batch) {
+    try {
+      item.phone.assertClean(item.allowOverride);
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : String(err));
+    }
+  }
+  if (errors.length > 0) {
+    throw new Error(errors.join('\n\n'));
+  }
+});
+
 function buildInitScript(backupPerm: string, gpsPerm: string): string {
   return `(() => {
-    const ALLOWED = {
-      Geolocation: ['checkPermissions', 'requestPermissions', 'watchPosition', 'clearWatch', 'getCurrentPosition', 'addListener', 'removeListener'],
-      App: ['addListener', 'removeListener', 'removeAllListeners'],
-      CapacitorUpdater: ['notifyAppReady', 'getCurrentBundle', 'download', 'next', 'set', 'list', 'delete', 'addListener', 'removeListener'],
-      BackupFile: ['status', 'requestPermission', 'write', 'addListener', 'removeListener'],
-    };
+    const ALLOWED = ${JSON.stringify(ALLOWED_PLUGINS)};
+    const HEADER_METHODS = ${JSON.stringify(PLUGIN_HEADER_METHODS)};
 
     const calls = [];
     const badNative = [];
@@ -167,9 +221,13 @@ function buildInitScript(backupPerm: string, gpsPerm: string): string {
               reply(callbackId, pluginId, methodName, false, { message: 'Position unavailable', code: 2 });
               return;
             }
+            if (methodName === 'getLocationButtonState') {
+              reply(callbackId, pluginId, methodName, true, { state: 'unavailable' });
+              return;
+            }
           }
 
-          if (pluginId === 'App') {
+          if (pluginId === 'App' && ALLOWED.App.includes(methodName)) {
             if (methodName === 'addListener') {
               const evName = options && options.eventName;
               if (evName) {
@@ -182,13 +240,13 @@ function buildInitScript(backupPerm: string, gpsPerm: string): string {
             return;
           }
 
-          if (pluginId === 'CapacitorUpdater') {
+          if (pluginId === 'CapacitorUpdater' && ALLOWED.CapacitorUpdater.includes(methodName)) {
             if (methodName === 'notifyAppReady') {
               reply(callbackId, pluginId, methodName, true, { bundle: { id: 'builtin', version: 'builtin', status: 'success' } });
               return;
             }
-            if (methodName === 'getCurrentBundle') {
-              reply(callbackId, pluginId, methodName, true, { id: 'builtin', version: 'builtin', status: 'success' });
+            if (methodName === 'current') {
+              reply(callbackId, pluginId, methodName, true, { bundle: { id: 'builtin', version: 'builtin', status: 'success' }, native: 'builtin' });
               return;
             }
             if (methodName === 'list') {
@@ -199,7 +257,7 @@ function buildInitScript(backupPerm: string, gpsPerm: string): string {
             return;
           }
 
-          if (pluginId === 'BackupFile') {
+          if (pluginId === 'BackupFile' && ALLOWED.BackupFile.includes(methodName)) {
             if (methodName === 'status') {
               reply(callbackId, pluginId, methodName, true, { permission: backupPermission });
               return;
@@ -244,10 +302,10 @@ function buildInitScript(backupPerm: string, gpsPerm: string): string {
 
     const cap = window.Capacitor || {};
     cap.PluginHeaders = cap.PluginHeaders || [
-      { name: 'Geolocation', methods: ALLOWED.Geolocation.map((name) => ({ name, rtype: name === 'watchPosition' || name === 'addListener' ? 'callback' : 'promise' })) },
-      { name: 'App', methods: ALLOWED.App.map((name) => ({ name, rtype: name === 'addListener' ? 'callback' : 'promise' })) },
-      { name: 'CapacitorUpdater', methods: ALLOWED.CapacitorUpdater.map((name) => ({ name, rtype: name === 'addListener' ? 'callback' : 'promise' })) },
-      { name: 'BackupFile', methods: ALLOWED.BackupFile.map((name) => ({ name, rtype: name === 'addListener' ? 'callback' : 'promise' })) },
+      { name: 'Geolocation', methods: HEADER_METHODS.Geolocation.map((name) => ({ name, rtype: name === 'watchPosition' || name === 'addListener' ? 'callback' : 'promise' })) },
+      { name: 'App', methods: HEADER_METHODS.App.map((name) => ({ name, rtype: name === 'addListener' ? 'callback' : 'promise' })) },
+      { name: 'CapacitorUpdater', methods: HEADER_METHODS.CapacitorUpdater.map((name) => ({ name, rtype: name === 'addListener' ? 'callback' : 'promise' })) },
+      { name: 'BackupFile', methods: HEADER_METHODS.BackupFile.map((name) => ({ name, rtype: name === 'addListener' ? 'callback' : 'promise' })) },
     ];
     cap.getPlatform = () => 'android';
     cap.isNativePlatform = () => true;
@@ -327,7 +385,8 @@ export async function createPhone(context: BrowserContext, opts: PhoneOptions = 
     if (OVERPASS_HOSTS.has(host)) {
       const postData = req.postData();
       externalRequests.push({ url: rawUrl, host, method: req.method(), postData });
-      const isRoad = (postData ?? '').includes('highway');
+      // Road queries use way["highway"...] (roads.ts); place/story queries also contain node["highway"="bus_stop"] (pois.ts).
+      const isRoad = (postData ?? '').includes('way["highway"');
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -367,13 +426,7 @@ export async function createPhone(context: BrowserContext, opts: PhoneOptions = 
     }
     await page.exposeFunction('__phoneOnNativeCall', (call: NativeCall) => {
       nativeCalls.push(call);
-      const allowedPlugins: Record<string, string[]> = {
-        Geolocation: ['checkPermissions', 'requestPermissions', 'watchPosition', 'clearWatch', 'getCurrentPosition', 'addListener', 'removeListener'],
-        App: ['addListener', 'removeListener', 'removeAllListeners'],
-        CapacitorUpdater: ['notifyAppReady', 'getCurrentBundle', 'download', 'next', 'set', 'list', 'delete', 'addListener', 'removeListener'],
-        BackupFile: ['status', 'requestPermission', 'write', 'addListener', 'removeListener'],
-      };
-      if (!allowedPlugins[call.plugin]?.includes(call.method)) {
+      if (!ALLOWED_PLUGINS[call.plugin]?.includes(call.method)) {
         badNative.push(`${call.plugin}.${call.method}`);
       }
     }).catch(() => {});
@@ -416,15 +469,22 @@ export async function createPhone(context: BrowserContext, opts: PhoneOptions = 
       }, hidden);
     },
     async reopen(reopenOpts?: { clockIso?: string }) {
-      // Close WITHOUT firing visibilitychange / pagehide / beforeunload (DES-66)
-      await currentPage.close({ runBeforeUnload: false });
+      // Force-kill the renderer process WITHOUT firing visibilitychange / pagehide / beforeunload (DES-66)
+      const oldPage = currentPage;
+      const cdp = await context.newCDPSession(oldPage);
+      void cdp.send('Page.crash').catch(() => {});
+      await new Promise((r) => setTimeout(r, 250));
       currentPage = await context.newPage();
+      await oldPage.close({ runBeforeUnload: false }).catch(() => {});
       await bindPage(currentPage, reopenOpts?.clockIso ?? opts.clockIso);
       await currentPage.goto('/');
       return currentPage;
     },
     assertClean(allowOverride?: PhoneAllow) {
-      const allow = { ...defaultAllow, ...allowOverride };
+      if (allowOverride && tracked) {
+        tracked.allowOverride = { ...tracked.allowOverride, ...allowOverride };
+      }
+      const allow = { ...defaultAllow, ...tracked?.allowOverride, ...allowOverride };
       const problems: string[] = [];
       if (!allow.pageErrors && pageErrors.length) problems.push(`pageErrors: ${pageErrors.join('; ')}`);
       if (!allow.consoleErrors && consoleErrors.length) problems.push(`consoleErrors: ${consoleErrors.join('; ')}`);
@@ -436,6 +496,12 @@ export async function createPhone(context: BrowserContext, opts: PhoneOptions = 
       }
     },
   };
+
+  let tracked: TrackedPhone | undefined;
+  if (opts.autoAssert !== false) {
+    tracked = { phone };
+    activePhones.push(tracked);
+  }
 
   return phone;
 }

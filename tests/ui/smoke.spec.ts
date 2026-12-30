@@ -17,6 +17,9 @@ test('dist opens as Android app, creates character, receives GPS fix, and shows 
   await expect(phone.page.locator('#game')).toBeVisible();
   await phone.sendPosition({ lat: 45.0, lon: 9.0, accuracy: 5 });
 
+  // Verify the position actually arrived in the game
+  await expect.poll(() => phone.page.evaluate(() => (window as any).app?.pos)).toMatchObject({ lat: 45.0, lon: 9.0 });
+
   // Verify HUD reflects the created hero and map shows OSM attribution
   await expect(phone.page.locator('#hud')).toContainText('Tester');
   const attribution = phone.page.locator('.leaflet-control-attribution');
