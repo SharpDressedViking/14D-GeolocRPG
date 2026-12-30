@@ -395,7 +395,17 @@ public class BackupFilePlugin extends Plugin {
         return new File(downloads, FOLDER_NAME);
     }
 
+    @FunctionalInterface
+    interface FileInputOpener {
+        InputStream open(File file) throws IOException;
+    }
+
     private static String writeDirectFile(Context context, String name, String text, String install, int keep)
+        throws BackupException {
+        return writeDirectFile(context, name, text, install, keep, FileInputStream::new);
+    }
+
+    static String writeDirectFile(Context context, String name, String text, String install, int keep, FileInputOpener opener)
         throws BackupException {
         if (!hasLegacyWritePermission(context)) {
             throw new BackupException("permission", "WRITE_EXTERNAL_STORAGE permission denied");
@@ -425,7 +435,10 @@ public class BackupFilePlugin extends Plugin {
 
             // Re-read and verify exact equality before pruning older files.
             String readBack;
-            try (FileInputStream fis = new FileInputStream(target)) {
+            try (InputStream fis = opener.open(target)) {
+                if (fis == null) {
+                    throw new BackupException("io", "Failed to re-read backup file");
+                }
                 readBack = readAllUtf8(fis);
             }
             if (!text.equals(readBack)) {

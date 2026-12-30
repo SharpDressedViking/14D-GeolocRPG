@@ -20,20 +20,20 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /**
- * Verifies DES-72 permission-denied row on API 26 (revokes WRITE_EXTERNAL_STORAGE itself).
+ * Verifies DES-72 permission-denied row on API 26.
+ * Must run first on a freshly installed app without revoking permissions (FIND-127, DES-72).
  */
 @RunWith(AndroidJUnit4.class)
 public class BackupFilePermissionDeniedTest {
 
     @Test
-    public void permissionDeniedThrowsPermissionAndWritesNoFile() throws IOException {
+    public void permissionDeniedThrowsPermissionAndWritesNoFile() {
         assumeTrue("API 26–28 only", Build.VERSION.SDK_INT <= Build.VERSION_CODES.P);
         Context context = ApplicationProvider.getApplicationContext();
-        BackupFilePluginTest.runShellCommand(
-            "pm revoke " + context.getPackageName() + " " + Manifest.permission.WRITE_EXTERNAL_STORAGE
-        );
-        int state = ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE);
-        assertNotEquals("WRITE_EXTERNAL_STORAGE must be revoked before testing denial", PackageManager.PERMISSION_GRANTED, state);
+        int writeState = ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE);
+        int readState = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE);
+        assertNotEquals("WRITE_EXTERNAL_STORAGE must not be granted before testing denial", PackageManager.PERMISSION_GRANTED, writeState);
+        assertNotEquals("READ_EXTERNAL_STORAGE must not be granted before testing denial", PackageManager.PERMISSION_GRANTED, readState);
 
         String install = "deny26";
         String name = "urban-quest-2026-06-25-" + install + ".json";

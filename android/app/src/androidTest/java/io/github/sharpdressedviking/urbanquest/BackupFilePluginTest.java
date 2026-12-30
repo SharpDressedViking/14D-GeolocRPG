@@ -67,10 +67,13 @@ public class BackupFilePluginTest {
         installOther = "t" + (Build.VERSION.SDK_INT) + "oth";
 
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
-            // Grant ONLY WRITE_EXTERNAL_STORAGE (never READ_EXTERNAL_STORAGE) — R3/R-5, R10/R-3.
+            // Grant both WRITE_EXTERNAL_STORAGE and READ_EXTERNAL_STORAGE (state left by "Allow" on API 26-28, DES-30/DES-72).
             runShellCommand("pm grant " + context.getPackageName() + " " + Manifest.permission.WRITE_EXTERNAL_STORAGE);
-            int state = context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE);
-            assertEquals("WRITE_EXTERNAL_STORAGE must be granted on API 26-28", PackageManager.PERMISSION_GRANTED, state);
+            runShellCommand("pm grant " + context.getPackageName() + " " + Manifest.permission.READ_EXTERNAL_STORAGE);
+            int writeState = context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE);
+            int readState = context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE);
+            assertEquals("WRITE_EXTERNAL_STORAGE must be granted on API 26-28", PackageManager.PERMISSION_GRANTED, writeState);
+            assertEquals("READ_EXTERNAL_STORAGE must be granted on API 26-28", PackageManager.PERMISSION_GRANTED, readState);
         }
 
         cleanupInstall(installMain);
@@ -159,7 +162,8 @@ public class BackupFilePluginTest {
 
     @Test
     public void registeredPluginWritesAndRejectsWithErrorCode() throws Exception {
-        // Launch real MainActivity and verify BackupFile is registered before super.onCreate (R3/R-7).
+        assumeTrue("API 29+ only", Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q);
+        // Launch real MainActivity and verify BackupFile is registered before super.onCreate (R3/R-7, FIND-128).
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             AtomicReference<BackupFilePlugin> pluginRef = new AtomicReference<>();
             AtomicReference<Bridge> bridgeRef = new AtomicReference<>();
@@ -344,6 +348,42 @@ public class BackupFilePluginTest {
                 installMain,
                 3,
                 (r, u) -> new java.io.ByteArrayInputStream("CORRUPTED".getBytes(StandardCharsets.UTF_8))
+            );
+            fail("Expected BackupException with code 'io' on re-read mismatch");
+        } catch (BackupFilePlugin.BackupException e) {
+            assertEquals("io", e.code);
+        }
+
+        // Older 3 files MUST still exist because pruning must not run when re-read fails (R3/R-7).
+        List<String> after = listBackupNames(installMain);
+        assertTrue(after.contains("urban-quest-2026-06-11-" + installMain + ".json"));
+        assertTrue(after.contains("urban-quest-2026-06-12-" + installMain + ".json"));
+        assertTrue(after.contains("urban-quest-2026-06-13-" + installMain + ".json"));
+    }
+
+    @Test
+    public void rereadMismatchThrowsIoAndDoesNotPruneOlderFilesOnLegacyAndroid() throws Exception {
+        assumeTrue("API 26–28 only", Build.VERSION.SDK_INT <= Build.VERSION_CODES.P);
+        String[] oldDays = { "2026-06-11", "2026-06-12", "2026-06-13" };
+        for (String day : oldDays) {
+            BackupFilePlugin.writeToStorage(
+                context,
+                "urban-quest-" + day + "-" + installMain + ".json",
+                "{\"day\":\"" + day + "\"}",
+                installMain,
+                3
+            );
+        }
+        assertEquals(3, listBackupNames(installMain).size());
+
+        try {
+            BackupFilePlugin.writeDirectFile(
+                context,
+                "urban-quest-2026-06-14-" + installMain + ".json",
+                "{\"day\":\"2026-06-14\"}",
+                installMain,
+                3,
+                f -> new java.io.ByteArrayInputStream("CORRUPTED".getBytes(StandardCharsets.UTF_8))
             );
             fail("Expected BackupException with code 'io' on re-read mismatch");
         } catch (BackupFilePlugin.BackupException e) {
