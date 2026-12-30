@@ -148,6 +148,18 @@ const CASES = [
     'index.html': '<!doctype html><html><body><div id="old-webview"></div><script>if (ver < 87) { window.oldWebView = true; }</script></body></html>\n',
     'vite.config.ts': "export default { build: { target: 'es2020' } };\n",
   }],
+
+  // DES-21 Proprietà dello stato (R5/R-3)
+  ['DES-21', 'alias write to campaign', { 'src/walk.ts': 'export const f = (s: any) => { const c = s.campaign; c.step = 3; };\n' }],
+  ['DES-21', 'destructuring write to campaign', { 'src/walk.ts': 'export const f = (s: any) => { const { campaign } = s; campaign.step = 3; };\n' }],
+  ['DES-21', 'array push on campaign.visited', { 'src/walk.ts': "export const f = (s: any) => { s.campaign.visited.push('guild'); };\n" }],
+  ['DES-21', 'Object.assign on campaign', { 'src/walk.ts': 'export const f = (s: any) => { Object.assign(s.campaign, { step: 3 }); };\n' }],
+  ['DES-21', 'computed key on campaign', { 'src/walk.ts': "export const f = (s: any) => { s.campaign['step'] = 3; };\n" }],
+  ['DES-21', 'callback alias on tutorial', { 'src/walk.ts': 'export const f = (s: any) => { [s.tutorial].forEach((t) => { t.done = true; }); };\n' }],
+  ['DES-21', 'write in ui/journal.ts', { 'src/ui/journal.ts': 'export const f = (s: any) => { s.journal.finds = 0; };\n' }],
+  ['DES-21', 'write in ui/guide.ts', { 'src/ui/guide.ts': 'export const f = (s: any) => { s.tutorial.done = true; };\n' }],
+  ['DES-21', 'write in data/campaign.ts', { 'src/data/campaign.ts': 'export const f = (s: any) => { s.campaign.step = 3; };\n' }],
+  ['DES-21', 'journal.ts writing s.campaign', { 'src/journal.ts': 'export const f = (s: any) => { s.campaign.step = 3; };\n' }],
 ];
 
 for (const [rule, name, files, initGit] of CASES) {

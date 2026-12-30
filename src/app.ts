@@ -90,6 +90,7 @@ export class App {
   /** False when the phone reports no connection: the game keeps going on cached data. */
   online = isOnline();
   private poiCenter: { lat: number; lon: number } | null = null;
+  private loadingFarShops = false;
   private storyPois: Poi[] = [];
   private storyStatus: 'idle' | 'loading' | 'ok' | 'stale' | 'error' = 'idle';
   private storyCenter: { lat: number; lon: number } | null = null;
@@ -338,6 +339,8 @@ export class App {
         if (this.poiStatus === 'loading' || this.poiStatus === 'error' || this.poiStatus === 'stale') {
           this.poiStatus = 'idle';
           this.ensurePois();
+        } else if (this.poiStatus === 'ok' && !cacheFar()) {
+          this.retryFarShops();
         }
         const step = currentStep(this.s);
         if (this.s.campaign.started && step?.place && !this.s.campaign.place && this.storyStatus === 'loading') {
@@ -424,6 +427,14 @@ export class App {
     this.updateWorld();
   }
 
+  /** Dedicated story-place context around Base for campaign calls (DES-26, INV-13). */
+  storyCtx(): { pos: { lat: number; lon: number } | null; pois: Poi[]; poisReady: boolean } {
+    const centre = storyCentre(this.s, this.pos);
+    const sameCentre = !!centre && !!this.storyCenter && distance(this.storyCenter, centre) <= 50;
+    const ready = sameCentre && (this.storyStatus === 'ok' || this.storyStatus === 'stale');
+    return { pos: this.pos, pois: ready ? this.storyPois : [], poisReady: ready };
+  }
+
   /** Called right after Base is set or moved and written: restarts story place search around new Base (DES-42). */
   onBaseMoved(): void {
     this.storySeq++;
@@ -433,19 +444,46 @@ export class App {
     const step = currentStep(this.s);
     if (this.s.campaign.started && step?.place && !this.s.campaign.place && !this.pageHidden) {
       this.ensureStoryPois();
-      const st: string = this.storyStatus;
-      const storyReady = st === 'ok' || st === 'stale';
-      if (ensurePlace(this.s, this.pos, this.storyPois, storyReady)) {
+      const ctx = this.storyCtx();
+      if (ensurePlace(this.s, ctx.pos, ctx.pois, ctx.poisReady)) {
         this.storyPlaceMoved();
       }
     }
+  }
+
+  private retryFarShops(): void {
+    if (this.loadingFarShops || cacheFar() || !this.online || this.pageHidden || retryIn('places') > 0) return;
+    if (!this.pos || !this.poiCenter || distance(this.poiCenter, this.pos) >= REFETCH_DISTANCE) return;
+    const farSeq = this.poiSeq;
+    const farCenter = this.poiCenter;
+    const nearSnapshot = this.pois;
+    this.loadingFarShops = true;
+    fetchFarShops(farCenter)
+      .then((updated) => {
+        // DES-48: apply only if still current and nearby places didn't change meanwhile.
+        if (!updated || farSeq !== this.poiSeq || this.pois !== nearSnapshot || !this.pos || distance(this.pos, farCenter) > 250) return;
+        this.pois = updated;
+        if (!this.battle && !this.pageHidden) {
+          this.inRange.clear();
+          this.updateRange();
+          this.updateWorld();
+        }
+        this.renderPois();
+        this.renderHud();
+      })
+      .finally(() => {
+        this.loadingFarShops = false;
+      });
   }
 
   ensurePois(force = false): void {
     if (!this.pos || this.pageHidden) return;
     if (this.poiStatus === 'fake' && !force) return;
     if (this.poiStatus === 'loading' && this.poiCenter && distance(this.poiCenter, this.pos) < REFETCH_DISTANCE) return;
-    if (!force && this.poiStatus === 'ok' && this.poiCenter && distance(this.poiCenter, this.pos) < REFETCH_DISTANCE) return;
+    if (!force && this.poiStatus === 'ok' && this.poiCenter && distance(this.poiCenter, this.pos) < REFETCH_DISTANCE) {
+      if (!cacheFar()) this.retryFarShops();
+      return;
+    }
     const at = { lat: this.pos.lat, lon: this.pos.lon };
     const cached = force ? null : cachedPois(at);
     if (cached) {
@@ -453,23 +491,7 @@ export class App {
       this.poiStatus = 'ok';
       this.poiCenter = cacheCenter() ?? at;
       this.renderPois();
-      if (!cacheFar() && this.online && retryIn('places') === 0) {
-        const farSeq = this.poiSeq;
-        const farCenter = this.poiCenter;
-        const nearSnapshot = this.pois;
-        fetchFarShops(farCenter).then((updated) => {
-          // DES-48: apply only if still current and nearby places didn't change meanwhile.
-          if (!updated || farSeq !== this.poiSeq || this.pois !== nearSnapshot || !this.pos || distance(this.pos, farCenter) > 250) return;
-          this.pois = updated;
-          if (!this.battle && !this.pageHidden) {
-            this.inRange.clear();
-            this.updateRange();
-            this.updateWorld();
-          }
-          this.renderPois();
-          this.renderHud();
-        });
-      }
+      this.retryFarShops();
       return;
     }
     // No connection: use the last known places, try again when the connection is back.
@@ -544,7 +566,7 @@ export class App {
   }
 
   /** Dedicated Overpass search for story places around the Base (DES-26, INV-13). */
-  private ensureStoryPois(): void {
+  ensureStoryPois(): void {
     if (this.pageHidden) return;
     const centre = storyCentre(this.s, this.pos);
     if (!centre) return;
@@ -555,6 +577,7 @@ export class App {
       this.storyPois = cached;
       this.storyStatus = 'ok';
       this.storyCenter = centre;
+      if (ensurePlace(this.s, this.pos, this.storyPois, true)) this.storyPlaceMoved();
       return;
     }
     if (!this.online || retryIn('places') > 0) {
@@ -606,10 +629,15 @@ export class App {
     if (this.online === on) return;
     this.online = on;
     // DES-47: never start requests while the page is hidden; only update the indicator.
-    if (on && !this.pageHidden && (this.poiStatus === 'stale' || this.poiStatus === 'error')) {
-      // Being offline is not the servers' fault: don't make the player wait out the backoff.
-      resetRetry('places');
-      this.ensurePois();
+    if (on && !this.pageHidden) {
+      if (this.poiStatus === 'stale' || this.poiStatus === 'error') {
+        // Being offline is not the servers' fault: don't make the player wait out the backoff.
+        resetRetry('places');
+        this.ensurePois();
+      } else if (this.poiStatus === 'ok' && !cacheFar()) {
+        resetRetry('places');
+        this.retryFarShops();
+      }
     }
     this.renderHud();
   }
@@ -685,6 +713,7 @@ export class App {
   updateWorld(): void {
     if (!this.pos || this.battle || this.posStale) return;
     ensureRoads(this.pos, this.online, Date.now(), () => this.onRoadsLoaded());
+    if (this.poiStatus === 'ok' && !cacheFar()) this.retryFarShops();
     const moved = wanderSpawns(this.s, this.pos, Date.now(), this.pageHidden);
     const spawnsChanged = updateSpawns(this.s, this.pos) || moved;
     const near = new Set(this.s.spawns.filter((sp) => distance(this.pos!, sp) <= SPAWN.tapRange).map((sp) => sp.id));
@@ -710,8 +739,8 @@ export class App {
     if (this.s.campaign.started && step?.place && !this.s.campaign.place) {
       this.ensureStoryPois();
     }
-    const storyReady = this.storyStatus === 'ok' || this.storyStatus === 'stale';
-    if (ensurePlace(this.s, this.pos, this.storyPois, storyReady) || (ready && checkStoryPlace(this.s, this.pos, this.pois))) {
+    const sctx = this.storyCtx();
+    if (ensurePlace(this.s, sctx.pos, sctx.pois, sctx.poisReady) || (sctx.poisReady && checkStoryPlace(this.s, sctx.pos, sctx.pois))) {
       this.storyPlaceMoved();
     }
     this.guide(ready);
@@ -800,7 +829,9 @@ export class App {
    * and places the player is already standing at count for it right away (cards queue behind it).
    */
   storyAutoStart(openCard = true): boolean {
-    if (this.battle || isHumiliated(this.s) || !autoStartStory(this.s, { pos: this.pos, pois: this.pois })) return false;
+    if (this.battle || isHumiliated(this.s) || !autoStartStory(this.s, this.storyCtx())) return false;
+    const step = currentStep(this.s);
+    if (step?.place && !this.s.campaign.place) this.ensureStoryPois();
     const here = this.allPois().filter((p) => this.inRange.has(p.id));
     for (const p of here) for (const m of storyOnVisit(this.s, p)) toast(m, 4000);
     this.storyPlaceMoved();

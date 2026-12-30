@@ -1,47 +1,91 @@
+import { parseSync } from 'vite';
 import { describe, expect, it } from 'vitest';
+import { checkOwnershipAst } from '../../scripts/check-static.mjs';
 import { newGame } from '../../src/state';
 import * as tracking from '../../src/tracking';
+import type { Poi, Quest } from '../../src/types';
 
 const SRC_FILES = import.meta.glob('../../src/**/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
-const ALLOWED_OWNERS = new Set([
-  'campaign.ts',
-  'guide.ts',
-  'journal.ts',
-  'saves.ts', // deserialization/migration only
-]);
-const WRITE_RE = /\.(campaign|tutorial|journal)(\.\w+)*\s*([+\-*/]?=[^=])|\.(campaign|tutorial|journal)\.\w+\s*(\+\+|--)|delete\s+[\w.]+\.(campaign|tutorial|journal)/;
+const HOME = { lat: 45, lon: 9 };
+const SAMPLE_POIS: Poi[] = [
+  { id: 't1', name: 'Test Tavern', type: 'tavern', lat: 45.001, lon: 9 },
+  { id: 'g1', name: 'Test Guild', type: 'guild', lat: 45.002, lon: 9 },
+  { id: 's1', name: 'Test Shop', type: 'emporium', lat: 45.001, lon: 9.001 },
+];
 
 describe('DES-21 state ownership', () => {
-  it('calling every exported function of tracking.ts changes at most s.tracked', () => {
-    const s = newGame('Owner', 'bard');
-    s.tutorial.done = true;
-    s.campaign.started = true;
-    s.campaign.step = 0;
-    s.campaign.place = null;
-    const before = structuredClone(s);
+  it('calling every exported function of tracking.ts changes at most s.tracked (story, tutorial, quest branches)', () => {
+    // 1. Story branch
+    const storyState = newGame('Owner', 'bard');
+    storyState.tutorial.done = true;
+    storyState.campaign.started = true;
+    storyState.campaign.step = 0;
+    storyState.campaign.place = null;
+    const storyBefore = structuredClone(storyState);
 
-    expect(tracking.activeTrack(s)).toBe('story');
-    expect(tracking.trackTarget(s, { lat: 45, lon: 9 }, [])).toBeNull();
-    expect({ ...s, tracked: before.tracked }).toEqual(before);
+    expect(tracking.activeTrack(storyState)).toBe('story');
+    expect(tracking.trackTarget(storyState, HOME, SAMPLE_POIS)).toBeNull();
+    expect({ ...storyState, tracked: storyBefore.tracked }).toEqual(storyBefore);
 
-    tracking.setTrack(s, 'q-1');
-    expect(s.tracked).toBe('q-1');
-    expect({ ...s, tracked: before.tracked }).toEqual(before);
+    tracking.setTrack(storyState, 'story');
+    expect(storyState.tracked).toBe('story');
+    expect({ ...storyState, tracked: storyBefore.tracked }).toEqual(storyBefore);
+
+    // 2. Tutorial branch (active tutorial across sub-steps)
+    const tutState = newGame('TutOwner', 'rogue');
+    tutState.tutorial.done = false;
+    tutState.tutorial.tavernId = 't1';
+    tutState.tutorial.shopId = 's1';
+    tutState.tutorial.places = [...SAMPLE_POIS];
+    tutState.tutorial.spawnId = 'sp1';
+    tutState.spawns = [{ id: 'sp1', lat: 45.0005, lon: 9, expires: 9e12, enemies: [{ id: 'pigeon', level: 1 }] }];
+    for (let step = 0; step < 7; step++) {
+      tutState.tutorial.step = step;
+      if (step === 5) {
+        tutState.tutorial.zone = {
+          id: 'tz1', name: 'Tut Zone', theme: 'parking', lat: 45.001, lon: 9,
+          found: true, wave: 0, cleared: false, lost: false, tutorial: true,
+        };
+      }
+      const tutBefore = structuredClone(tutState);
+      expect(tracking.activeTrack(tutState)).toBe('tutorial');
+      tracking.trackTarget(tutState, HOME, SAMPLE_POIS);
+      tracking.setTrack(tutState, 'q-other');
+      expect({ ...tutState, tracked: tutBefore.tracked }).toEqual(tutBefore);
+    }
+
+    // 3. Quest branch (all quest kinds + done hand-in)
+    const qState = newGame('QuestOwner', 'cleric');
+    qState.tutorial.done = true;
+    qState.campaign.started = false;
+    const quests: Quest[] = [
+      { id: 'q-del', kind: 'delivery', title: 'Del', text: 'Del', pickupPoi: SAMPLE_POIS[0], dropPoi: SAMPLE_POIS[1], pickedUp: false, rewardCoins: 10, rewardXp: 10, done: false },
+      { id: 'q-pest', kind: 'pestControl', title: 'Pest', text: 'Pest', enemyId: 'pigeon', count: 2, progress: 0, rewardCoins: 10, rewardXp: 10, done: false },
+      { id: 'q-bounty', kind: 'bounty', title: 'Bounty', text: 'Bounty', count: 1, progress: 0, rewardCoins: 10, rewardXp: 10, done: false },
+      { id: 'q-errands', kind: 'errands', title: 'Errands', text: 'Errands', placeType: 'tavern', count: 1, progress: 0, visited: [], rewardCoins: 10, rewardXp: 10, done: false },
+      { id: 'q-done', kind: 'patrol', title: 'Done', text: 'Done', count: 100, progress: 100, rewardCoins: 10, rewardXp: 10, done: true },
+    ];
+    qState.quests = quests;
+    qState.spawns = [{ id: 'sp1', lat: 45.0005, lon: 9, expires: 9e12, enemies: [{ id: 'pigeon', level: 1 }] }];
+    for (const q of quests) {
+      qState.tracked = q.id;
+      const qBefore = structuredClone(qState);
+      expect(tracking.activeTrack(qState)).toBe(q.id);
+      tracking.trackTarget(qState, HOME, SAMPLE_POIS);
+      tracking.setTrack(qState, q.id);
+      expect({ ...qState, tracked: qBefore.tracked }).toEqual(qBefore);
+    }
   });
 
-  it('no source file outside DES-21 owners writes s.campaign, s.tutorial or s.journal', () => {
-    const hits: string[] = [];
+  it('no source file outside DES-21 owners writes s.campaign, s.tutorial or s.journal (AST check)', () => {
+    const errors: string[] = [];
     for (const [path, content] of Object.entries(SRC_FILES)) {
-      const name = path.split('/').pop()!;
-      if (ALLOWED_OWNERS.has(name)) continue;
-      const lines = content.split(/\r?\n/);
-      lines.forEach((line, i) => {
-        const trimmed = line.trim();
-        if (trimmed.startsWith('//') || trimmed.startsWith('*')) return;
-        if (WRITE_RE.test(line)) hits.push(`${path}:${i + 1}: ${trimmed}`);
-      });
+      const rel = path.replace(/^.*\/src\//, '');
+      const parsed = parseSync(rel, content);
+      expect(parsed.errors ?? []).toEqual([]);
+      checkOwnershipAst(rel, parsed.program, errors);
     }
-    expect(hits).toEqual([]);
+    expect(errors).toEqual([]);
   });
 });
 

@@ -54,6 +54,244 @@ const BUILD_EXPORTS = new Set([
   'createCompanion', 'randomCompanion', 'autoSpend', 'temperament',
 ]);
 
+const OWNED_ROOTS = new Set(['campaign', 'tutorial', 'journal']);
+const ROOT_OWNER = {
+  campaign: 'campaign.ts',
+  tutorial: 'guide.ts',
+  journal: 'journal.ts',
+};
+const ZONE_PROGRESS_FIELDS = new Set(['found', 'run', 'wave', 'cleared', 'lost']);
+const MUTATING_METHODS = new Set([
+  'push', 'pop', 'shift', 'unshift', 'splice', 'sort', 'reverse', 'fill',
+  'copyWithin', 'clear', 'set', 'delete', 'add',
+]);
+const ARRAY_CALLBACK_METHODS = new Set([
+  'forEach', 'map', 'filter', 'some', 'every', 'find', 'findIndex', 'flatMap', 'reduce',
+]);
+
+function unwrapOwnedExpr(node) {
+  let cur = node;
+  while (
+    cur && (
+      cur.type === 'TSNonNullExpression' ||
+      cur.type === 'TSAsExpression' ||
+      cur.type === 'TSSatisfiesExpression' ||
+      cur.type === 'TSTypeAssertion' ||
+      cur.type === 'ParenthesizedExpression' ||
+      cur.type === 'ChainExpression'
+    )
+  ) {
+    cur = cur.expression;
+  }
+  return cur;
+}
+
+function memberPropName(node) {
+  if (!node || node.type !== 'MemberExpression') return null;
+  if (!node.computed) return node.property?.type === 'Identifier' ? node.property.name : null;
+  const p = unwrapOwnedExpr(node.property);
+  if (p?.type === 'Literal' && typeof p.value === 'string') return p.value;
+  if (p?.type === 'TemplateLiteral' && p.expressions.length === 0) return p.quasis[0]?.value?.cooked ?? null;
+  return null;
+}
+
+function isOwnedWriteAllowed(rel, path) {
+  if (!path || path.length === 0) return true;
+  if (rel === 'saves.ts') return true;
+  const root = path[0];
+  if (ROOT_OWNER[root] === rel) return true;
+  if (
+    rel === 'zones.ts' &&
+    (root === 'campaign' || root === 'tutorial') &&
+    path[1] === 'zone' &&
+    path.length === 3 &&
+    ZONE_PROGRESS_FIELDS.has(path[2])
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function checkOwnershipAst(rel, program, errors) {
+  const scopes = [new Map()];
+  const lookup = (name) => {
+    for (let i = scopes.length - 1; i >= 0; i--) {
+      if (scopes[i].has(name)) return scopes[i].get(name);
+    }
+    return null;
+  };
+  const bind = (name, path) => {
+    scopes[scopes.length - 1].set(name, path);
+  };
+  const resolvePath = (raw) => {
+    const node = unwrapOwnedExpr(raw);
+    if (!node) return null;
+    if (node.type === 'Identifier') return lookup(node.name);
+    if (node.type === 'MemberExpression') {
+      const objPath = resolvePath(node.object);
+      const key = memberPropName(node);
+      if (objPath) return key ? [...objPath, key] : [...objPath, '*'];
+      if (key && OWNED_ROOTS.has(key)) return [key];
+    }
+    return null;
+  };
+  const bindPattern = (pat, path) => {
+    if (!pat) return;
+    if (pat.type === 'Identifier') {
+      if (path) bind(pat.name, path);
+      return;
+    }
+    if (pat.type === 'AssignmentPattern') {
+      bindPattern(pat.left, path);
+      return;
+    }
+    if (pat.type === 'ObjectPattern') {
+      for (const prop of pat.properties ?? []) {
+        if (prop.type === 'RestElement') {
+          bindPattern(prop.argument, path);
+          continue;
+        }
+        const key = prop.computed
+          ? (unwrapOwnedExpr(prop.key)?.type === 'Literal' ? String(unwrapOwnedExpr(prop.key).value) : null)
+          : (prop.key?.name ?? (prop.key?.type === 'Literal' ? String(prop.key.value) : null));
+        if (path) bindPattern(prop.value, key ? [...path, key] : [...path, '*']);
+        else if (key && OWNED_ROOTS.has(key)) bindPattern(prop.value, [key]);
+      }
+      return;
+    }
+    if (pat.type === 'ArrayPattern' && path) {
+      for (const el of pat.elements ?? []) {
+        if (el) bindPattern(el, [...path, '*']);
+      }
+    }
+  };
+  const reportIfDisallowed = (node, path, kind) => {
+    if (!path || isOwnedWriteAllowed(rel, path)) return;
+    errors.push(`DES-21: forbidden write (${kind}) to s.${path.join('.')} in ${rel} (line ${node.loc?.start?.line ?? '?'})`);
+  };
+  const reportAllPatternWrites = (pat) => {
+    if (!pat) return;
+    if (pat.type === 'Identifier') {
+      const p = lookup(pat.name);
+      if (p) reportIfDisallowed(pat, p, 'assign');
+    } else if (pat.type === 'MemberExpression') {
+      const p = resolvePath(pat);
+      if (p) reportIfDisallowed(pat, p, 'assign');
+    }
+  };
+
+  const visit = (node, extraBindings = null) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item);
+      return;
+    }
+    const isScope =
+      node.type === 'Program' ||
+      node.type === 'BlockStatement' ||
+      node.type === 'FunctionDeclaration' ||
+      node.type === 'FunctionExpression' ||
+      node.type === 'ArrowFunctionExpression' ||
+      node.type === 'ForStatement' ||
+      node.type === 'ForOfStatement' ||
+      node.type === 'ForInStatement';
+
+    if (isScope) scopes.push(new Map());
+    if (extraBindings) {
+      for (const [k, v] of extraBindings) bind(k, v);
+    }
+
+    if (node.type === 'VariableDeclarator') {
+      if (node.init) {
+        visit(node.init);
+        bindPattern(node.id, resolvePath(node.init));
+      }
+      if (isScope) scopes.pop();
+      return;
+    }
+    if (node.type === 'AssignmentExpression') {
+      const left = unwrapOwnedExpr(node.left);
+      if (left?.type === 'MemberExpression') {
+        const p = resolvePath(left);
+        if (p) reportIfDisallowed(node, p, node.operator);
+      } else if (left?.type === 'Identifier') {
+        const p = resolvePath(node.right);
+        if (p) bind(left.name, p);
+      } else {
+        reportAllPatternWrites(left);
+      }
+      visit(node.left);
+      visit(node.right);
+      if (isScope) scopes.pop();
+      return;
+    }
+    if (node.type === 'UpdateExpression') {
+      const p = resolvePath(node.argument);
+      if (p) reportIfDisallowed(node, p, node.operator);
+      visit(node.argument);
+      if (isScope) scopes.pop();
+      return;
+    }
+    if (node.type === 'UnaryExpression' && node.operator === 'delete') {
+      const p = resolvePath(node.argument);
+      if (p) reportIfDisallowed(node, p, 'delete');
+      visit(node.argument);
+      if (isScope) scopes.pop();
+      return;
+    }
+    if (node.type === 'CallExpression') {
+      const callee = unwrapOwnedExpr(node.callee);
+      if (callee?.type === 'MemberExpression') {
+        const method = memberPropName(callee);
+        const objPath = resolvePath(callee.object);
+        if (method && MUTATING_METHODS.has(method) && objPath) {
+          reportIfDisallowed(node, objPath, `.${method}()`);
+        }
+        if (
+          callee.object?.type === 'Identifier' &&
+          ((callee.object.name === 'Object' && (method === 'assign' || method === 'defineProperty' || method === 'defineProperties')) ||
+            (callee.object.name === 'Reflect' && (method === 'set' || method === 'deleteProperty')))
+        ) {
+          const targetPath = resolvePath(node.arguments?.[0]);
+          if (targetPath) reportIfDisallowed(node, targetPath, `${callee.object.name}.${method}()`);
+        }
+        if (method && ARRAY_CALLBACK_METHODS.has(method) && node.arguments?.length > 0) {
+          const cb = unwrapOwnedExpr(node.arguments[0]);
+          if (cb && (cb.type === 'ArrowFunctionExpression' || cb.type === 'FunctionExpression')) {
+            let elemPath = objPath ? [...objPath, '*'] : null;
+            const obj = unwrapExpr(callee.object);
+            if (!elemPath && obj?.type === 'ArrayExpression') {
+              for (const el of obj.elements ?? []) {
+                const ep = resolvePath(el);
+                if (ep) { elemPath = ep; break; }
+              }
+            }
+            const firstParam = cb.params?.[0];
+            const bindings = [];
+            if (elemPath && firstParam) {
+              const p = firstParam.type === 'AssignmentPattern' ? firstParam.left : firstParam;
+              if (p.type === 'Identifier') bindings.push([p.name, elemPath]);
+            }
+            visit(callee.object);
+            visit(cb, bindings);
+            for (const arg of node.arguments.slice(1)) visit(arg);
+            if (isScope) scopes.pop();
+            return;
+          }
+        }
+      }
+    }
+
+    for (const [key, val] of Object.entries(node)) {
+      if (key === 'loc' || key === 'start' || key === 'end' || key === 'parent') continue;
+      if (val && typeof val === 'object') visit(val);
+    }
+    if (isScope) scopes.pop();
+  };
+
+  visit(program);
+}
+
 const PRIVATE_KEY_MARKER = 'PRIVATE' + ' KEY';
 const SRC_EXT_RE = /\.(ts|tsx|js|jsx|mjs|cjs)$/i;
 const SECRET_EXT_RE = /\.(jks|keystore|p12|pfx|pem|key)$/i;
@@ -339,6 +577,11 @@ export function checkTree(rootDir, opts = {}) {
     if (parsed.errors && parsed.errors.length > 0) {
       errors.push(`PARSE: syntax error in src/${rel}: ${parsed.errors[0].message ?? String(parsed.errors[0])}`);
       continue;
+    }
+
+    // DES-21: AST-based ownership check for s.campaign, s.tutorial, s.journal
+    if (rel.endsWith('.ts')) {
+      checkOwnershipAst(rel, parsed.program, errors);
     }
 
     // S6: secret key marker text in src

@@ -107,7 +107,7 @@ export async function fetchPois(pos: { lat: number; lon: number }, now = Date.no
 }
 
 /** Retry only the distant shop search when the previous attempt left `far: false`. */
-export async function fetchFarShops(pos: { lat: number; lon: number }, now = Date.now()): Promise<Poi[] | null> {
+export async function fetchFarShops(pos: { lat: number; lon: number }, _now = Date.now()): Promise<Poi[] | null> {
   const c = readPoiCache();
   if (!c || c.far === true) return null;
   const missing = FAR_SHOP_TYPES.filter((t) => !c.pois.some((p) => p.type === t));
@@ -118,7 +118,7 @@ export async function fetchFarShops(pos: { lat: number; lon: number }, now = Dat
   try {
     const candidates = parseOverpass(await ask(buildShopQuery(pos.lat, pos.lon, missing, FAR_SHOP_RADIUS), 'places'), pos);
     const pois = mergeMissingShops(c.pois, candidates, new Set(missing), c.center);
-    storage.set(POI_CACHE_KEY, JSON.stringify({ ...c, time: now, pois, far: true } satisfies PoiCache));
+    storage.set(POI_CACHE_KEY, JSON.stringify({ ...c, pois, far: true } satisfies PoiCache));
     return pois;
   } catch {
     return null;

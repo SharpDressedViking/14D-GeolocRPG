@@ -367,7 +367,7 @@ describe('walking rewards', () => {
 });
 
 describe('map spawns', () => {
-  it('keeps about 3 groups on a phone screen (~145 x 290 m) on average', () => {
+  it('keeps around 2 groups on a phone screen (~145 x 290 m) on average', () => {
     let inView = 0;
     const N = 200;
     for (let k = 0; k < N; k++) {

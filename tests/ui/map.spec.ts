@@ -163,3 +163,79 @@ test('switching language translates saved quests (title and text) and log while 
 
   phone.assertClean();
 });
+
+test('unknown story or zone place shows neither tracking ring nor arrow on the map (R5/R-8)', async ({ context }) => {
+  const phone = await createPhone(context);
+  await phone.page.goto('/');
+  await phone.page.locator('.name-input').fill('NoArrow');
+  await phone.page.getByRole('button', { name: 'Start the adventure' }).click();
+  await expect(phone.page.locator('#game')).toBeVisible();
+  await phone.sendPosition({ lat: 45.0, lon: 9.0, accuracy: 5 });
+
+  // Active story step with place = null -> neither .track-ring nor visible .track-arrow
+  const unknownStory = await phone.page.evaluate(() => {
+    const app = (window as any).app;
+    app.s.tutorial.done = true;
+    app.s.tutorial.unread = null;
+    app.s.base = { lat: 45.0, lon: 9.0, setAt: 0, movedAt: 0, storage: [] };
+    app.s.campaign.started = true;
+    app.s.campaign.step = 0; // visit step
+    app.s.campaign.place = null;
+    app.s.campaign.zone = null;
+    app.s.tracked = 'story';
+    app.renderTrack();
+    const ring = document.querySelector('.track-ring');
+    const arrow = document.querySelector('.track-arrow') as HTMLElement | null;
+    return {
+      hasRing: !!ring,
+      arrowVisible: !!arrow && arrow.style.display !== 'none',
+    };
+  });
+  expect(unknownStory.hasRing).toBe(false);
+  expect(unknownStory.arrowVisible).toBe(false);
+
+  // Active story zone step with place = null and zone = null -> no arrow to Base either
+  const unknownZone = await phone.page.evaluate(() => {
+    const app = (window as any).app;
+    app.s.campaign.step = 5; // zone step
+    app.s.campaign.place = null;
+    app.s.campaign.zone = null;
+    app.renderTrack();
+    const ring = document.querySelector('.track-ring');
+    const arrow = document.querySelector('.track-arrow') as HTMLElement | null;
+    return {
+      hasRing: !!ring,
+      arrowVisible: !!arrow && arrow.style.display !== 'none',
+    };
+  });
+  expect(unknownZone.hasRing).toBe(false);
+  expect(unknownZone.arrowVisible).toBe(false);
+
+  // Set a known on-screen place -> ring appears; clear it -> ring disappears
+  // Set a known off-screen place -> arrow appears; clear it -> arrow disappears
+  const knownThenCleared = await phone.page.evaluate(() => {
+    const app = (window as any).app;
+    app.s.campaign.step = 0;
+    app.s.campaign.place = { lat: 45.0, lon: 9.0, name: 'Known Spot' };
+    app.renderTrack();
+    const ringWhenKnown = !!document.querySelector('.track-ring');
+    app.s.campaign.place = null;
+    app.renderTrack();
+    const ringWhenCleared = !!document.querySelector('.track-ring');
+
+    app.s.campaign.place = { lat: 45.05, lon: 9.05, name: 'Far Spot' };
+    app.renderTrack();
+    const arrow = document.querySelector('.track-arrow') as HTMLElement | null;
+    const arrowWhenOffscreen = !!arrow && arrow.style.display !== 'none';
+    app.s.campaign.place = null;
+    app.renderTrack();
+    const arrowWhenCleared = !!arrow && arrow.style.display !== 'none';
+    return { ringWhenKnown, ringWhenCleared, arrowWhenOffscreen, arrowWhenCleared };
+  });
+  expect(knownThenCleared.ringWhenKnown).toBe(true);
+  expect(knownThenCleared.ringWhenCleared).toBe(false);
+  expect(knownThenCleared.arrowWhenOffscreen).toBe(true);
+  expect(knownThenCleared.arrowWhenCleared).toBe(false);
+
+  phone.assertClean();
+});

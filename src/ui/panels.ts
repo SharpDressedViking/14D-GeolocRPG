@@ -240,11 +240,15 @@ export function openZone(app: App, z: Zone): void {
   if (z.story && !z.cleared && canReportPlace(s)) {
     // The meeting place can't be reached: the story picks another one, once a day (user, 21/12).
     body.append(h('button', { class: 'btn', onclick: () => {
-      if (reportPlaceUnreachable(s, { pos: app.pos, pois: app.pois })) {
+      const sctx = app.storyCtx();
+      if (reportPlaceUnreachable(s, sctx)) {
         toast(`📣 New place: ${s.campaign.place!.name}.`, 4000);
         app.storyPlaceMoved();
         const nz = s.campaign.zone;
         if (nz) { openZone(app, nz); return; }
+      } else if (!sctx.poisReady) {
+        app.ensureStoryPois();
+        toast('Looking for a place near your Base…', 4000);
       }
       closeSheet();
     } }, '🚧 Not reachable'));

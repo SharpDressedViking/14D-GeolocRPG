@@ -90,7 +90,7 @@ export function stepProgress(s: GameState, from?: { lat: number; lon: number } |
 }
 
 /** Starts the current step: the act's light dialogue reply (first step only) and the fixed place. */
-export function startStep(s: GameState, ctx: { pos: { lat: number; lon: number } | null; pois: Poi[] }, reply?: number, now = Date.now()): boolean {
+export function startStep(s: GameState, ctx: { pos: { lat: number; lon: number } | null; pois: Poi[]; poisReady?: boolean }, reply?: number, now = Date.now()): boolean {
   if (storyStatus(s, now).kind !== 'ready') return false;
   const c = s.campaign;
   if (c.step === 0 && reply !== undefined) c.replies[`act${c.act}`] = reply;
@@ -101,7 +101,7 @@ export function startStep(s: GameState, ctx: { pos: { lat: number; lon: number }
   c.zone = null;
   c.rerollDay = null;
   c.rejected = [];
-  ensurePlace(s, ctx.pos, ctx.pois);
+  ensurePlace(s, ctx.pos, ctx.pois, ctx.poisReady ?? true);
   s.tracked = 'story'; // a started step becomes the active mission (src/tracking.ts)
   addLog(s, `📣 Story: ${currentStep(s)!.title}.`);
   return true;
@@ -112,7 +112,7 @@ export function startStep(s: GameState, ctx: { pos: { lat: number; lon: number }
  * right after the previous one when the day allows it, else the next day. The objective joins the card
  * being read, or gets its own. The first step of an act keeps its light dialogue and is started by hand.
  */
-export function autoStartStory(s: GameState, ctx: { pos: { lat: number; lon: number } | null; pois: Poi[] }, now = Date.now()): boolean {
+export function autoStartStory(s: GameState, ctx: { pos: { lat: number; lon: number } | null; pois: Poi[]; poisReady?: boolean }, now = Date.now()): boolean {
   const c = s.campaign;
   // Not while a story card is still to be read (user, 21/12: the next step started under the outro and
   // its first place replaced the card being read). It starts once the player closes it.
@@ -275,14 +275,16 @@ export function checkStoryPlace(s: GameState, pos: { lat: number; lon: number } 
 }
 
 /** Picks the current step's place again, somewhere else (not necessarily closer). */
-function movePlace(s: GameState, pos: { lat: number; lon: number } | null, pois: Poi[], roads: (p: { lat: number; lon: number }) => RoadIndex | null): boolean {
+function movePlace(s: GameState, pos: { lat: number; lon: number } | null, pois: Poi[], roads: (p: { lat: number; lon: number }) => RoadIndex | null, poisReady = true): boolean {
   const c = s.campaign;
   const step = currentStep(s);
   const centre = storyCentre(s, pos);
   if (!step?.place || !c.place || !centre) return false;
   const old = c.place;
-  c.rejected = [...(c.rejected ?? []), ...(old.poiId ? [old.poiId] : [])];
+  const nextRejected = [...(c.rejected ?? []), ...(old.poiId ? [old.poiId] : [])];
   const near = pois.filter((p) => p.type !== 'hostile' && distance(centre, p) <= STORY_RADIUS);
+  if (!near.length && !poisReady) return false;
+  c.rejected = nextRejected;
   const next = pickStoryPlace(centre, near, step.place.primary, step.place.secondary, { exclude: c.rejected, awayFrom: old.poiId ? null : old, roads });
   c.place = anchorStoryPlace(step, next, roads);
   if (step.kind === 'zone') c.zone = makeStoryZone(s, step, c.place);
@@ -297,9 +299,9 @@ export function canReportPlace(s: GameState, now = Date.now()): boolean {
 }
 
 /** The player reports the story place as not reachable: a new one is picked, somewhere else. */
-export function reportPlaceUnreachable(s: GameState, ctx: { pos: { lat: number; lon: number } | null; pois: Poi[] }, now = Date.now(), roads: (p: { lat: number; lon: number }) => RoadIndex | null = roadsCovering): boolean {
+export function reportPlaceUnreachable(s: GameState, ctx: { pos: { lat: number; lon: number } | null; pois: Poi[]; poisReady?: boolean }, now = Date.now(), roads: (p: { lat: number; lon: number }) => RoadIndex | null = roadsCovering): boolean {
   if (!canReportPlace(s, now)) return false;
-  if (!movePlace(s, ctx.pos, ctx.pois, roads)) return false;
+  if (!movePlace(s, ctx.pos, ctx.pois, roads, ctx.poisReady ?? true)) return false;
   s.campaign.rerollDay = localDay(now);
   addLog(s, `📣 Story place moved: ${s.campaign.place!.name}.`);
   return true;

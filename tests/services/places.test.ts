@@ -114,6 +114,13 @@ describe('DES-26 places and story searches', () => {
     expect(stalePois(offset(CENTER, 900, 0), now)).toHaveLength(1);
     expect(stalePois(offset(CENTER, 1100, 0), now)).toBeNull();
 
+    // Fresh cache TTL is 24 h (kills 10-day mutant) and refetch distance is 250 m (kills 600 m mutant)
+    storage.set('urbanrpg.poiCache.v5', JSON.stringify({ center: CENTER, time: now - 23 * 3_600_000, pois: [samplePoi] }));
+    expect(cachedPois(offset(CENTER, 240, 0), now)).toHaveLength(1);
+    expect(cachedPois(offset(CENTER, 260, 0), now)).toBeNull();
+    storage.set('urbanrpg.poiCache.v5', JSON.stringify({ center: CENTER, time: now - 25 * 3_600_000, pois: [samplePoi] }));
+    expect(cachedPois(CENTER, now)).toBeNull();
+
     // Too old: 15 days
     storage.set('urbanrpg.poiCache.v5', JSON.stringify({ center: CENTER, time: now - 15 * 86_400_000, pois: [samplePoi] }));
     expect(stalePois(CENTER, now)).toBeNull();
@@ -123,19 +130,95 @@ describe('DES-26 places and story searches', () => {
     expect(cachedPois(CENTER, now)).toBeNull();
     expect(stalePois(CENTER, now)).toBeNull();
 
-    // Story cache: 50 m centre tolerance, future rejected
+    // Story cache: 50 m centre tolerance, future rejected, stale only for same Base
     storage.set('urbanrpg.poiStory.v1', JSON.stringify({ center: CENTER, time: now - 60_000, pois: [samplePoi] }));
     expect(cachedStoryPois(offset(CENTER, 40, 0), now)).toHaveLength(1);
     expect(cachedStoryPois(offset(CENTER, 60, 0), now)).toBeNull();
+    storage.set('urbanrpg.poiStory.v1', JSON.stringify({ center: CENTER, time: now - 5 * 86_400_000, pois: [samplePoi] }));
+    expect(staleStoryPois(offset(CENTER, 40, 0), now)).toHaveLength(1);
+    expect(staleStoryPois(offset(CENTER, 60, 0), now)).toBeNull();
     storage.set('urbanrpg.poiStory.v1', JSON.stringify({ center: CENTER, time: now + 60_000, pois: [samplePoi] }));
     expect(cachedStoryPois(CENTER, now)).toBeNull();
     expect(staleStoryPois(CENTER, now)).toBeNull();
 
-    // Roads cache with future timestamp triggers refetch instead of trusting it
+    // Roads cache: future timestamp triggers refetch, 7-day TTL (kills 70-day mutant), 300 m radius (kills 600 m mutant)
     storage.set('urbanrpg.roads.v1', JSON.stringify({ center: CENTER, time: now + 60_000, lines: [[45, 9, 45.001, 9.001]] }));
     const roadSpy = vi.spyOn(overpass, 'ask').mockResolvedValue({ elements: [] });
     ensureRoads(CENTER, true, now);
     expect(roadSpy).toHaveBeenCalledWith(expect.stringContaining('around:600'), 'roads');
+  });
+
+  it('roads cache respects 7-day TTL and 300 m refetch distance (R5/R-4)', async () => {
+    const now = 1_780_000_000_000;
+    const roadSpy = vi.spyOn(overpass, 'ask').mockResolvedValue({ elements: [] });
+    // Far away to clear any in-memory RoadIndex from previous tests
+    const base1 = { lat: 46.0, lon: 10.0 };
+    // 8 days old (> 7 days) at same spot -> must refetch
+    storage.set('urbanrpg.roads.v1', JSON.stringify({ center: base1, time: now - 8 * 86_400_000, lines: [[46, 10, 46.001, 10.001]] }));
+    ensureRoads(base1, true, now);
+    expect(roadSpy).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+
+    // Fresh cache at base2, queried at 310 m (> 300 m) -> must refetch
+    const base2 = { lat: 47.0, lon: 11.0 };
+    roadSpy.mockClear();
+    storage.set('urbanrpg.roads.v1', JSON.stringify({ center: base2, time: now - 86_400_000, lines: [[47, 11, 47.001, 11.001]] }));
+    ensureRoads(offset(base2, 310, 0), true, now);
+    expect(roadSpy).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+  });
+
+  it('far shops pick only the nearest missing shop, respect 150 m spacing, save cache, and preserve original time (R5/R-4, R5/R-9)', async () => {
+    const t0 = 1_780_000_000_000;
+    const tRetry = t0 + 23 * 3_600_000; // 23 h later
+    const tAfter = t0 + 25 * 3_600_000; // 25 h after original fetch (> 24 h)
+    const askSpy = vi.spyOn(overpass, 'ask')
+      // Vicini: has tavern, alchemist (at CENTER), armorer -> ONLY emporium missing
+      .mockResolvedValueOnce({
+        elements: [
+          node(1, { amenity: 'cafe', name: 'Bar' }, CENTER.lat, CENTER.lon),
+          node(2, { amenity: 'pharmacy', name: 'Near Pharma' }, CENTER.lat, CENTER.lon),
+          node(3, { shop: 'hardware', name: 'Near Hardware' }, CENTER.lat, CENTER.lon),
+        ],
+      })
+      // First far-shops attempt fails
+      .mockRejectedValueOnce(new Error('offline'));
+
+    await fetchPois(CENTER, t0);
+    // Verify second query asked ONLY for missing type (supermarket), not pharmacy/hardware
+    const qFar = askSpy.mock.calls[1][0];
+    expect(qFar).toContain('supermarket');
+    expect(qFar).not.toContain('pharmacy');
+    expect(qFar).not.toContain('hardware');
+
+    // Retry returns two emporiums (700 m and 900 m) -> only nearest added
+    const emp700 = offset(CENTER, 700, 0);
+    const emp900 = offset(CENTER, 900, 0);
+    askSpy.mockResolvedValueOnce({
+      elements: [
+        node(10, { shop: 'supermarket', name: 'Closer Emporium' }, emp700.lat, emp700.lon),
+        node(11, { shop: 'supermarket', name: 'Farther Emporium' }, emp900.lat, emp900.lon),
+      ],
+    });
+    const updated = await fetchFarShops(CENTER, tRetry);
+    expect(updated?.filter((p) => p.type === 'emporium').map((p) => p.name)).toEqual(['Closer Emporium']);
+    expect(cacheFar()).toBe(true);
+
+    // Persisted in poiCache.v5 with original t0 timestamp (R5/R-9)
+    const saved = JSON.parse(storage.get('urbanrpg.poiCache.v5')!);
+    expect(saved.time).toBe(t0);
+    expect(saved.far).toBe(true);
+    expect(saved.pois.some((p: { name: string }) => p.name === 'Closer Emporium')).toBe(true);
+    expect(cachedPois(CENTER, tAfter)).toBeNull();
+
+    // Story search is saved to poiStory.v1
+    const storyPlace = offset(CENTER, 400, 0);
+    askSpy.mockResolvedValueOnce({
+      elements: [node(20, { amenity: 'bank', name: 'Story Bank' }, storyPlace.lat, storyPlace.lon)],
+    });
+    const storyRes = await fetchStoryPois(CENTER, t0);
+    expect(storyRes.map((p) => p.name)).toEqual(['Story Bank']);
+    expect(cachedStoryPois(CENTER, t0 + 1000)?.map((p) => p.name)).toEqual(['Story Bank']);
   });
 
   it('INV-13: failed story search leaves no place; successful empty story search allows generic spot', async () => {
