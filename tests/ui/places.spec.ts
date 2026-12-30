@@ -70,6 +70,10 @@ test('when no nearby emporium exists, the distant one at 800 m appears', async (
 
 test('travel stop panel applies event effects once via applyEvent (R5/R-7)', async ({ context }) => {
   const phone = await createPhone(context);
+  // Install before goto('/') so util.ts captures () => 0 at module load time.
+  await phone.page.addInitScript(() => {
+    Math.random = () => 0; // selects TRAVEL_EVENTS[0] ("The Bus Is \"Arriving\"")
+  });
   await phone.page.goto('/');
   await phone.page.locator('.name-input').fill('Traveler');
   await phone.page.getByRole('button', { name: 'Start the adventure' }).click();
@@ -77,7 +81,8 @@ test('travel stop panel applies event effects once via applyEvent (R5/R-7)', asy
 
   const before = await phone.page.evaluate(() => {
     const app = (window as any).app;
-    Math.random = () => 0; // selects TRAVEL_EVENTS[0] ("The Bus Is \"Arriving\"")
+    app.s.tutorial.done = true;
+    app.s.tutorial.unread = null;
     app.s.coins = 100;
     app.s.player.cur.caffeine = 0;
     app.pos = { lat: 45.0, lon: 9.0, accuracy: 5 };
