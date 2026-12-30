@@ -134,6 +134,20 @@ const CASES = [
   ['S8', 'export * from build.ts', { 'src/build.ts': "export * from './data/builds';\n", 'src/data/builds.ts': 'export const B = 1;\n' }],
   ['S8', 'import data/builds', { 'src/app.ts': "import { B } from './data/builds';\nB;\n", 'src/data/builds.ts': 'export const B = 1;\n' }],
   ['S8', 're-export data/builds', { 'src/app.ts': "export { B } from './data/builds';\n", 'src/data/builds.ts': 'export const B = 1;\n' }],
+
+  // S9 WebView minimo
+  ['S9', 'index.html version differs from vite build.target', {
+    'index.html': '<!doctype html><html><body><div id="old-webview"></div><script>if (ver < 86) { window.oldWebView = true; }</script></body></html>\n',
+    'vite.config.ts': "export default { build: { target: 'chrome87' } };\n",
+  }],
+  ['S9', 'index.html missing WebView comparison', {
+    'index.html': '<!doctype html><html><body><div id="old-webview"></div></body></html>\n',
+    'vite.config.ts': "export default { build: { target: 'chrome87' } };\n",
+  }],
+  ['S9', 'vite.config.ts missing chrome target', {
+    'index.html': '<!doctype html><html><body><div id="old-webview"></div><script>if (ver < 87) { window.oldWebView = true; }</script></body></html>\n',
+    'vite.config.ts': "export default { build: { target: 'es2020' } };\n",
+  }],
 ];
 
 for (const [rule, name, files, initGit] of CASES) {

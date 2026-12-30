@@ -708,6 +708,66 @@ export function checkTree(rootDir, opts = {}) {
     }
   }
 
+  // S9: WebView minimum version in index.html must match build.target in vite.config.ts (DES-60, DES-85, DES-57)
+  const indexHtmlPath = join(rootDir, 'index.html');
+  const viteConfigPath = join(rootDir, 'vite.config.ts');
+  if (existsSync(indexHtmlPath) || existsSync(viteConfigPath)) {
+    let htmlMinVer = null;
+    let viteMinVer = null;
+    if (existsSync(indexHtmlPath)) {
+      const html = readFileSync(indexHtmlPath, 'utf8');
+      const scriptRe = /<script\b(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script>/gi;
+      let sm;
+      while ((sm = scriptRe.exec(html)) !== null) {
+        const body = sm[1];
+        if (body.includes('oldWebView') || body.includes('Chrome/')) {
+          const cmp = body.match(/<\s*(\d+)/);
+          if (cmp) {
+            htmlMinVer = Number(cmp[1]);
+            break;
+          }
+        }
+      }
+      if (htmlMinVer === null) {
+        errors.push('S9: cannot find WebView minimum version comparison in index.html');
+      }
+    } else {
+      errors.push('S9: missing index.html');
+    }
+    if (existsSync(viteConfigPath)) {
+      const viteCode = readFileSync(viteConfigPath, 'utf8');
+      try {
+        const viteParsed = parseSync('vite.config.ts', viteCode);
+        if (viteParsed.errors && viteParsed.errors.length > 0) {
+          errors.push(`PARSE: cannot parse vite.config.ts: ${viteParsed.errors[0].message ?? String(viteParsed.errors[0])}`);
+        } else {
+          walkAst(viteParsed.program, (node) => {
+            if (node.type === 'Property' && (node.key?.name === 'build' || node.key?.value === 'build') && node.value?.type === 'ObjectExpression') {
+              for (const prop of node.value.properties ?? []) {
+                if (prop.type === 'Property' && (prop.key?.name === 'target' || prop.key?.value === 'target')) {
+                  if (prop.value?.type === 'Literal' && typeof prop.value.value === 'string') {
+                    const m = prop.value.value.match(/^chrome(\d+)$/i);
+                    if (m) viteMinVer = Number(m[1]);
+                  }
+                }
+              }
+            }
+          });
+        }
+      } catch (e) {
+        errors.push(`PARSE: cannot parse vite.config.ts: ${e.message}`);
+      }
+      if (viteMinVer === null) {
+        errors.push('S9: cannot find build.target chrome<N> in vite.config.ts');
+      }
+    } else {
+      errors.push('S9: missing vite.config.ts');
+    }
+    if (htmlMinVer !== null && viteMinVer !== null && htmlMinVer !== viteMinVer) {
+      errors.push(`S9: index.html WebView minimum (${htmlMinVer}) does not match vite.config.ts build.target (chrome${viteMinVer})`);
+    }
+  }
+
   return errors;
 }
 

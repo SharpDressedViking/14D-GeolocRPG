@@ -146,6 +146,8 @@ function showCreate(): void {
   startUpdateChecks();
 }
 
-registerServiceWorker();
-update.notify = (m) => toast(m, 5000);
-void boot();
+if (!(window as any).oldWebView) {
+  registerServiceWorker();
+  update.notify = (m) => toast(m, 5000);
+  void boot();
+}

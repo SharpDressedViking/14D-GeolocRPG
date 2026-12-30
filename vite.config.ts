@@ -20,11 +20,16 @@ function cspPlugin(): Plugin {
       order: 'post',
       handler(html) {
         const meta = `<meta http-equiv="Content-Security-Policy" content="${CSP_CONTENT}">`;
-        const scriptIdx = html.search(/<script\b/i);
-        if (scriptIdx >= 0) {
-          return `${html.slice(0, scriptIdx)}${meta}\n    ${html.slice(scriptIdx)}`;
+        const headCloseIdx = html.search(/<\/head>/i);
+        if (headCloseIdx >= 0) {
+          const headPart = html.slice(0, headCloseIdx);
+          const scriptIdx = headPart.search(/<script\b/i);
+          if (scriptIdx >= 0) {
+            return `${html.slice(0, scriptIdx)}${meta}\n    ${html.slice(scriptIdx)}`;
+          }
+          return `${headPart}  ${meta}\n  ${html.slice(headCloseIdx)}`;
         }
-        return html.replace('</head>', `    ${meta}\n  </head>`);
+        return html;
       },
     },
   };
@@ -74,6 +79,6 @@ function swPlugin(): Plugin {
 // base './' so the build works on GitHub Pages under /<repo>/ and inside Capacitor.
 export default defineConfig({
   base: './',
-  build: { target: 'es2020' },
+  build: { target: 'chrome87' },
   plugins: [cspPlugin(), swPlugin()],
 });
