@@ -50,7 +50,7 @@ describe('i18n', () => {
   it('every class, enemy, item, ability, place, find, quest text, status, act, unique and tutorial step has an Italian translation', () => {
     const missing: string[] = [];
     const check = (s: string | undefined) => { if (s && !hasTranslation(s)) missing.push(s); };
-    for (const c of Object.values(CLASSES)) [c.name, c.role, c.style, c.playstyle, c.strengths, c.weaknesses].forEach(check);
+    for (const c of Object.values(CLASSES)) [c.name, c.role, c.style, c.playstyle, c.effect, c.strengths, c.weaknesses].forEach(check);
     for (const e of Object.values(ENEMIES)) {
       [e.name, e.plural, e.line, e.special.name, e.enrage?.name, e.enrage?.line].forEach(check);
       e.moves?.forEach((m) => check(m.name));

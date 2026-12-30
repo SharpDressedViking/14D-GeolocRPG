@@ -1,4 +1,5 @@
 import { anyHas, hasTalent, createCharacter, defeatLossMult, maxStats, RESOURCES } from './character';
+import { grantGear } from './gear';
 import { newJournal } from './journal';
 import { newTutorial } from './guide';
 import type { CampaignState, Character, ClassId, GameState, Gear } from './types';
@@ -232,7 +233,7 @@ export function sellConsumable(s: GameState, itemId: string, price: number): boo
 export function buyGearItem(s: GameState, gear: Gear, price: number, maxBag: number, boughtKey: string, cooldownMs: number): boolean {
   if (s.coins < price || s.gear.length >= maxBag) return false;
   s.coins -= price;
-  s.gear.push({ ...gear, affixes: [...gear.affixes], uid: uid('g') });
+  grantGear(s, { ...gear, affixes: [...gear.affixes], uid: uid('g') });
   setCooldown(s, boughtKey, cooldownMs);
   return true;
 }

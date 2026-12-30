@@ -107,3 +107,62 @@ describe('DES-15 UI state ownership', () => {
     expect(hits).toEqual([]);
   });
 });
+
+describe('DES-77 companion creation ownership (INV-28)', () => {
+  function stripCommentsAndStrings(code: string): string {
+    return code
+      .replace(/\/\*[\s\S]*?\*\//g, ' ')
+      .replace(/\/\/[^\n]*/g, ' ')
+      .replace(/`(?:\\[\s\S]|[^`\\])*`/g, '""')
+      .replace(/'(?:\\.|[^'\\])*'/g, '""')
+      .replace(/"(?:\\.|[^"\\])*"/g, '""');
+  }
+
+  it('autoTalents does not exist anywhere in src/', () => {
+    const hits: string[] = [];
+    for (const [path, content] of Object.entries(SRC_FILES)) {
+      const stripped = stripCommentsAndStrings(content);
+      if (/\bautoTalents\b/.test(stripped)) hits.push(path);
+    }
+    expect(hits).toEqual([]);
+  });
+
+  it('createCharacter is only called in build.ts (companions), state.ts (player), and character.ts (definition/createUnique)', () => {
+    const allowedCalls = new Map<string, number>([
+      ['build.ts', 1],
+      ['state.ts', 1],
+      ['character.ts', 1],
+    ]);
+    const found = new Map<string, number>();
+    const unexpected: string[] = [];
+
+    for (const [path, content] of Object.entries(SRC_FILES)) {
+      const rel = path.replace(/^.*\/src\//, '');
+      const parsed = parseSync(rel, content);
+      expect(parsed.errors ?? []).toEqual([]);
+
+      const visit = (node: any): void => {
+        if (!node || typeof node !== 'object') return;
+        if (node.type === 'CallExpression' && node.callee?.type === 'Identifier' && node.callee.name === 'createCharacter') {
+          found.set(rel, (found.get(rel) ?? 0) + 1);
+          if (!allowedCalls.has(rel)) unexpected.push(rel);
+        }
+        // Also forbid aliasing createCharacter to call it indirectly
+        if (node.type === 'VariableDeclarator' && node.init?.type === 'Identifier' && node.init.name === 'createCharacter') {
+          unexpected.push(`${rel}:alias`);
+        }
+        for (const k of Object.keys(node)) {
+          const v = node[k];
+          if (Array.isArray(v)) v.forEach(visit);
+          else if (v && typeof v === 'object' && 'type' in v) visit(v);
+        }
+      };
+      visit(parsed.program);
+    }
+
+    expect(unexpected).toEqual([]);
+    for (const [file, maxCount] of allowedCalls) {
+      expect(found.get(file) ?? 0, `createCharacter calls in ${file}`).toBe(maxCount);
+    }
+  });
+});

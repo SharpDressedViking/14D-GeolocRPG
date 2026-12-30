@@ -63,7 +63,14 @@ describe('base', () => {
     for (let i = 0; i < BASE.storageMax + 1; i++) {
       const g = piece(i);
       s.gear = [g];
-      expect(deposit(s, g)).toBe(i < BASE.storageMax);
+      if (i < BASE.storageMax) {
+        expect(deposit(s, g)).toBe(true);
+      } else {
+        const before = structuredClone(s);
+        expect(deposit(s, g)).toBe(false);
+        expect(s).toEqual(before);
+        expect(s.gear).toContainEqual(g);
+      }
     }
     expect(s.base!.storage.length).toBe(BASE.storageMax);
     const s2 = deserialize(serialize(s));
