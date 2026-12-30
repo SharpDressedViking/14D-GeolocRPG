@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createCharacter } from '../../src/character';
-import { foeLevel, PARTY_SCALE, startBattle } from '../../src/combat';
+import { foeLevel, grantRewards, PARTY_SCALE, startBattle } from '../../src/combat';
 import {
   DIFFICULTY_TABLE,
   difficultyAt,
@@ -9,7 +9,9 @@ import {
   FOE_LEVEL_MIN_PLAYER,
 } from '../../src/data/difficulty';
 import { ENEMIES, enemyScale } from '../../src/data/enemies';
+import { income } from '../../src/data/economy';
 import { newGame } from '../../src/state';
+import { setRng } from '../../src/util';
 
 describe('DES-18 difficulty table and foeLevel', () => {
   it('matches the two tables in DES-18', () => {
@@ -91,5 +93,36 @@ describe('DES-18 difficulty table and foeLevel', () => {
     expect(ze.level).toBe(3);
     expect(ze.maxHp).toBe(Math.round(ENEMIES.salesman.hp * enemyScale(3, 'hp') * (1 + PARTY_SCALE.hp * 2) * diff.zoneHp));
     expect(ze.powerMult).toBeCloseTo((1 + PARTY_SCALE.power * 2) * diff.zonePower, 6);
+  });
+
+  it('grantRewards applies the DES-18 coins column once using the player level row', () => {
+    const prevRng = Math.random;
+    // Fixed rng returning 0.5 -> randInt(5, 15) = Math.floor(0.5 * 11) + 5 = 10
+    setRng(() => 0.5);
+    Math.random = () => 0.5;
+    try {
+      const s = newGame('Hero', 'warrior');
+      s.player.level = 3; // DES-18 coins=1.3 (vs enemy level 1 coins=1.1)
+      s.companions.push(createCharacter('A', 'cleric', 3));
+      const coinsBefore = s.coins;
+      const b = startBattle(s, [{ id: 'pigeon', level: 1 }]);
+      const rewards = grantRewards(b, s);
+      // raw = income(randInt(5,15) * e.level * 1) = income(10); applied ONCE with diff(3).coins = 1.3
+      // (If omitted: income(10); if applied twice: Math.round(Math.round(income(10)*1.3)*1.3); if enemy level 1: 1.1)
+      const raw = income(10);
+      expect(rewards.coins).toBe(Math.round(raw * 1.3));
+      expect(s.coins - coinsBefore).toBe(rewards.coins);
+
+      // Hostile fight: 1.5x before coins multiplier
+      const s2 = newGame('Hero', 'warrior');
+      s2.player.level = 3;
+      s2.companions.push(createCharacter('A', 'cleric', 3));
+      const b2 = startBattle(s2, [{ id: 'pigeon', level: 1 }], { hostile: true });
+      const r2 = grantRewards(b2, s2);
+      expect(r2.coins).toBe(Math.round(Math.round(raw * 1.5) * 1.3));
+    } finally {
+      Math.random = prevRng;
+      setRng(prevRng);
+    }
   });
 });

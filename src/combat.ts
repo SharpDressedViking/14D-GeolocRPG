@@ -702,7 +702,7 @@ function finish(b: Battle): void {
   }
 }
 
-function grantRewards(b: Battle, s: GameState): Rewards {
+export function grantRewards(b: Battle, s: GameState): Rewards {
   let xp = 0;
   let coins = 0;
   const items: string[] = [];
