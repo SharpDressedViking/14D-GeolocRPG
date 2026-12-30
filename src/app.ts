@@ -1,5 +1,5 @@
 import { maxStats } from './character';
-import { act, foeLevel, startBattle, stepAuto, walkAway, type Action, type Battle, type BattleOpts, type EnemySpec } from './combat';
+import { act, ActionDisallowedError, foeLevel, startBattle, stepAuto, walkAway, type Action, type Battle, type BattleOpts, type EnemySpec } from './combat';
 import { PLACES } from './data/places';
 import { ZONE_RULES } from './data/zones';
 import { notePlace } from './journal';
@@ -939,8 +939,12 @@ export class App {
     try {
       act(this.battle, this.s, a);
     } catch (e) {
-      // DES-38: disallowed action leaves state unchanged and does not write.
-      toast((e as Error).message);
+      if (e instanceof ActionDisallowedError) {
+        // DES-38: disallowed action leaves state unchanged and does not write.
+        toast(e.message);
+        return;
+      }
+      this.reportUnexpectedError(e);
       return;
     }
     if (this.battle.outcome) this.settleBattle(this.battle);
@@ -979,6 +983,7 @@ export class App {
     this.battleBefore = null;
     closeStatusLegend();
     $('#combat').classList.add('hidden');
+    $('#game').classList.remove('in-combat');
     // The map was hidden during the fight: show it as it is now, without enemies rushing into place.
     this.snapNext = true;
     this.map.snap();
@@ -1008,11 +1013,14 @@ export class App {
 
   renderCombat(): void {
     const el = $('#combat');
+    const game = $('#game');
     if (!this.battle) {
       el.classList.add('hidden');
+      game.classList.remove('in-combat');
       return;
     }
     el.classList.remove('hidden');
+    game.classList.add('in-combat');
     renderCombat(this, el, this.battle);
     this.scheduleAuto();
   }

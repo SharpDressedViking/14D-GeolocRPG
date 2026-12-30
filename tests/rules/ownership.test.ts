@@ -44,3 +44,22 @@ describe('DES-21 state ownership', () => {
     expect(hits).toEqual([]);
   });
 });
+
+describe('DES-15 UI state ownership', () => {
+  const UI_FILES = import.meta.glob('../../src/ui/**/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+  const FORBIDDEN_UI_WRITE_RE =
+    /\b(?:app\.)?(?:s|offer|curOffer)\.(?:coins|inventory|gear|companions|quests|tavernOffers|rewardCards|reserve|base|player|spawns|zones|humiliatedUntil|battle|log|cooldowns)(?:\.\w+|\[[^\]]+\])*\s*(?:[+\-*/]?=[^=]|\+\+|--|\.(?:push|splice|shift|unshift|pop|sort|reverse)\s*\()|delete\s+(?:app\.)?(?:s|offer|curOffer)\.(?:inventory|tavernOffers|cooldowns)/;
+
+  it('no file in src/ui/ directly mutates GameState fields outside settings, tracked, and tips', () => {
+    const hits: string[] = [];
+    for (const [path, content] of Object.entries(UI_FILES)) {
+      const lines = content.split(/\r?\n/);
+      lines.forEach((line, i) => {
+        const trimmed = line.trim();
+        if (trimmed.startsWith('//') || trimmed.startsWith('*')) return;
+        if (FORBIDDEN_UI_WRITE_RE.test(line)) hits.push(`${path}:${i + 1}: ${trimmed}`);
+      });
+    }
+    expect(hits).toEqual([]);
+  });
+});

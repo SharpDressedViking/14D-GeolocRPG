@@ -509,6 +509,12 @@
 > Ultimo backup esterno: nessuno.
 < Last external backup: {0}.
 > Ultimo backup esterno: {0}.
+< Last backup failed: not enough space. Free some space and try again.
+> Ultimo backup non riuscito: spazio insufficiente. Libera spazio e riprova.
+< Last backup failed: storage permission needed. Allow it in Android settings.
+> Ultimo backup non riuscito: serve il permesso di archiviazione. Consentilo nelle impostazioni di Android.
+< Last backup failed. It will try again when you leave the game.
+> Ultimo backup non riuscito. Riproverà quando lasci il gioco.
 < File is too large (max 5 MB).
 > Il file è troppo grande (massimo 5 MB).
 < File is corrupted and could not be read.

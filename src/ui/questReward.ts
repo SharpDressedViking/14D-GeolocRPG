@@ -1,4 +1,5 @@
 import type { App } from '../app';
+import { clearRewardCards } from '../quests';
 import { closeSheet, h, openSheet } from './dom';
 
 /**
@@ -13,7 +14,7 @@ export function openRewardCard(app: App, onDone?: () => void): void {
   const cards = app.s.rewardCards ?? [];
   if (!cards.length) return;
   const finish = () => {
-    app.s.rewardCards = [];
+    clearRewardCards(app.s);
     app.changed();
     onDone?.();
   };

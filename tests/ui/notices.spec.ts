@@ -28,9 +28,9 @@ test('fixed banners follow DES-46 order and save-failed persists until a write s
       return origSet.call(this, k, v);
     };
     app.flush(true);
-    app.renderHud();
   });
 
+  // Save-failed banner appears immediately on failed write, in DES-46 order
   const texts = await phone.page.locator('#banners .banner').allTextContents();
   expect(texts.length).toBeGreaterThanOrEqual(4);
   expect(texts[0]).toMatch(/Game not saved/i);
@@ -38,9 +38,24 @@ test('fixed banners follow DES-46 order and save-failed persists until a write s
   expect(texts[2]).toMatch(/Humiliated/i);
   expect(texts[3]).toMatch(/Offline/i);
 
-  // Still visible after another failed write attempt
-  await phone.page.evaluate(() => (window as any).app.flush(true));
+  // Advance clock across a timer tick while writes still fail -> banner MUST remain visible
+  await phone.page.clock.runFor(1500);
   expect(await phone.page.locator('#banners .banner').first().textContent()).toMatch(/Game not saved/i);
+
+  // Weak GPS signal banner & stale places banner (when online)
+  await phone.page.evaluate(() => {
+    const app = (window as any).app;
+    app.gpsStatus = 'ok';
+    app.realFix = { lat: 45, lon: 9, accuracy: 250, time: Date.now() };
+    app.online = true;
+    app.poiStatus = 'stale';
+    app.renderHud();
+  });
+  const weakTexts = await phone.page.locator('#banners .banner').allTextContents();
+  expect(weakTexts[0]).toMatch(/Game not saved/i);
+  expect(weakTexts[1]).toMatch(/Weak GPS signal/i);
+  expect(weakTexts[2]).toMatch(/Humiliated/i);
+  expect(weakTexts[3]).toMatch(/Places from your last visit/i);
 
   // Restore setItem -> next flush succeeds and clears save-failed banner
   await phone.page.evaluate(() => {
@@ -49,6 +64,30 @@ test('fixed banners follow DES-46 order and save-failed persists until a write s
   });
   const afterTexts = await phone.page.locator('#banners .banner').allTextContents();
   expect(afterTexts.some((t) => /Game not saved/i.test(t))).toBe(false);
+
+  phone.assertClean();
+});
+
+test('save-failed banner stays visible during combat (DES-46)', async ({ context }) => {
+  const phone = await startFreshGame(context);
+  await phone.page.evaluate(() => {
+    const app = (window as any).app;
+    const origSet = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k: string, v: string) {
+      if (k === 'urbanrpg.save') throw new DOMException('QuotaExceededError', 'QuotaExceededError');
+      return origSet.call(this, k, v);
+    };
+    app.startEncounter([{ id: 'pigeon', level: 1 }]);
+  });
+
+  await expect(phone.page.locator('#combat')).toBeVisible();
+  await expect(phone.page.locator('#banners .banner.save-failed')).toBeVisible();
+  const zOrder = await phone.page.evaluate(() => {
+    const b = Number(getComputedStyle(document.getElementById('banners')!).zIndex);
+    const c = Number(getComputedStyle(document.getElementById('combat')!).zIndex);
+    return { b, c };
+  });
+  expect(zOrder.b).toBeGreaterThan(zOrder.c);
 
   phone.assertClean();
 });
@@ -87,11 +126,13 @@ test('repeated exception in loop shows one toast, keeps saving, and sends no tel
   const info = await phone.page.evaluate(() => ({
     throws: (window as any).__tickThrows,
     toasts: (window as any).__toastCount,
+    toastText: document.getElementById('toast')?.textContent ?? '',
     savedAfter: JSON.parse(localStorage.getItem('urbanrpg.save')!).savedAt,
   }));
 
   expect(info.throws).toBeGreaterThanOrEqual(3);
   expect(info.toasts).toBe(1);
+  expect(info.toastText).not.toContain('forced-loop-error-inv22');
   expect(info.savedAfter).toBeGreaterThan(savedBefore);
 
   // Console.error captured the exception, and NO network request reported it (INV-22)
@@ -103,6 +144,95 @@ test('repeated exception in loop shows one toast, keeps saving, and sends no tel
   expect(phone.badNetwork).toEqual([]);
 
   phone.assertClean({ consoleErrors: true });
+});
+
+test('unexpected error in GPS fix is caught without leaking message', async ({ context }) => {
+  const phone = await startFreshGame(context, 'GpsErr');
+  await phone.page.evaluate(() => {
+    const app = (window as any).app;
+    app.s.settings.debug = false;
+    app.handlePosition = () => {
+      throw new Error('gps-secret-detail');
+    };
+  });
+  await phone.sendPosition({ lat: 45.0, lon: 9.0, accuracy: 5 });
+  const toastText = await phone.page.locator('#toast').textContent();
+  expect(toastText).toMatch(/Something went wrong/i);
+  expect(toastText).not.toContain('gps-secret-detail');
+  expect(phone.consoleErrors.some((e) => e.includes('gps-secret-detail'))).toBe(true);
+  phone.assertClean({ consoleErrors: true });
+});
+
+test('window error event is caught without leaking message', async ({ context }) => {
+  const phone = await startFreshGame(context, 'WinErr');
+  await phone.page.evaluate(() => {
+    window.dispatchEvent(new ErrorEvent('error', { error: new Error('window-secret-detail'), message: 'window-secret-detail' }));
+  });
+  const toastText = await phone.page.locator('#toast').textContent();
+  expect(toastText).toMatch(/Something went wrong/i);
+  expect(toastText).not.toContain('window-secret-detail');
+  expect(phone.consoleErrors.some((e) => e.includes('window-secret-detail'))).toBe(true);
+  phone.assertClean({ consoleErrors: true });
+});
+
+test('unhandledrejection event is caught without leaking message', async ({ context }) => {
+  const phone = await startFreshGame(context, 'RejErr');
+  await phone.page.evaluate(() => {
+    const ev = new Event('unhandledrejection') as any;
+    ev.reason = new Error('rejection-secret-detail');
+    window.dispatchEvent(ev);
+  });
+  const toastText = await phone.page.locator('#toast').textContent();
+  expect(toastText).toMatch(/Something went wrong/i);
+  expect(toastText).not.toContain('rejection-secret-detail');
+  expect(phone.consoleErrors.some((e) => e.includes('rejection-secret-detail'))).toBe(true);
+  phone.assertClean({ consoleErrors: true });
+});
+
+test('combatAction separates disallowed actions from internal errors (DES-46)', async ({ context }) => {
+  const phone = await startFreshGame(context, 'CbtErr');
+  await phone.page.evaluate(() => {
+    const app = (window as any).app;
+    app.startEncounter([{ id: 'pigeon', level: 1 }]);
+  });
+  // Disallowed action shows reason without console.error
+  await phone.page.evaluate(() => {
+    const app = (window as any).app;
+    app.battle.phase = 'input';
+    app.battle.active = app.battle.party[0].id;
+    app.combatAction({ type: 'attack', target: 'nonexistent-target' });
+  });
+  expect(await phone.page.locator('#toast').textContent()).toMatch(/Invalid target/i);
+  expect(phone.consoleErrors).toEqual([]);
+
+  // Internal error (non-iterable enemies) logs to console.error and hides detail
+  await phone.page.evaluate(() => {
+    const app = (window as any).app;
+    app.battle.phase = 'input';
+    app.battle.active = app.battle.party[0].id;
+    app.battle.enemies = null;
+    app.combatAction({ type: 'attack', target: 'e1' });
+  });
+  const toastText = await phone.page.locator('#toast').textContent();
+  expect(toastText).toMatch(/Something went wrong/i);
+  expect(toastText).not.toMatch(/iterable|null|Cannot read/i);
+  expect(phone.consoleErrors.length).toBeGreaterThanOrEqual(1);
+  phone.assertClean({ consoleErrors: true });
+});
+
+test('backup error messages do not show raw codes (DES-46)', async ({ context }) => {
+  const phone = await startFreshGame(context, 'Codes');
+  for (const code of ['space', 'permission', 'io']) {
+    await phone.page.evaluate((err) => {
+      localStorage.setItem('urbanrpg.backup', JSON.stringify({ day: '2026-06-15', error: err }));
+    }, code);
+    await phone.page.locator('#btn-menu').click();
+    const text = await phone.page.locator('#sheet .recovery-block').textContent();
+    expect(text).toMatch(/Last backup failed/i);
+    expect(text).not.toContain(`(${code})`);
+    await phone.page.locator('#sheet .sheet-head .icon-btn').click();
+  }
+  phone.assertClean();
 });
 
 test('App.s is never replaced, and import / new game reload the page', async ({ context }) => {

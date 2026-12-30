@@ -67,3 +67,45 @@ test('when no nearby emporium exists, the distant one at 800 m appears', async (
 
   phone.assertClean();
 });
+
+test('travel stop panel applies event effects once via applyEvent (R5/R-7)', async ({ context }) => {
+  const phone = await createPhone(context);
+  await phone.page.goto('/');
+  await phone.page.locator('.name-input').fill('Traveler');
+  await phone.page.getByRole('button', { name: 'Start the adventure' }).click();
+  await expect(phone.page.locator('#game')).toBeVisible();
+
+  const before = await phone.page.evaluate(() => {
+    const app = (window as any).app;
+    Math.random = () => 0; // selects TRAVEL_EVENTS[0] ("The Bus Is \"Arriving\"")
+    app.s.coins = 100;
+    app.s.player.cur.caffeine = 0;
+    app.pos = { lat: 45.0, lon: 9.0, accuracy: 5 };
+    const stop = { id: 'travel-test-1', type: 'travel', name: 'Test Stop', lat: 45.0, lon: 9.0 };
+    app.pois = [stop];
+    app.poiStatus = 'ok';
+    app.inRange = new Set([stop.id]);
+    app.renderHud();
+    return { coins: app.s.coins, caffeine: app.s.player.cur.caffeine, level: app.s.player.level };
+  });
+
+  await phone.page.locator('#nearby .chip', { hasText: 'Test Stop' }).click();
+  await expect(phone.page.locator('#sheet')).toContainText('The Bus Is "Arriving"');
+  await phone.page.getByRole('button', { name: 'Give up, get a coffee' }).click();
+
+  const after = await phone.page.evaluate(() => {
+    const app = (window as any).app;
+    return {
+      coins: app.s.coins,
+      caffeine: app.s.player.cur.caffeine,
+      onCooldown: (app.s.cooldowns['travel:travel-test-1'] ?? 0) > Date.now(),
+    };
+  });
+
+  // TRAVEL_EVENTS[0] choice "Give up, get a coffee": { coins: -5, caffeine: +25% }
+  expect(after.coins).toBe(before.coins - 5 * before.level);
+  expect(after.caffeine).toBeGreaterThan(0);
+  expect(after.onCooldown).toBe(true);
+
+  phone.assertClean();
+});

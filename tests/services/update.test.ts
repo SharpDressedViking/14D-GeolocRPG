@@ -23,7 +23,7 @@ vi.mock('@capgo/capacitor-updater', () => ({
   },
 }));
 
-import { applyUpdateNow, checkForUpdate, localBuild, startUpdater, stopCheck, update } from '../../src/update';
+import { applyUpdateNow, checkForUpdate, localBuild, startUpdater, stopCheck, update, updateLabel } from '../../src/update';
 
 const VALID_SHA = 'a'.repeat(64);
 
@@ -235,5 +235,16 @@ describe('update (DES-29, DES-53)', () => {
       vi.fn(async () => new Response('not found', { status: 404 })),
     );
     expect(await localBuild()).toBe('dev');
+  });
+
+  it('updateLabel hides HTTP status codes and raw errors (DES-46)', () => {
+    update.status = 'error';
+    update.error = 'HTTP 503';
+    expect(updateLabel()).toBe('Could not check for updates. Try again later.');
+    expect(updateLabel()).not.toContain('503');
+    expect(updateLabel()).not.toContain('HTTP');
+
+    update.error = 'offline';
+    expect(updateLabel()).toBe('Offline: could not check for updates.');
   });
 });

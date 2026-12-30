@@ -786,15 +786,23 @@ export function fleeChance(c: Character): number {
   return Math.max(0.2, Math.min(0.95, 0.4 + 0.3 * (c.cur.patience / maxStats(c).patience) + fleeBonus(c)));
 }
 
-/** Execute the current party member's action. Throws on invalid input. */
+/** Raised when a combat action is refused by the rules (not an internal error). */
+export class ActionDisallowedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ActionDisallowedError';
+  }
+}
+
+/** Execute the current party member's action. Throws ActionDisallowedError on invalid input. */
 export function act(b: Battle, s: GameState, a: Action): void {
-  if (b.phase !== 'input') throw new Error('Not waiting for input');
+  if (b.phase !== 'input') throw new ActionDisallowedError('Not waiting for input');
   const actor = current(b)!;
   const ch = actor.char!;
   switch (a.type) {
     case 'attack': {
       const t = find(b, a.target);
-      if (!t || !alive(t) || t.side !== 'enemy') throw new Error('Invalid target');
+      if (!t || !alive(t) || t.side !== 'enemy') throw new ActionDisallowedError('Invalid target');
       say(b, `${actor.name} attacks ${t.name}.`);
       const dmg = hit(b, actor, t, 1, { basic: true });
       if (dmg > 0 && hasClassEffect(ch, 'warrior')) actor.lastWord = 0;
@@ -806,8 +814,8 @@ export function act(b: Battle, s: GameState, a: Action): void {
     case 'item': {
       const def = ITEMS[a.id];
       const t = find(b, a.target);
-      if (!def || def.kind !== 'consumable' || !(s.inventory[a.id] > 0)) throw new Error('No such item');
-      if (!t || !t.char || !alive(t)) throw new Error('Invalid target');
+      if (!def || def.kind !== 'consumable' || !(s.inventory[a.id] > 0)) throw new ActionDisallowedError('No such item');
+      if (!t || !t.char || !alive(t)) throw new ActionDisallowedError('Invalid target');
       s.inventory[a.id] -= 1;
       if (s.inventory[a.id] <= 0) delete s.inventory[a.id];
       say(b, `${actor.name} uses ${def.name}${t === actor ? '' : ` on ${t.name}`}.`);
@@ -816,7 +824,7 @@ export function act(b: Battle, s: GameState, a: Action): void {
       break;
     }
     case 'flee': {
-      if (!canFlee(b)) throw new Error('Cannot flee');
+      if (!canFlee(b)) throw new ActionDisallowedError('Cannot flee');
       say(b, `${actor.name} fakes an important call...`);
       if (chance(fleeChance(ch))) {
         say(b, '"Sorry, I really have to take this." The party slips away.');
@@ -891,18 +899,18 @@ function stun(b: Battle, actor: Combatant, target: Combatant, base: number, line
 
 function useAbility(b: Battle, s: GameState, actor: Combatant, ch: Character, id: string, target?: Combatant): void {
   const def = ABILITIES[id];
-  if (!def) throw new Error('Unknown ability');
-  if (!ch.talents.includes(id)) throw new Error('Ability not learned');
+  if (!def) throw new ActionDisallowedError('Unknown ability');
+  if (!ch.talents.includes(id)) throw new ActionDisallowedError('Ability not learned');
   if ((id === 'secondCall' || id === 'adjourned') && (actor.uses?.[id] ?? 0) > 0) {
-    throw new Error('Already used this fight');
+    throw new ActionDisallowedError('Already used this fight');
   }
   if (id === 'secondCall' && !b.party.some((p) => !alive(p))) {
-    throw new Error('No knocked-out party member');
+    throw new ActionDisallowedError('No knocked-out party member');
   }
-  if (!canAfford(ch, id)) throw new Error('Not enough resources');
+  if (!canAfford(ch, id)) throw new ActionDisallowedError('Not enough resources');
   if ((def.target === 'enemy' && (!target || target.side !== 'enemy' || !alive(target))) ||
       (def.target === 'ally' && (!target || target.side !== 'party' || !alive(target)))) {
-    throw new Error('Invalid target');
+    throw new ActionDisallowedError('Invalid target');
   }
   say(b, `${actor.name} uses ${def.name}!`);
   const paid = abilityCost(ch, id);

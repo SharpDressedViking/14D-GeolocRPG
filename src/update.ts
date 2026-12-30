@@ -283,7 +283,7 @@ export function updateLabel(): string {
     case 'downloading': return 'Downloading update…';
     case 'ready': return 'Update ready. It starts next time you open the app.';
     case 'apk': return 'A new app (APK) is needed for the latest version. Android will ask you to confirm the install; your save stays.';
-    case 'error': return update.error === 'offline' ? 'Offline: could not check for updates.' : `Update check failed: ${update.error}`;
+    case 'error': return update.error === 'offline' ? 'Offline: could not check for updates.' : 'Could not check for updates. Try again later.';
     default: return `Updates are checked automatically${v}.`;
   }
 }

@@ -179,8 +179,8 @@
 > Per l'ultima versione serve una nuova app (APK). Android ti chiederà di confermare l'installazione; il salvataggio resta.
 < Offline: could not check for updates.
 > Offline: impossibile controllare gli aggiornamenti.
-< Update check failed: {0}
-> Controllo aggiornamenti fallito: {0}
+< Could not check for updates. Try again later.
+> Impossibile controllare gli aggiornamenti. Riprova più tardi.
 < Updates are checked automatically.
 > Gli aggiornamenti vengono controllati in automatico.
 < Updates are checked automatically (version {0}).

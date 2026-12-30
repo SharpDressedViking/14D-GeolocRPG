@@ -4,16 +4,16 @@ import type { App } from '../app';
 import { cost, income } from '../data/economy';
 import { applyItem, foeLevel } from '../combat';
 import { applyEvent } from '../events';
-import { autoSpend, randomCompanion, temperament } from '../build';
+import { autoSpend, temperament } from '../build';
 import { accessoryBonus, clampToMax, gearAttack, gearAttrBonus, maxStats, priceMult, recruitCost, spendPoint, unlockedAbilities, xpToNext, RESOURCES } from '../character';
 import { ABILITIES, CLASSES, MAX_LEVEL } from '../data/classes';
 import { localDay } from '../walk';
 import { TRAVEL_EVENTS, type TravelEvent } from '../data/events';
 import { ITEMS, shopStock, type ItemKind } from '../data/items';
 import { GEAR_BAG_MAX, RARITIES } from '../data/gear';
-import { affixRows, affixText, armorerGear, bagFull, rollCascade, gearDef, gearLabel, gearSellPrice, isGearItem } from '../gear';
+import { affixRows, affixText, armorerGear, bagFull, equipGear, gearDef, gearLabel, gearSellPrice, isGearItem, sellAllKnockoffs, sellGear, unequipGear } from '../gear';
 import { STATS } from '../data/stats';
-import { COOLDOWNS_MS, HIRE_ODDS, PLACES } from '../data/places';
+import { COOLDOWNS_MS, PLACES } from '../data/places';
 import { GUILD_BONUS, QUEST_GIVERS, SHOP_PROFILES } from '../data/subtypes';
 import { ENEMIES } from '../data/enemies';
 import { ZONE_RULES } from '../data/zones';
@@ -22,18 +22,18 @@ import { zoneTheme } from '../zones';
 import { canDrinkTapWater, rest, restAmounts, restCost, restTiers, TAP_WATER } from '../rest';
 import { resetTips } from '../tutorial';
 import { atBase, BASE, BASE_REST, canPlaceBase, deposit, moveCost, movedThisWeek, nextWeeklyReset, placeBase, storageFull, storeCompanion, swapCompanion, takeCompanion, withdraw } from '../base';
-import { canReportDelivery, generateQuestOffers, questBonusText, questStatus, reportDeliveryUnreachable, turnInQuests } from '../quests';
+import { abandonQuest, acceptQuest, canReportDelivery, ensureTavernOffer, hireCompanion, questBonusText, questStatus, reportDeliveryUnreachable, turnInQuests } from '../quests';
 import { knownOffStreet } from '../roads';
 import { clearCurrent } from '../saves';
 import { renderRecoveryBlock } from './recovery';
 import {
-  addLog, COMPANION_DEPOT, isHumiliated, MAX_ACTIVE_QUESTS, maxCompanions, onCooldown, partyDiscount, party, setCooldown,
+  addItem, addLog, buyConsumable, buyGearItem, COMPANION_DEPOT, dismissCompanion, isHumiliated, MAX_ACTIVE_QUESTS, maxCompanions, onCooldown, partyDiscount, party, sellConsumable, setCooldown,
 } from '../state';
-import type { AttrId, Attributes, Character, GameState, Gear, Poi, Quest, Spawn, TavernOffer, Zone } from '../types';
-import { chance, distance, formatDistance, formatDuration, pick, uid } from '../util';
+import type { AttrId, Attributes, Character, Gear, Poi, Quest, Spawn, TavernOffer, Zone } from '../types';
+import { chance, distance, formatDistance, formatDuration, pick } from '../util';
 import { statRows } from './classCard';
 import { openTalents } from './talents';
-import { oppositeClass, TALENTS } from '../data/talents';
+import { TALENTS } from '../data/talents';
 import { activeTrack, setTrack, STORY_TRACK } from '../tracking';
 import { bar, closeSheet, h, openSheet, pushSheet, setSheetReopen, toast } from './dom';
 import { MAP_STYLES } from './map';
@@ -41,7 +41,7 @@ import { ICON_STYLES, setIconPrefs } from './pixelIcons';
 import { UNIQUES } from '../data/uniques';
 import { canReportPlace, currentStep, reportPlaceUnreachable, stepText } from '../campaign';
 import { openStory, storyHudText, storyUnreachableButton } from './story';
-import { GUIDE, guideObjective, guideOnBaseSetUp, guidePlaceHint, guideTavernExtras } from '../guide';
+import { GUIDE, guideObjective, guideOnBaseSetUp, guidePlaceHint } from '../guide';
 import { guideUnreachableButton } from './guide';
 import { APK_URL, applyUpdateNow, checkForUpdate, update, updateLabel } from '../update';
 
@@ -78,11 +78,6 @@ function memberLine(c: Character): HTMLElement {
       bar(c.cur.patience, m.patience, 'patience thin', `🧘 ${Math.floor(c.cur.patience)}/${m.patience}`),
     ),
   );
-}
-
-function addItem(s: GameState, id: string, n = 1): void {
-  s.inventory[id] = (s.inventory[id] ?? 0) + n;
-  if (s.inventory[id] <= 0) delete s.inventory[id];
 }
 
 // ---------- places ----------
@@ -287,33 +282,7 @@ function restSection(app: App, kind: string | undefined, poiId: string | undefin
 }
 
 function tavernOffer(app: App, poi: Poi): TavernOffer {
-  const s = app.s;
-  const now = Date.now();
-  let offer = s.tavernOffers[poi.id];
-  if (!offer || offer.expires < now) {
-    const isTavern = poi.type === 'tavern';
-    const n = isTavern ? rollCascade(HIRE_ODDS.map((o) => ({ value: o.n, p: o.p }))) : 0;
-    offer = {
-      expires: now + COOLDOWNS_MS.tavernOffers,
-      companions: Array.from({ length: n }, () => randomCompanion(s.player.level)),
-      quests: generateQuestOffers(poi, app.pois, s.player.level, isTavern ? 2 : 1),
-    };
-    s.tavernOffers[poi.id] = offer;
-    // forget expired offers
-    for (const [k, o] of Object.entries(s.tavernOffers)) if (o.expires < now) delete s.tavernOffers[k];
-  }
-  // Tutorial at this Tavern: a free companion, then the practice quest.
-  const extra = guideTavernExtras(s, poi.id);
-  if (extra.freeCompanion && !offer.freeId) {
-    // Of the class opposite the player's: it covers what the player lacks (user, 19/12).
-    const c = randomCompanion(s.player.level, oppositeClass(s.player.classId));
-    offer.companions = [c]; // the tutorial Tavern offers only this one (user, 19/12)
-    offer.freeId = c.id;
-    offer.quests = []; // its job comes next
-  }
-  // ...and only the practice job on its board.
-  if (extra.quest && !offer.quests.some((q) => q.tutorial)) offer.quests = [extra.quest];
-  return offer;
+  return ensureTavernOffer(app.s, poi, app.pois, Date.now());
 }
 
 function handInSection(app: App, reopen: () => void, at?: Poi): HTMLElement {
@@ -358,10 +327,7 @@ function questBoard(app: App, poi: Poi, reopen: () => void): HTMLElement {
               class: 'btn',
               disabled: full,
               onclick: () => {
-                s.quests.push(q);
-                s.tracked = q.id; // a new quest becomes the active one (the tutorial still wins while it runs)
-                offer.quests = offer.quests.filter((x) => x !== q);
-                addLog(s, `Quest accepted: ${q.title}.`);
+                if (!acceptQuest(s, poi.id, q)) return;
                 reopen();
               },
             },
@@ -412,16 +378,9 @@ function openRecruitSheet(app: App, poi: Poi, c: Character, offer: TavernOffer, 
         class: 'btn primary',
         disabled: full || s.coins < cost,
         onclick: () => {
-          const curOffer = s.tavernOffers[poi.id];
-          if (!curOffer || !curOffer.companions.some((x) => x.id === c.id)) return;
-          if (s.companions.length >= maxCompanions(s)) return;
-          const curCost = curOffer.freeId === c.id ? 0 : recruitCost(c, s.player, partyDiscount(s, 'tavern'));
-          if (s.coins < curCost) return;
-          s.coins -= curCost;
-          s.companions.push(c);
-          curOffer.companions = curOffer.companions.filter((x) => x.id !== c.id);
-          addLog(s, `${c.name} joined the party.`);
-          toast(`${c.name} joined the party!`);
+          const hired = hireCompanion(s, poi.id, c.id);
+          if (!hired) return;
+          toast(`${hired.name} joined the party!`);
           close();
           reopen();
         },
@@ -496,13 +455,11 @@ function shopSection(app: App, poi: Poi, reopen: () => void): HTMLElement {
               class: 'btn small',
               disabled: s.coins < price || soldOut || full,
               onclick: () => {
-                s.coins -= price;
                 if (gear) {
-                  s.gear.push({ ...gear, affixes: [...gear.affixes], uid: uid('g') });
-                  setCooldown(s, boughtKey, untilMidnight());
+                  if (!buyGearItem(s, gear, price, GEAR_BAG_MAX, boughtKey, untilMidnight())) return;
                   toast(`Bought ${gearLabel(gear)}.`);
                 } else {
-                  addItem(s, it.id);
+                  if (!buyConsumable(s, it.id, price)) return;
                   toast(`Bought ${it.name}.`);
                 }
                 reopen();
@@ -528,9 +485,9 @@ function sellSection(app: App, reopen: () => void): HTMLElement {
       ? h('button', {
           class: 'btn small',
           onclick: () => {
-            s.gear = s.gear.filter((g) => g.rarity !== 'knockoff');
-            s.coins += greyValue;
-            toast(`Sold ${greys.length} Knock-off${greys.length > 1 ? 's' : ''} for ${greyValue} coins.`);
+            const sold = sellAllKnockoffs(s);
+            if (!sold.count) return;
+            toast(`Sold ${sold.count} Knock-off${sold.count > 1 ? 's' : ''} for ${sold.value} coins.`);
             reopen();
           },
         }, `Sell all Knock-offs (${greys.length}) +🪙 ${greyValue}`)
@@ -545,7 +502,7 @@ function sellSection(app: App, reopen: () => void): HTMLElement {
           'div',
           { class: 'shop-row' },
           h('div', null, h('b', null, `${it.icon} ${it.name} ×${n}`)),
-          h('button', { class: 'btn small', onclick: () => { addItem(s, id, -1); s.coins += price; reopen(); } }, `+🪙 ${price}`),
+          h('button', { class: 'btn small', onclick: () => { if (sellConsumable(s, id, price)) reopen(); } }, `+🪙 ${price}`),
         );
       }),
       s.gear.map((g) => {
@@ -558,8 +515,7 @@ function sellSection(app: App, reopen: () => void): HTMLElement {
             class: 'btn small',
             onclick: () => {
               if (g.rarity !== 'knockoff' && g.rarity !== 'standard' && !confirmTwice(`sell-${g.uid}`)) return toast('Tap again to sell.');
-              s.gear = s.gear.filter((x) => x !== g);
-              s.coins += price;
+              if (sellGear(s, g) === null) return;
               reopen();
             },
           }, `+🪙 ${price}`),
@@ -685,10 +641,7 @@ function openCharacter(app: App, c: Character, back: () => void): void {
             class: 'btn ghost small',
             onclick: () => {
               if (!confirmTwice(`dismiss-${c.id}`)) return toast('Tap again to dismiss.');
-              if (c.weapon) s.gear.push(c.weapon);
-              if (c.accessory) s.gear.push(c.accessory);
-              s.companions = s.companions.filter((x) => x !== c);
-              addLog(s, `${c.name} left the party.`);
+              if (!dismissCompanion(s, c)) return;
               app.changed();
               close();
             },
@@ -807,9 +760,7 @@ function openEquip(app: App, c: Character, slot: 'weapon' | 'accessory', back: (
       ? h('button', {
           class: 'btn list',
           onclick: () => {
-            if (bagFull(s)) return toast(`Bag full (${GEAR_BAG_MAX}). Sell something first.`);
-            s.gear.push(cur);
-            c[slot] = null;
+            if (!unequipGear(s, c, slot)) return toast(`Bag full (${GEAR_BAG_MAX}). Sell something first.`);
             done();
           },
         }, 'Unequip')
@@ -821,9 +772,7 @@ function openEquip(app: App, c: Character, slot: 'weapon' | 'accessory', back: (
             {
               class: 'btn list',
               onclick: () => {
-                s.gear = s.gear.filter((x) => x !== g);
-                if (c[slot]) s.gear.push(c[slot]!);
-                c[slot] = g;
+                if (!equipGear(s, c, slot, g)) return;
                 done();
               },
             },
@@ -919,7 +868,7 @@ export function openQuests(app: App): void {
               class: 'btn ghost small',
               onclick: () => {
                 if (!confirmTwice(`abandon-${q.id}`)) return toast('Tap again to abandon.');
-                s.quests = s.quests.filter((x) => x !== q);
+                if (!abandonQuest(s, q)) return;
                 app.changed();
                 openQuests(app);
               },

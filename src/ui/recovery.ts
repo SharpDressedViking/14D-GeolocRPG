@@ -67,7 +67,13 @@ function lastExternalBackupText(): string {
           : '';
     const err = typeof obj?.error === 'string' && obj.error ? obj.error : '';
     const base = date ? tr(`Last external backup: ${date}.`) : tr('Last external backup: none yet.');
-    return err ? `${base} (${tr(err)})` : base;
+    if (!err) return base;
+    const reason = err === 'space'
+      ? tr('Last backup failed: not enough space. Free some space and try again.')
+      : err === 'permission'
+        ? tr('Last backup failed: storage permission needed. Allow it in Android settings.')
+        : tr('Last backup failed. It will try again when you leave the game.');
+    return `${base} ${reason}`;
   } catch {
     if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return tr(`Last external backup: ${raw}.`);
   }
