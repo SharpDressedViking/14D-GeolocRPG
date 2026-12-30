@@ -12,7 +12,7 @@ import { cacheCenter, cachedPois, cachedStoryPois, cacheFar, ensureRoads, fetchF
 import { fakePois, REFETCH_DISTANCE } from './pois';
 import { onVisit, onWalked } from './quests';
 import { captureBefore, fromSavedBattle, type SavedBattleBefore } from './savedBattle';
-import { externalCopy, stopWriting, writeCurrent } from './saves';
+import { externalCopy, stopWriting, writeCurrent, type CopyEnvelope } from './saves';
 import { addLog, fixClock, isHumiliated, onCooldown, tick } from './state';
 import { SPAWN, updateSpawns, wanderSpawns } from './spawns';
 import type { GameState, Poi, Spawn, Zone } from './types';
@@ -44,6 +44,7 @@ export interface AppNotice {
   lines: string[];
   button?: string;
   onClose?: () => void;
+  onDismiss?: () => void;
 }
 
 interface BackupMeta {
@@ -130,7 +131,7 @@ export class App {
   private lastExternalText: string | null = null;
   private externalAttemptedDay: string | null = null;
   private externalWriting = false;
-  private externalPending: { text: string; day: string; at: number } | null = null;
+  private externalPending: CopyEnvelope | null = null;
   /** Saved battle metadata kept alongside App.battle, outside Battle (DES-38). */
   private battleOrigin: { lat: number; lon: number } | null = null;
   private battleBefore: SavedBattleBefore | null = null;
@@ -358,9 +359,7 @@ export class App {
 
   /** Debug: move the simulated position. */
   moveTo(lat: number, lon: number, opts: { teleport?: boolean } = {}): void {
-    const hadPos = !!this.pos;
     this.handlePosition({ lat, lon, accuracy: 5, time: Date.now(), simulated: true, teleport: opts.teleport });
-    if (hadPos) this.flush(true);
   }
 
   simStep(north: number, east: number): void {
@@ -792,7 +791,7 @@ export class App {
         ...n.lines.map((l) => h('p', null, l)),
         h('button', { class: 'btn primary', onclick: () => { closeSheet(); n.onClose?.(); done(); } }, n.button ?? 'OK'),
       );
-      openSheet(n.title, body, () => { n.onClose?.(); done(); }, { modal: true });
+      openSheet(n.title, body, () => { (n.onDismiss ?? n.onClose)?.(); done(); }, { modal: true });
     } else if (hasReward) {
       openRewardCard(this, done);
     } else if (hasStory) {
@@ -852,11 +851,12 @@ export class App {
     this.nextCard();
   }
 
-  /** Story progress messages; a finished step opens its card (outro, or the boss choice). */
+  /** Story progress messages; a finished step writes immediately and opens its card (outro, or the boss choice). */
   storyNews(msgs: string[]): void {
     for (const m of msgs) toast(m, 4000);
     if (!msgs.length) return;
     this.storyPlaceMoved();
+    this.flush(true);
     this.showStoryCard();
   }
 
@@ -1171,12 +1171,15 @@ export class App {
         saveBackupMeta({ ...readBackupMeta(), asked: true });
         void askBackupPermission();
       },
+      onDismiss: () => {
+        saveBackupMeta({ ...readBackupMeta(), asked: true });
+      },
     });
   }
 
   /** Schedules an external backup file write (DES-45): one in flight, keeps only latest text. */
-  private scheduleExternalWrite(text: string, day: string, at: number): void {
-    this.externalPending = { text, day, at };
+  private scheduleExternalWrite(copy: CopyEnvelope): void {
+    this.externalPending = copy;
     if (this.externalWriting) return;
     void this.drainExternalWrites();
   }
@@ -1187,23 +1190,10 @@ export class App {
       while (this.externalPending) {
         const next = this.externalPending;
         this.externalPending = null;
-        const res = await writeBackup({
-          format: 1,
-          reason: 'external',
-          seq: 0,
-          savedAt: next.at,
-          day: next.day,
-          build: '1',
-          hero: {
-            name: this.s.player.name,
-            classId: this.s.player.classId,
-            level: this.s.player.level,
-          },
-          text: next.text,
-        });
+        const res = await writeBackup(next);
         if (res.ok) {
           this.lastExternalText = next.text;
-          saveBackupMeta({ ...readBackupMeta(), day: next.day, at: next.at, error: null });
+          saveBackupMeta({ ...readBackupMeta(), day: next.day, at: next.savedAt, error: null });
         } else {
           saveBackupMeta({ ...readBackupMeta(), error: res.error, errorAt: Date.now() });
         }
@@ -1213,17 +1203,16 @@ export class App {
     }
   }
 
-  private maybeWriteExternal(text: string, isBackground: boolean): void {
-    const now = Date.now();
-    const day = localDay(now);
+  private maybeWriteExternal(copy: CopyEnvelope, isBackground: boolean): void {
+    const day = localDay(Date.now());
     const meta = readBackupMeta();
-    if (isBackground && text !== this.lastExternalText) {
-      this.scheduleExternalWrite(text, day, now);
+    if (isBackground && copy.text !== this.lastExternalText) {
+      this.scheduleExternalWrite(copy);
       return;
     }
     if (meta.day !== day && this.externalAttemptedDay !== day) {
       this.externalAttemptedDay = day;
-      this.scheduleExternalWrite(text, day, now);
+      this.scheduleExternalWrite(copy);
     }
   }
 
@@ -1246,7 +1235,7 @@ export class App {
         this.dirty = false;
         if (recovered && this.map) this.renderHud();
         const copy = externalCopy();
-        if (copy) this.maybeWriteExternal(copy.text, isBackground);
+        if (copy) this.maybeWriteExternal(copy, isBackground);
       } else {
         const changed = !this.saveFailed;
         this.saveFailed = true;
@@ -1256,7 +1245,7 @@ export class App {
     } else if (isBackground && this.lastExternalText !== null) {
       const copy = externalCopy();
       if (copy && copy.text !== this.lastExternalText) {
-        this.scheduleExternalWrite(copy.text, localDay(Date.now()), Date.now());
+        this.scheduleExternalWrite(copy);
       }
     }
   }

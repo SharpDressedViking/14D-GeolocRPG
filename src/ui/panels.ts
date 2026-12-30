@@ -182,7 +182,7 @@ export function openSpawn(app: App, sp: Spawn): void {
   else if (dist > SPAWN.tapRange) body.append(h('p', null, `You are ${formatDistance(dist)} away. Get within ${SPAWN.tapRange} m and tap it to fight.`));
   else body.append(h('button', { class: 'btn primary', onclick: () => app.startEncounter(sp.enemies, { spawnId: sp.id }) }, '⚔️ Fight'));
   if (s.settings.debug && dist > SPAWN.tapRange) {
-    body.append(h('button', { class: 'btn', onclick: () => { app.moveTo(sp.lat, sp.lon, { teleport: true }); openSpawn(app, sp); } }, '🐞 Teleport next to it'));
+    body.append(h('button', { class: 'btn', onclick: () => { app.moveTo(sp.lat, sp.lon, { teleport: true }); if (!arrivalCard(app)) openSpawn(app, sp); } }, '🐞 Teleport next to it'));
   }
   if (sp.tutorial && dist > SPAWN.tapRange) body.append(guideUnreachableButton(app, sp.id, () => closeSheet()) ?? '');
   openSheet(`${lead.icon} ${sp.enemies.length > 1 ? `${lead.name} & co.` : lead.name}`, body);

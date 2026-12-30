@@ -8,7 +8,7 @@ import { distance, formatDistance, formatDuration } from '../util';
 import { WALK, nextDailyGoal } from '../walk';
 import { $, bar, h } from './dom';
 import { charIcon, openPlace, shortName } from './panels';
-import { openStory, openStoryCard, storyHudText } from './story';
+import { openStory, storyHudText } from './story';
 import { guideStep } from '../guide';
 import { storyStatus } from '../campaign';
 import { activeTrack, STORY_TRACK } from '../tracking';
@@ -128,7 +128,7 @@ function storyLine(app: App): HTMLElement | null {
   const text = storyHudText(app);
   if (!text) return null;
   const card = !!s.campaign.unread || s.campaign.pendingChoice !== null;
-  return h('button', { class: 'chip chip-story', onclick: () => (card ? openStoryCard(app) : openStory(app)) }, text);
+  return h('button', { class: 'chip chip-story', onclick: () => (card ? app.showStoryCard() : openStory(app)) }, text);
 }
 
 function walkLine(s: App['s']): HTMLElement {
