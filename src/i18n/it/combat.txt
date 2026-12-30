@@ -155,6 +155,8 @@
 > Te ne vai a metà scontro. Nessuno ti segue. Nessuno applaude, però.
 < The zone closes behind you. No second attempt today.
 > La zona si chiude alle tue spalle. Niente secondo tentativo oggi.
+< The zone resets behind you. You can try again after a short wait.
+> La zona si azzera alle tue spalle. Puoi riprovare dopo una breve attesa.
 < Used this fight
 > Già usata in questo scontro
 < Nobody to pick up

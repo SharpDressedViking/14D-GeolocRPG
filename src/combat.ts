@@ -746,10 +746,14 @@ export function grantRewards(b: Battle, s: GameState): Rewards {
 }
 
 /** The party walked away from the fight: counts as fleeing, no rewards. */
-export function walkAway(b: Battle): void {
+export function walkAway(b: Battle, closesForToday = true): void {
   if (b.outcome) return;
   say(b, 'You walk away mid-fight. Nobody follows. Nobody claps either.');
-  if (b.zone) say(b, 'The zone closes behind you. No second attempt today.');
+  if (b.zone) {
+    say(b, closesForToday
+      ? 'The zone closes behind you. No second attempt today.'
+      : 'The zone resets behind you. You can try again after a short wait.');
+  }
   b.outcome = 'fled';
   b.walkedAway = true;
   finish(b);

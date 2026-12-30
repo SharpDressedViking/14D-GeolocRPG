@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createCharacter } from '../../src/character';
+import { startBattle, walkAway } from '../../src/combat';
 import { ZONE_RULES } from '../../src/data/zones';
+import { settle } from '../../src/outcome';
 import { newGame, onCooldown } from '../../src/state';
 import type { Zone } from '../../src/types';
 import { abandonZone, closeInterruptedZones, isZoneRunning, startZoneRun, updateZones } from '../../src/zones';
@@ -151,5 +153,98 @@ describe('DES-41 zone lifecycle', () => {
 
     expect(closeInterruptedZones(s, now)).toBe(true);
     expect(s.player.cur.dignity).toBe(0);
+  });
+
+  it('last wave win transitions daily, story, and tutorial zones from running to cleared (DES-41)', () => {
+    const s = newGame('Alex', 'warrior');
+    s.campaign.started = true;
+    s.campaign.step = 5; // Act 1 final zone step
+    s.campaign.place = { name: 'Old Square', lat: 45, lon: 9 };
+
+    // 1. Daily zone: running -> cleared
+    const daily = makeZone({ id: 'd-clear', found: true, run: false, wave: 0 });
+    s.zones.list.push(daily);
+    startZoneRun(daily);
+    const bDaily = startBattle(s, [{ id: 'pigeon', level: 1 }], { hostile: true, zone: { id: daily.id, wave: 2, waves: 3 } });
+    Object.assign(bDaily, { outcome: 'win', rewards: { xp: 10, coins: 5, items: [], messages: [], defeated: ['pigeon'] } });
+    settle(s, bDaily);
+    expect(daily.cleared).toBe(true);
+    expect(daily.run).toBe(false);
+
+    // 2. Story zone: running -> cleared (and completes campaign step)
+    const story = makeZone({ id: 's-clear', found: true, story: true, run: false, wave: 0 });
+    s.campaign.zone = story;
+    startZoneRun(story);
+    const bStory = startBattle(s, [{ id: 'pigeon', level: 1 }], { hostile: true, zone: { id: story.id, wave: 1, waves: 2 } });
+    Object.assign(bStory, { outcome: 'win', rewards: { xp: 10, coins: 5, items: [], messages: [], defeated: ['pigeon'] } });
+    settle(s, bStory);
+    expect(story.cleared).toBe(true);
+    expect(story.run).toBe(false);
+
+    // 3. Tutorial zone: running -> cleared
+    const tut = makeZone({ id: 't-clear', found: true, tutorial: true, run: false, wave: 0 });
+    s.tutorial.zone = tut;
+    s.tutorial.step = 4;
+    startZoneRun(tut);
+    const bTut = startBattle(s, [{ id: 'pigeon', level: 1 }], { hostile: true, zone: { id: tut.id, wave: 1, waves: 2 } });
+    Object.assign(bTut, { outcome: 'win', rewards: { xp: 10, coins: 5, items: [], messages: [], defeated: ['pigeon'] } });
+    settle(s, bTut);
+    expect(tut.cleared).toBe(true);
+    expect(tut.run).toBe(false);
+  });
+
+  it('walk-away marks daily zone lost (terminal), while story and tutorial only enter cooldown (DES-41)', () => {
+    const s = newGame('Alex', 'warrior');
+    const now = Date.now();
+    const daily = makeZone({ id: 'd-walk', found: true });
+    const story = makeZone({ id: 's-walk', found: true, story: true });
+    const tut = makeZone({ id: 't-walk', found: true, tutorial: true });
+    s.zones.list.push(daily);
+    s.campaign.zone = story;
+    s.tutorial.zone = tut;
+
+    for (const z of [daily, story, tut]) {
+      startZoneRun(z);
+      const b = startBattle(s, [{ id: 'pigeon', level: 1 }], { hostile: true, zone: { id: z.id, wave: 0, waves: 2 } });
+      walkAway(b);
+      settle(s, b);
+    }
+
+    expect(daily.lost).toBe(true);
+    expect(daily.run).toBe(false);
+    expect(onCooldown(s, 'zone:d-walk', now)).toBe(ZONE_RULES.retryMs);
+
+    expect(story.lost).toBeUndefined();
+    expect(story.run).toBe(false);
+    expect(onCooldown(s, 'zone:s-walk', now)).toBe(ZONE_RULES.retryMs);
+
+    expect(tut.lost).toBeUndefined();
+    expect(tut.run).toBe(false);
+    expect(onCooldown(s, 'zone:t-walk', now)).toBe(60_000);
+  });
+
+  it('defeat closes daily, story, and tutorial runs into cooldown without setting lost (DES-41)', () => {
+    const s = newGame('Alex', 'warrior');
+    const now = Date.now();
+    const daily = makeZone({ id: 'd-lose', found: true });
+    const story = makeZone({ id: 's-lose', found: true, story: true });
+    const tut = makeZone({ id: 't-lose', found: true, tutorial: true });
+    s.zones.list.push(daily);
+    s.campaign.zone = story;
+    s.tutorial.zone = tut;
+
+    for (const z of [daily, story, tut]) {
+      startZoneRun(z);
+      const b = startBattle(s, [{ id: 'pigeon', level: 1 }], { hostile: true, zone: { id: z.id, wave: 0, waves: 2 } });
+      Object.assign(b, { outcome: 'lose' });
+      settle(s, b);
+      expect(z.lost).toBeUndefined();
+      expect(z.run).toBe(false);
+      expect(z.wave).toBe(0);
+    }
+
+    expect(onCooldown(s, 'zone:d-lose', now)).toBe(ZONE_RULES.retryMs);
+    expect(onCooldown(s, 'zone:s-lose', now)).toBe(ZONE_RULES.retryMs);
+    expect(onCooldown(s, 'zone:t-lose', now)).toBe(60_000);
   });
 });

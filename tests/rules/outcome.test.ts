@@ -148,4 +148,123 @@ describe('DES-39 / INV-1 / INV-16 settle()', () => {
       expect(() => act(b, s, { type: 'flee' })).toThrow();
     }
   });
+
+  it('win counts pestControl quests and zoneClearing quests; lose and fled do not', () => {
+    const s = newGame('Alex', 'warrior');
+    s.quests.push({
+      id: 'q-pest', kind: 'pestControl', title: 'Pigeons', text: '',
+      rewardCoins: 10, rewardXp: 10, enemyId: 'pigeon', count: 2, progress: 0, done: false,
+    });
+    s.quests.push({
+      id: 'q-zone', kind: 'zoneClearing', title: 'Clear a Zone', text: '',
+      rewardCoins: 20, rewardXp: 20, done: false,
+    });
+    s.zones.list.push({
+      id: 'z-q', name: 'Park', theme: 'park', lat: 45, lon: 9, found: true, wave: 0, cleared: false, run: true,
+    });
+
+    const bLose = makeFinishedBattle(s, 'lose', { spawnId: 's1' });
+    settle(s, bLose);
+    expect(s.quests[0].progress).toBe(0);
+    expect(s.quests[1].done).toBe(false);
+
+    const bWin = makeFinishedBattle(s, 'win', { spawnId: 's2' });
+    settle(s, bWin);
+    expect(s.quests[0].progress).toBe(1);
+    expect(s.quests[0].done).toBe(false);
+    expect(s.quests[1].done).toBe(false);
+
+    const bZoneWin = makeFinishedBattle(s, 'win', { hostile: true, zone: { id: 'z-q', wave: 1, waves: 2 } });
+    settle(s, bZoneWin);
+    expect(s.quests[0].progress).toBe(2);
+    expect(s.quests[0].done).toBe(true);
+    expect(s.quests[1].done).toBe(true);
+    expect(readSave(serialize(s)).outcome).toBe('ok');
+  });
+
+  it('story fight completes step once without double-counting storyOnBattleWon; story zone completes step', () => {
+    const s = newGame('Alex', 'warrior');
+    // Test 1: Story fight during defeat step (index 3) must complete step ONCE and NOT also call storyOnBattleWon
+    s.campaign.started = true;
+    s.campaign.step = 3; // defeat (count 5)
+    s.campaign.progress = 0;
+    const coinsBefore1 = s.coins;
+    const bStoryOnDefeat = makeFinishedBattle(s, 'win', { story: true });
+    settle(s, bStoryOnDefeat);
+    expect(s.campaign.step).toBe(4);
+    expect(s.campaign.started).toBe(false);
+    expect(s.campaign.progress).toBe(0); // would be 1 if storyOnBattleWon ran on b.story
+    expect(s.coins).toBeGreaterThan(coinsBefore1);
+
+    // Test 2: Normal fight during defeat step (index 3) increments story progress by 1
+    s.campaign.started = true;
+    s.campaign.step = 3;
+    s.campaign.progress = 0;
+    const bNormal = makeFinishedBattle(s, 'win', { spawnId: 'sp-n' });
+    settle(s, bNormal);
+    expect(s.campaign.progress).toBe(1);
+    expect(s.campaign.step).toBe(3);
+
+    // Test 3: Story fight on fight step (index 4) completes step 4 -> 5
+    s.campaign.started = true;
+    s.campaign.step = 4; // fight
+    s.campaign.place = { name: 'Old Square', lat: 45, lon: 9 };
+    const bStoryFight = makeFinishedBattle(s, 'win', { story: true });
+    settle(s, bStoryFight);
+    expect(s.campaign.step).toBe(5);
+    expect(s.campaign.started).toBe(false);
+    expect(bStoryFight.extra?.length).toBeGreaterThan(0);
+
+    // Test 4: Story zone last wave win completes step 5 (advances act)
+    s.campaign.started = true;
+    s.campaign.step = 5; // zone
+    s.campaign.place = { name: 'Old Square', lat: 45, lon: 9 };
+    const zStory: Zone = {
+      id: 'z-story', name: 'Story Park', theme: 'park', lat: 45, lon: 9, found: true, wave: 1, cleared: false, run: true, story: true,
+    };
+    s.campaign.zone = zStory;
+    const coinsBeforeZone = s.coins;
+    const zonesClearedBefore = s.journal.zonesCleared;
+    const bStoryZone = makeFinishedBattle(s, 'win', { hostile: true, zone: { id: 'z-story', wave: 1, waves: 2 } });
+    settle(s, bStoryZone);
+    expect(zStory.cleared).toBe(true);
+    expect(zStory.run).toBe(false);
+    expect(s.journal.zonesCleared).toBe(zonesClearedBefore + 1);
+    expect(s.campaign.started).toBe(false);
+    expect(s.campaign.zone).toBeNull();
+    expect(s.coins).toBeGreaterThan(coinsBeforeZone);
+    expect(readSave(serialize(s)).outcome).toBe('ok');
+  });
+
+  it('tutorial fight win and tutorial zone clear notify guide (DES-39)', () => {
+    // 1. Tutorial fight win
+    const s1 = newGame('Alex', 'warrior');
+    s1.tutorial.done = false;
+    s1.tutorial.step = 0; // 'fight'
+    s1.tutorial.spawnId = 'tut-spawn';
+    s1.tutorial.unread = null;
+    s1.spawns.push({ id: 'tut-spawn', lat: 45, lon: 9, expires: Date.now() + 60_000, enemies: [{ id: 'pigeon', level: 1 }] });
+    const bFight = makeFinishedBattle(s1, 'win', { spawnId: 'tut-spawn' });
+    settle(s1, bFight);
+    expect(s1.tutorial.spawnId).toBeNull();
+    expect(s1.tutorial.step).toBe(1);
+    expect(s1.tutorial.unread).not.toBeNull();
+    expect(readSave(serialize(s1)).outcome).toBe('ok');
+
+    // 2. Tutorial zone clear
+    const s2 = newGame('Alex', 'warrior');
+    s2.tutorial.done = false;
+    s2.tutorial.step = 4; // 'zone'
+    s2.tutorial.unread = null;
+    const zTut: Zone = {
+      id: 'z-tut-clear', name: 'Practice', theme: 'park', lat: 45, lon: 9, found: true, wave: 1, cleared: false, run: true, tutorial: true,
+    };
+    s2.tutorial.zone = zTut;
+    const bZone = makeFinishedBattle(s2, 'win', { hostile: true, zone: { id: 'z-tut-clear', wave: 1, waves: 2 } });
+    settle(s2, bZone);
+    expect(zTut.cleared).toBe(true);
+    expect(s2.tutorial.zone).toBeNull();
+    expect(s2.tutorial.unread).not.toBeNull();
+    expect(readSave(serialize(s2)).outcome).toBe('ok');
+  });
 });

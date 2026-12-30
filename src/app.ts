@@ -924,12 +924,15 @@ export class App {
   /** Walking away from a fight counts as fleeing. GPS jumps 20-50 m in cities, so: warn, then wait. */
   private checkWalkAway(now = Date.now()): void {
     const b = this.battle;
-    if (!b || b.outcome || !this.battleOrigin || !this.pos) return;
+    if (!b || b.outcome || !this.battleOrigin || !this.pos || this.posStale) return;
     const d = distance(this.battleOrigin, this.pos);
     const WALK_AWAY = b.zone ? WALK_AWAY_ZONE : WALK_AWAY_FIGHT;
+    const zone = b.zone && findZone(this.s, b.zone.id);
+    const closesForToday = !!zone && !zone.story && !zone.tutorial;
     if (d > WALK_AWAY.warn && !this.warnedFar) {
       this.warnedFar = true;
-      toast(`⚠️ You're walking away from the fight (${Math.round(d)} m). Past ${WALK_AWAY.flee} m it counts as running away${b.zone ? ' and the zone closes for today' : ''}.`, 5000);
+      const tail = b.zone ? (closesForToday ? ' and the zone closes for today' : ' and the zone resets') : '';
+      toast(`⚠️ You're walking away from the fight (${Math.round(d)} m). Past ${WALK_AWAY.flee} m it counts as running away${tail}.`, 5000);
       navigator.vibrate?.([100, 80, 100]);
     }
     if (d <= WALK_AWAY.flee) {
@@ -941,7 +944,7 @@ export class App {
     if (now - this.farSince >= WALK_AWAY.holdMs) {
       const fresh = this.s.settings.debug || this.lastPosSimulated || (this.lastPosTime !== null && now - this.lastPosTime < 20_000);
       if (!fresh) return;
-      walkAway(b);
+      walkAway(b, closesForToday);
       this.settleBattle(b);
       this.renderCombat();
     }
