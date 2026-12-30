@@ -417,6 +417,7 @@ function hit(b: Battle, attacker: Combatant, target: Combatant, mult = 1, opts: 
     if (has(target, 'tagged')) {
       delete target.statuses.tagged;
       addStatus(attacker, 'stunned', 1);
+      addThreat(b, target, 0.25);
       say(b, `BEEP BEEP. ${attacker.name} is stuck at the security gate.`);
     }
     let back = 0;
@@ -1238,7 +1239,7 @@ function moveWeight(e: Combatant, m: EnemyMove, target: Combatant, targets: Comb
   }
   if (m.status) {
     const moveTargets = m.aoe ? targets : [target];
-    if (moveTargets.every((t) => has(t, m.status!) || has(t, 'sanitized'))) {
+    if (moveTargets.every((t) => has(t, m.status!)) || moveTargets.every((t) => has(t, 'sanitized'))) {
       w *= m.damageMult >= 1 ? 0.6 : 0;
     }
   }
