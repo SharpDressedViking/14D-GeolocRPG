@@ -17,6 +17,10 @@
 > Danni subiti +25%
 < Selfie Glow
 > Bagliore da Selfie
+< Damage dealt +20%
+> Danni inflitti +20%
+< Happy Hour
+> Happy Hour
 < Damage dealt +30%
 > Danni inflitti +30%
 < Double Parked
@@ -25,8 +29,8 @@
 > Attira quasi tutti gli attacchi, danni subiti -60%
 < Stuck in Small Talk
 > Bloccato nelle Chiacchiere
-< Loses the next turn
-> Perde il turno successivo
+< Skips turns while active
+> Salta i turni finché è attivo
 < Actually Correct
 > Ha Ragione Lui
 < Enemies are much more likely to attack them

@@ -106,7 +106,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     attrs: a(5, 3, 10, 7, 1, 4),
     role: 'Tank with mental damage',
     style: 'Draws attacks and argues enemies down.',
-    playstyle: 'Never wrong, never tired of arguing. Forces enemies to attack them, takes it on very thick skin and builds a Wall of Text that hurts more each time.',
+    playstyle: 'Never wrong, never tired of arguing. Draws enemy attacks, takes it on very thick skin and builds a Wall of Text that hurts more each time.',
     effect: 'Every hit taken adds 11% damage to their next attack, up to +50%.',
     strengths: 'Most Dignity, takes less damage, steady mental damage.',
     weaknesses: 'Tiny Patience pool, easily rattled by statuses.',

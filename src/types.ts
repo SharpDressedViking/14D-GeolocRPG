@@ -29,7 +29,8 @@ export type StatusId =
   | 'embarrassed'
   // internal combat-only effects
   | 'pumped' // +20% damage dealt (Group Selfie)
-  | 'taunt' // draws enemy attacks, damage taken -40% (Double Parking)
+  | 'happyHour' // +30% damage dealt (Happy Hour)
+  | 'taunt' // draws enemy attacks, damage taken -60% (Double Parking)
   | 'stunned' // skips next turn (Pointless Small Talk)
   | 'spotlight' // draws enemy attacks, no damage reduction (Well, Actually)
   | 'hyped'
