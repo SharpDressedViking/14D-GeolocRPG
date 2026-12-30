@@ -301,15 +301,19 @@ test.describe('five paths (DES-67, NFR-11)', () => {
     await expect(phone.page.locator('.recovery-msg')).toBeVisible();
     expect(await phone.page.evaluate(() => localStorage.getItem('urbanrpg.save'))).toBe(corruptText);
 
-    // Valid external file restores and reloads into game
+    // Valid external file restores and reloads into game (V11_SAVE battle has a different build, so R2/R-12 warns before reloading)
     const validSave = makeSave({ player: { ...V11_SAVE.player, name: 'RestoredHero' } });
+    await fileInput.setInputFiles({
+      name: 'backup.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(validSave)),
+    });
+    const confirmBox = phone.page.locator('.recovery-confirm');
+    await expect(confirmBox).toBeVisible();
+    await expect(confirmBox).toContainText('The saved battle could not be restored and will be cancelled.');
     await Promise.all([
       phone.page.waitForEvent('load'),
-      fileInput.setInputFiles({
-        name: 'backup.json',
-        mimeType: 'application/json',
-        buffer: Buffer.from(JSON.stringify(validSave)),
-      }),
+      confirmBox.getByRole('button', { name: 'Continue' }).click(),
     ]);
     await expect(phone.page.locator('#game')).toBeVisible();
     const afterRestore = await phone.page.evaluate(() => JSON.parse(localStorage.getItem('urbanrpg.save')!));

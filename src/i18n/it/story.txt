@@ -112,6 +112,12 @@
 > risparmiato: {0}
 < took {0}
 > preso: {0}
+< {0}: spared {1}
+> {0}: risparmiato: {1}
+< {0}: took {1}
+> {0}: preso: {1}
+< Ask Around: {0}/{1} ({2}).
+> Chiedi in Giro: {0}/{1} ({2}).
 < 📣 {0} complete ({1}).
 > 📣 {0} completato ({1}).
 < 📣 Story: new lines to read

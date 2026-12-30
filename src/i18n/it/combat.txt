@@ -211,6 +211,8 @@
 > {0} legge gli effetti collaterali. Valgono tutti.
 < Happy Hour! +{0} Patience and everyone feels great.
 > Happy Hour! +{0} Pazienza e tutti si sentono alla grande.
+< Happy Hour! Everyone feels great.
+> Happy Hour! Tutti si sentono alla grande.
 < Karaoke Night! Nobody is ready. Everybody is hyped.
 > Serata Karaoke! Nessuno è pronto. Tutti sono carichi.
 < {0} is trapped in an anecdote about your cousin's wedding.

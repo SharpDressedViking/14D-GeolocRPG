@@ -465,6 +465,10 @@
 > Sconfitto! Hai perso {0} monete e sei Umiliato.
 < Not a valid save.
 > Non è un salvataggio valido.
+< The saved battle could not be restored and will be cancelled.
+> Lo scontro salvato non può essere ripristinato e sarà annullato.
+< Continue
+> Continua
 < Save is from a newer version ({0}).
 > Il salvataggio è di una versione più recente ({0}).
 < Save is from a newer version.

@@ -1,9 +1,10 @@
 import { CLASSES } from '../data/classes';
 import { tr } from '../i18n';
 import { exportText, listCopies, readCopy, readSave, replaceCurrent, writeCurrent, type CopyInfo, type CopyReason } from '../saves';
+import { MIN_SAVE_VERSION, SAVE_VERSION } from '../state';
 import * as storage from '../storage';
 import type { GameState } from '../types';
-import { checkForUpdate } from '../update';
+import { APK_URL, applyUpdateNow, checkForUpdate, update, updateLabel } from '../update';
 import { h, toast } from './dom';
 
 export const MAX_SAVE_BYTES = 5 * 1024 * 1024;
@@ -93,9 +94,33 @@ function classifyInvalidText(raw: string): string {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return 'This file is not a valid Urban Quest save.';
   }
-  const res = readSave(raw);
-  if (res.outcome === 'newer') return 'Save is from a newer version. Update the app to load it.';
-  if (res.outcome === 'outdated') return 'This save is from before the progress reset. Start a new character.';
+  let doc = parsed as Record<string, unknown>;
+  // Unwrap DES-6 copy/external envelope so a truncated inner save is reported as corrupted (R4/R-6).
+  if (doc.format === 1 && 'reason' in doc && typeof doc.text === 'string') {
+    try {
+      const inner = JSON.parse(doc.text);
+      if (!inner || typeof inner !== 'object' || Array.isArray(inner)) {
+        return 'File is corrupted and could not be read.';
+      }
+      doc = inner as Record<string, unknown>;
+    } catch {
+      return 'File is corrupted and could not be read.';
+    }
+  }
+  const v = doc.version;
+  if (v !== undefined && v !== null) {
+    if (typeof v !== 'number' || !Number.isInteger(v)) {
+      return 'File is corrupted and could not be read.';
+    }
+    if (v > SAVE_VERSION) return 'Save is from a newer version. Update the app to load it.';
+    if (v < MIN_SAVE_VERSION) return 'This save is from before the progress reset. Start a new character.';
+    // Version is within supported range, yet readSave rejected it -> corrupted / missing required field.
+    return 'File is corrupted and could not be read.';
+  }
+  // No version field: only treat as pre-reset save if it resembles Urban Quest data; otherwise foreign JSON.
+  if ('player' in doc || 'coins' in doc || 'companions' in doc || 'quests' in doc) {
+    return 'This save is from before the progress reset. Start a new character.';
+  }
   return 'This file is not a valid Urban Quest save.';
 }
 
@@ -144,18 +169,27 @@ export function renderRecoveryBlock(opts: RecoveryOptions): HTMLElement {
       showMsg(classifyInvalidText(trimmed), true);
       return;
     }
-    if (currentState) {
-      confirmEl.replaceChildren(
-        h('p', { class: 'small' }, 'Replace your current game with this save?'),
-        h('div', { class: 'recovery-compare small' },
-          h('div', null, h('strong', null, 'Current: '), stateSummary(currentState)),
-          h('div', null, h('strong', null, 'Restore: '), stateSummary(parsed.state)),
-        ),
+    if (currentState || parsed.battleDropped) {
+      const parts: Node[] = [];
+      if (currentState) {
+        parts.push(
+          h('p', { class: 'small' }, 'Replace your current game with this save?'),
+          h('div', { class: 'recovery-compare small' },
+            h('div', null, h('strong', null, 'Current: '), stateSummary(currentState)),
+            h('div', null, h('strong', null, 'Restore: '), stateSummary(parsed.state)),
+          ),
+        );
+      }
+      if (parsed.battleDropped) {
+        parts.push(h('p', { class: 'small recovery-battle-dropped' }, 'The saved battle could not be restored and will be cancelled.'));
+      }
+      parts.push(
         h('div', { class: 'btn-row' },
-          h('button', { class: 'btn primary small', onclick: () => performReplace(trimmed) }, 'Confirm replace'),
+          h('button', { class: 'btn primary small', onclick: () => performReplace(trimmed) }, currentState ? 'Confirm replace' : 'Continue'),
           h('button', { class: 'btn ghost small', onclick: clearConfirm }, 'Cancel'),
         ),
       );
+      confirmEl.replaceChildren(...parts);
       confirmEl.classList.remove('hidden');
       return;
     }
@@ -164,20 +198,38 @@ export function renderRecoveryBlock(opts: RecoveryOptions): HTMLElement {
 
   const children: (HTMLElement | null)[] = [];
 
+  let restoreNotify: (() => void) | null = null;
   if (mode === 'unreadable') {
     children.push(
       h('p', { class: 'muted' }, 'Your saved game could not be read. The original text has been kept in an internal copy. Restore a copy, a backup file, or pasted text below.'),
     );
   } else if (mode === 'newer') {
+    // Outside game mode there is no Menu: never let update.notify toast point to Menu (DES-32).
+    const prevNotify = update.notify;
+    update.notify = () => {};
+    restoreNotify = () => { update.notify = prevNotify; };
+
+    const updateBox = h('div', { class: 'recovery-update' });
+    const renderUpdateBox = () => {
+      const action: HTMLElement | null =
+        update.status === 'checking' || update.status === 'downloading'
+          ? null
+          : update.status === 'ready'
+            ? h('button', { class: 'btn primary small', onclick: () => void applyUpdateNow() }, 'Restart now')
+            : update.status === 'apk'
+              ? h('a', { class: 'btn primary small', href: APK_URL }, 'Download new app')
+              : h('button', { class: 'btn primary small', onclick: () => void checkForUpdate(true) }, 'Check for updates');
+      updateBox.replaceChildren(
+        h('p', { class: 'muted small recovery-update-status' }, updateLabel()),
+        ...(action ? [action] : []),
+      );
+    };
+    update.onChange = renderUpdateBox;
+    renderUpdateBox();
+
     children.push(
       h('p', { class: 'muted' }, 'Your saved game comes from a newer version of Urban Quest. Update the app to continue playing it, or restore an older copy below.'),
-      h('button', {
-        class: 'btn primary small',
-        onclick: () => {
-          void checkForUpdate();
-          toast('Checking for updates…');
-        },
-      }, 'Check for updates'),
+      updateBox,
     );
   }
 
@@ -281,7 +333,7 @@ export function renderRecoveryBlock(opts: RecoveryOptions): HTMLElement {
   if ((mode === 'unreadable' || mode === 'newer') && onCreateNew) {
     children.push(
       h('div', { class: 'recovery-sep' },
-        h('button', { class: 'btn ghost big', onclick: onCreateNew }, 'Create a character'),
+        h('button', { class: 'btn ghost big', onclick: () => { restoreNotify?.(); onCreateNew(); } }, 'Create a character'),
       ),
     );
   }

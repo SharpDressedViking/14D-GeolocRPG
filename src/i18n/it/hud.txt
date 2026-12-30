@@ -181,6 +181,18 @@
 > Offline: impossibile controllare gli aggiornamenti.
 < Could not check for updates. Try again later.
 > Impossibile controllare gli aggiornamenti. Riprova più tardi.
+< Waiting for the next version.
+> In attesa della prossima versione.
+< Waiting for the next version (version {0}).
+> In attesa della prossima versione (versione {0}).
+< the main story now allows two steps a day (the story tells you why it has to wait for tomorrow)
+> la storia principale ora permette due tappe al giorno (la storia ti spiega perché deve aspettare domani)
+< Backup folder permission
+> Permesso cartella backup
+< Allow Urban Quest to save a daily backup copy in your Downloads folder so your progress survives reinstalls.
+> Consenti a Urban Quest di salvare una copia di backup giornaliera nella cartella Download così i tuoi progressi restano anche se reinstalli l'app.
+< Allow
+> Consenti
 < Updates are checked automatically.
 > Gli aggiornamenti vengono controllati in automatico.
 < Updates are checked automatically (version {0}).
