@@ -5,7 +5,21 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const KEY_FILE_RE = /\.(jks|keystore|p12|pfx)$/i;
+const KEY_FILE_RE = /\.(jks|keystore|p12|pfx|pem|key|bks)$/i;
+const APP_ID = 'io.github.sharpdressedviking.urbanquest';
+const PROVA_APP_ID = `${APP_ID}.prova`;
+
+export const EXPECTED_BACKUP_DOMAINS = [
+  'root',
+  'file',
+  'database',
+  'sharedpref',
+  'external',
+  'device_root',
+  'device_file',
+  'device_database',
+  'device_sharedpref',
+];
 
 export const EXPECTED_CAPACITOR_CONFIG = {
   appendUserAgent: 'UrbanQuest',
@@ -44,9 +58,10 @@ function findSdkTool(name) {
 export function parseManifestXmlTree(xmlTree) {
   const lines = xmlTree.split(/\r?\n/);
 
-  const collectTagNames = (tag) => {
+  const collectTagNames = (tags) => {
     const out = new Set();
-    const re = new RegExp(`E: ${tag} \\(line=`);
+    const tagList = Array.isArray(tags) ? tags : [tags];
+    const re = new RegExp(`E: (${tagList.join('|')}) \\(line=`);
     for (let i = 0; i < lines.length; i++) {
       const l = lines[i];
       if (!re.test(l)) continue;
@@ -64,12 +79,35 @@ export function parseManifestXmlTree(xmlTree) {
     return [...out].sort();
   };
 
+  // Capture maxSdkVersion on WRITE_EXTERNAL_STORAGE (or any permission declaring it).
+  const permissionMaxSdk = {};
+  const permRe = /E: (uses-permission|uses-permission-sdk-23|uses-permission-sdk-m) \(line=/;
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (!permRe.test(l)) continue;
+    const indent = l.length - l.trimStart().length;
+    let name = null;
+    let maxSdk = null;
+    for (let j = i + 1; j < lines.length; j++) {
+      const l2 = lines[j];
+      if (l2.trimStart().startsWith('E:') && l2.length - l2.trimStart().length <= indent) break;
+      const nm = l2.match(/:name\(0x01010003\)="([^"]+)"/);
+      if (nm) name = nm[1];
+      const ms = l2.match(/:maxSdkVersion\(0x01010271\)=(\d+)/);
+      if (ms) maxSdk = Number(ms[1]);
+    }
+    if (name) {
+      permissionMaxSdk[name] = maxSdk;
+    }
+  }
+
   const initializers = new Set();
   for (let i = 0; i < lines.length; i++) {
     if (!lines[i].includes('androidx.startup.InitializationProvider')) continue;
+    const providerIndent = lines[i].length - lines[i].trimStart().length;
     for (let j = i + 1; j < lines.length; j++) {
       const l2 = lines[j];
-      if (/E: (provider|service|receiver|activity) /.test(l2)) break;
+      if (l2.trimStart().startsWith('E:') && l2.length - l2.trimStart().length <= providerIndent) break;
       const m = l2.match(/:name\(0x01010003\)="([^"]+)"/);
       if (m && m[1] !== 'androidx.startup.InitializationProvider') {
         initializers.add(m[1]);
@@ -80,21 +118,110 @@ export function parseManifestXmlTree(xmlTree) {
 
   const versionCodeMatch = xmlTree.match(/:versionCode\(0x0101021b\)=(\d+)/);
   const minSdkMatch = xmlTree.match(/:minSdkVersion\(0x0101020c\)=(\d+)/);
+  const targetSdkMatch = xmlTree.match(/:targetSdkVersion\(0x01010270\)=(\d+)/);
   const allowBackupMatch = xmlTree.match(/:allowBackup\(0x01010280\)=(true|false)/);
-  const hasDataExtractionRules = /:dataExtractionRules\(/.test(xmlTree);
-  const hasFullBackupContent = /:fullBackupContent\(/.test(xmlTree);
+  const dataExtractionMatch = xmlTree.match(/:dataExtractionRules\([^)]+\)=@(0x[0-9a-fA-F]+)/);
+  const fullBackupMatch = xmlTree.match(/:fullBackupContent\([^)]+\)=@(0x[0-9a-fA-F]+)/);
 
   return {
     versionCode: versionCodeMatch ? Number(versionCodeMatch[1]) : null,
     minSdkVersion: minSdkMatch ? Number(minSdkMatch[1]) : null,
+    targetSdkVersion: targetSdkMatch ? Number(targetSdkMatch[1]) : null,
     allowBackup: allowBackupMatch ? allowBackupMatch[1] === 'true' : null,
-    hasDataExtractionRules,
-    hasFullBackupContent,
-    permissions: collectTagNames('uses-permission'),
+    hasDataExtractionRules: Boolean(dataExtractionMatch || /:dataExtractionRules\(/.test(xmlTree)),
+    hasFullBackupContent: Boolean(fullBackupMatch || /:fullBackupContent\(/.test(xmlTree)),
+    dataExtractionRulesResId: dataExtractionMatch ? dataExtractionMatch[1].toLowerCase() : null,
+    fullBackupContentResId: fullBackupMatch ? fullBackupMatch[1].toLowerCase() : null,
+    permissionMaxSdk,
+    permissions: collectTagNames(['uses-permission', 'uses-permission-sdk-23', 'uses-permission-sdk-m']),
     services: collectTagNames('service'),
     receivers: collectTagNames('receiver'),
     providers: collectTagNames('provider'),
     initializers: [...initializers].sort(),
+  };
+}
+
+/**
+ * Parses an aapt2 xmltree dump of a backup rules XML resource (data_extraction_rules or backup_rules).
+ * Returns { rootTag, excludes: [{ domain, path }] }.
+ */
+export function parseBackupRulesXmlTree(xmlTree, containerTag) {
+  const lines = xmlTree.split(/\r?\n/);
+  const excludes = [];
+  const containerRe = new RegExp(`E: ${containerTag} \\(line=`);
+  let inContainer = false;
+  let containerIndent = -1;
+
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    const trimmed = l.trimStart();
+    const indent = l.length - trimmed.length;
+    if (inContainer && trimmed.startsWith('E:') && indent <= containerIndent) {
+      inContainer = false;
+    }
+    if (containerRe.test(l)) {
+      inContainer = true;
+      containerIndent = indent;
+      continue;
+    }
+    if (!inContainer) continue;
+    if (/E: exclude \(line=/.test(l)) {
+      const exclIndent = indent;
+      let domain = null;
+      let exclPath = null;
+      for (let j = i + 1; j < lines.length; j++) {
+        const l2 = lines[j];
+        const t2 = l2.trimStart();
+        const ind2 = l2.length - t2.length;
+        if (t2.startsWith('E:') && ind2 <= exclIndent) break;
+        const dm = l2.match(/domain="([^"]+)"/);
+        if (dm) domain = dm[1];
+        const pm = l2.match(/path="([^"]+)"/);
+        if (pm) exclPath = pm[1];
+      }
+      excludes.push({ domain, path: exclPath });
+    }
+  }
+  return { foundContainer: xmlTree.includes(`E: ${containerTag} (`), excludes };
+}
+
+function validateBackupRules(label, parsedRules) {
+  const errors = [];
+  if (!parsedRules) {
+    errors.push(`Missing or unreadable ${label} XML in APK (DES-57, DES-71)`);
+    return errors;
+  }
+  if (!parsedRules.foundContainer) {
+    errors.push(`${label} is missing its expected container element (DES-57, DES-71)`);
+    return errors;
+  }
+  const seen = new Set();
+  for (const ex of parsedRules.excludes) {
+    if (ex.path === '.' && ex.domain) {
+      seen.add(ex.domain);
+    }
+  }
+  for (const domain of EXPECTED_BACKUP_DOMAINS) {
+    if (!seen.has(domain)) {
+      errors.push(`${label} missing <exclude domain="${domain}" path="." /> (DES-57, DES-71)`);
+    }
+  }
+  return errors;
+}
+
+/**
+ * Adapts the release manifest allowlist for the prova variant (DES-71).
+ */
+export function buildAllowlistForVariant(baseAllowlist, prova) {
+  if (!prova) return baseAllowlist;
+  const mapName = (name) => (name.includes(APP_ID) ? name.replaceAll(APP_ID, PROVA_APP_ID) : name);
+  return {
+    ...baseAllowlist,
+    permissions: baseAllowlist.permissions.map(mapName).sort(),
+    services: baseAllowlist.services.map(mapName).sort(),
+    receivers: baseAllowlist.receivers.map(mapName).sort(),
+    providers: baseAllowlist.providers.map(mapName).sort(),
+    initializers: [...baseAllowlist.initializers].sort(),
   };
 }
 
@@ -112,15 +239,21 @@ function diffSets(label, actual, expected) {
 }
 
 /**
- * Row 1 of DES-71 APK checks: merged manifest components, EmojiCompat, backup rules, minSdk, versionCode.
+ * Row 1 of DES-71 APK checks: merged manifest components, EmojiCompat, backup rules, minSdk, targetSdk, maxSdkVersion, versionCode, app label.
  */
-export function checkApkManifest(parsed, allowlist, expectedVersionCode) {
+export function checkApkManifest(
+  parsed,
+  allowlist,
+  expectedVersionCode,
+  { prova = false, backupRules = null, appLabel = null } = {},
+) {
+  const effectiveAllowlist = buildAllowlistForVariant(allowlist, prova);
   const errors = [
-    ...diffSets('permission', parsed.permissions, allowlist.permissions),
-    ...diffSets('service', parsed.services, allowlist.services),
-    ...diffSets('receiver', parsed.receivers, allowlist.receivers),
-    ...diffSets('provider', parsed.providers, allowlist.providers),
-    ...diffSets('initializer', parsed.initializers, allowlist.initializers),
+    ...diffSets('permission', parsed.permissions, effectiveAllowlist.permissions),
+    ...diffSets('service', parsed.services, effectiveAllowlist.services),
+    ...diffSets('receiver', parsed.receivers, effectiveAllowlist.receivers),
+    ...diffSets('provider', parsed.providers, effectiveAllowlist.providers),
+    ...diffSets('initializer', parsed.initializers, effectiveAllowlist.initializers),
   ];
 
   if (parsed.initializers.includes('androidx.emoji2.text.EmojiCompatInitializer')) {
@@ -135,13 +268,28 @@ export function checkApkManifest(parsed, allowlist, expectedVersionCode) {
   if (!parsed.hasFullBackupContent) {
     errors.push('Missing android:fullBackupContent in APK manifest (DES-57, DES-71)');
   }
+  if (backupRules) {
+    errors.push(...validateBackupRules('data_extraction_rules.xml', backupRules.dataExtractionRules));
+    errors.push(...validateBackupRules('backup_rules.xml', backupRules.fullBackupContent));
+  }
+  if (parsed.permissionMaxSdk?.['android.permission.WRITE_EXTERNAL_STORAGE'] !== 28) {
+    const got = parsed.permissionMaxSdk?.['android.permission.WRITE_EXTERNAL_STORAGE'];
+    errors.push(`Expected WRITE_EXTERNAL_STORAGE maxSdkVersion=28, got ${got} (DES-57, DES-71)`);
+  }
   if (parsed.minSdkVersion !== 26) {
     errors.push(`Expected minSdkVersion 26, got ${parsed.minSdkVersion} (DES-57, DES-71)`);
   }
-  if (expectedVersionCode !== undefined && expectedVersionCode !== null) {
-    if (parsed.versionCode !== expectedVersionCode) {
-      errors.push(`Expected versionCode ${expectedVersionCode}, got ${parsed.versionCode} (DES-53, DES-71)`);
-    }
+  if (parsed.targetSdkVersion !== 37) {
+    errors.push(`Expected targetSdkVersion 37, got ${parsed.targetSdkVersion} (DES-57, DES-71)`);
+  }
+  if (expectedVersionCode === undefined || expectedVersionCode === null || !Number.isInteger(expectedVersionCode)) {
+    errors.push('Expected versionCode was not provided (DES-53, DES-71)');
+  } else if (parsed.versionCode !== expectedVersionCode) {
+    errors.push(`Expected versionCode ${expectedVersionCode}, got ${parsed.versionCode} (DES-53, DES-71)`);
+  }
+  const expectedLabel = prova ? 'Urban Quest prova' : 'Urban Quest';
+  if (appLabel !== null && appLabel !== expectedLabel) {
+    errors.push(`Expected app label "${expectedLabel}", got "${appLabel}" (DES-51, DES-71)`);
   }
   return errors;
 }
@@ -204,17 +352,28 @@ export function checkApkContents({ apkEntries, apkPublicHashes, distHashes, capa
 }
 
 /**
- * Row 3 of DES-71 APK checks: signature valid and SHA-256 fingerprint matches expected.
+ * Row 3 of DES-71 APK checks: signature valid, exactly one signer, and SHA-256 fingerprint matches expected
+ * (or differs from DES-54 release fingerprint when `prova` is true).
  */
-export function checkApkSignature(actualSha256, expectedSha256) {
+export function checkApkSignature(actualSha256OrList, expectedSha256, { prova = false } = {}) {
   const norm = (s) => (s || '').replace(/[^0-9a-fA-F]/g, '').toLowerCase();
-  const a = norm(actualSha256);
+  const list = Array.isArray(actualSha256OrList) ? actualSha256OrList : [actualSha256OrList];
+  if (list.length !== 1) {
+    return [`Expected exactly 1 APK signer, found ${list.length} (DES-54, DES-71)`];
+  }
+  const a = norm(list[0]);
   const e = norm(expectedSha256);
   if (!/^[0-9a-f]{64}$/.test(a)) {
-    return [`Invalid APK certificate SHA-256: "${actualSha256}" (DES-54, DES-71)`];
+    return [`Invalid APK certificate SHA-256: "${list[0]}" (DES-54, DES-71)`];
   }
   if (!/^[0-9a-f]{64}$/.test(e)) {
     return [`Invalid expected certificate SHA-256: "${expectedSha256}" (DES-54, DES-71)`];
+  }
+  if (prova) {
+    if (a === e) {
+      return [`Prova APK must not be signed with the DES-54 release certificate (${a}) (DES-51, DES-71)`];
+    }
+    return [];
   }
   if (a !== e) {
     return [`APK signing certificate mismatch: got ${a}, expected ${e} (DES-54, DES-71)`];
@@ -246,13 +405,17 @@ function readZipContents(apkPath) {
   };
 }
 
-function readApkCertSha256(apkPath) {
+function readApkCertSha256s(apkPath) {
   const apksigner = findSdkTool('apksigner');
   const opts = { encoding: 'utf8', shell: apksigner.endsWith('.bat') };
   const out = execFileSync(apksigner, ['verify', '--print-certs', apkPath], opts);
-  const m = out.match(/certificate SHA-256 digest:\s*([0-9a-fA-F:]+)/);
-  if (!m) throw new Error(`Could not extract SHA-256 digest from apksigner output:\n${out}`);
-  return m[1].replace(/:/g, '').toLowerCase();
+  const digests = [...out.matchAll(/certificate SHA-256 digest:\s*([0-9a-fA-F:]+)/g)].map((m) =>
+    m[1].replace(/:/g, '').toLowerCase(),
+  );
+  if (digests.length === 0) {
+    throw new Error(`Could not extract SHA-256 digest from apksigner output:\n${out}`);
+  }
+  return digests;
 }
 
 function readManifestTree(apkPath) {
@@ -263,11 +426,75 @@ function readManifestTree(apkPath) {
   });
 }
 
+function readXmlResourceMap(apkPath) {
+  const aapt2 = findSdkTool('aapt2');
+  const out = execFileSync(aapt2, ['dump', 'resources', apkPath], {
+    encoding: 'utf8',
+    maxBuffer: 20 * 1024 * 1024,
+  });
+  const map = new Map();
+  let currentId = null;
+  for (const line of out.split(/\r?\n/)) {
+    const rm = line.match(/resource (0x[0-9a-fA-F]+) xml\//);
+    if (rm) {
+      currentId = rm[1].toLowerCase();
+      continue;
+    }
+    if (currentId) {
+      if (/\bresource 0x/.test(line)) {
+        currentId = null;
+        continue;
+      }
+      const fm = line.match(/\(file\) (res\/[^\s]+)/);
+      if (fm) {
+        map.set(currentId, fm[1]);
+        currentId = null;
+      }
+    }
+  }
+  return map;
+}
+
+function readBackupRulesFromApk(apkPath, parsedManifest) {
+  const aapt2 = findSdkTool('aapt2');
+  const resMap = readXmlResourceMap(apkPath);
+  const load = (resId, containerTag) => {
+    if (!resId) return null;
+    const filePath = resMap.get(resId.toLowerCase());
+    if (!filePath) return null;
+    try {
+      const tree = execFileSync(aapt2, ['dump', 'xmltree', '--file', filePath, apkPath], {
+        encoding: 'utf8',
+        maxBuffer: 10 * 1024 * 1024,
+      });
+      return parseBackupRulesXmlTree(tree, containerTag);
+    } catch {
+      return null;
+    }
+  };
+  return {
+    dataExtractionRules: load(parsedManifest.dataExtractionRulesResId, 'cloud-backup'),
+    fullBackupContent: load(parsedManifest.fullBackupContentResId, 'full-backup-content'),
+  };
+}
+
+function readAppLabel(apkPath) {
+  const aapt2 = findSdkTool('aapt2');
+  const out = execFileSync(aapt2, ['dump', 'badging', apkPath], {
+    encoding: 'utf8',
+    maxBuffer: 10 * 1024 * 1024,
+  });
+  const m = out.match(/^application-label:'([^']*)'/m);
+  return m ? m[1] : null;
+}
+
 function parseArgs(argv) {
-  const args = {};
+  const args = { prova: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a.startsWith('--') && i + 1 < argv.length) {
+    if (a === '--prova') {
+      args.prova = true;
+    } else if (a.startsWith('--') && i + 1 < argv.length) {
       args[a.slice(2)] = argv[++i];
     }
   }
@@ -278,8 +505,12 @@ function main() {
   const scriptDir = path.dirname(fileURLToPath(import.meta.url));
   const rootDir = path.resolve(scriptDir, '..');
   const opts = parseArgs(process.argv.slice(2));
+  const prova = Boolean(opts.prova);
 
-  const apkPath = path.resolve(opts.apk || path.join(rootDir, 'android', 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk'));
+  const defaultApk = prova
+    ? path.join(rootDir, 'android', 'app', 'build', 'outputs', 'apk', 'prova', 'app-prova.apk')
+    : path.join(rootDir, 'android', 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk');
+  const apkPath = path.resolve(opts.apk || defaultApk);
   const distDir = path.resolve(opts.dist || path.join(rootDir, 'dist'));
   const allowlistPath = path.resolve(opts.allowlist || path.join(rootDir, 'tests', 'product', 'apk-manifest.json'));
   const certArg = opts['expected-cert'] || path.join(rootDir, 'android', 'signing-cert.sha256');
@@ -298,18 +529,26 @@ function main() {
   const allowlist = JSON.parse(fs.readFileSync(allowlistPath, 'utf8'));
   const xmlTree = readManifestTree(apkPath);
   const parsedManifest = parseManifestXmlTree(xmlTree);
+  const backupRules = readBackupRulesFromApk(apkPath, parsedManifest);
+  const appLabel = readAppLabel(apkPath);
   const zipData = readZipContents(apkPath);
   const distHashes = walkDirHashes(distDir);
-  const actualCert = readApkCertSha256(apkPath);
+  let actualCerts = null;
+  let signatureReadErrors = [];
+  try {
+    actualCerts = readApkCertSha256s(apkPath);
+  } catch (err) {
+    signatureReadErrors = [`APK signature verification failed: ${(err.stderr || err.message || '').trim()}`];
+  }
 
   const errors = [
-    ...checkApkManifest(parsedManifest, allowlist, expectedVersionCode),
+    ...checkApkManifest(parsedManifest, allowlist, expectedVersionCode, { prova, backupRules, appLabel }),
     ...checkApkContents({
       ...zipData,
       distHashes,
       capSyncExtraFiles: allowlist.capSyncExtraFiles,
     }),
-    ...checkApkSignature(actualCert, expectedCert),
+    ...(actualCerts ? checkApkSignature(actualCerts, expectedCert, { prova }) : signatureReadErrors),
   ];
 
   if (errors.length > 0) {

@@ -30,6 +30,9 @@ jobs:
 
   simulazioni:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     concurrency:
       group: release-simulazioni-${{ github.ref }}
       cancel-in-progress: true
@@ -40,7 +43,36 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: npm run test:balance
+      - name: Download previous balance.json from main (DES-65)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          RUN_ID="$(gh api "repos/${{ github.repository }}/actions/workflows/release.yml/runs?branch=main&status=completed&per_page=20" \
+            --jq '[.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure")][0].id // empty' 2>/dev/null || echo '')"
+          FOUND=""
+          if [ -n "$RUN_ID" ]; then
+            IDS="$(gh api "repos/${{ github.repository }}/actions/workflows/release.yml/runs?branch=main&status=completed&per_page=20" \
+              --jq '.workflow_runs[].id' 2>/dev/null || echo '')"
+            for id in $IDS; do
+              JOB_OK="$(gh api "repos/${{ github.repository }}/actions/runs/${id}/jobs" \
+                --jq '[.jobs[] | select(.name == "simulazioni" and .conclusion == "success")] | length' 2>/dev/null || echo '0')"
+              if [ "$JOB_OK" -gt 0 ]; then
+                if gh run download "$id" -n balance-report -D . 2>/dev/null && [ -f balance.json ]; then
+                  echo "Previous balance.json downloaded from run $id"
+                  FOUND="1"
+                  break
+                fi
+              fi
+            done
+          fi
+          if [ -z "$FOUND" ]; then
+            echo "Previous balance.json: missing or expired on main"
+          fi
+      - name: Run balance simulations (DES-65)
+        run: |
+          set -o pipefail
+          npm run test:balance 2>&1 | tee balance-output.txt
       - name: Upload balance report
         if: always()
         uses: actions/upload-artifact@v4
@@ -49,10 +81,24 @@ jobs:
           path: balance.json
           if-no-files-found: warn
       - name: Summarize balance report
-        if: always() && hashFiles('balance.json') != ''
+        if: always() && hashFiles('balance-output.txt') != ''
         run: |
-          echo "## Balance Report (DES-65)" >> "$GITHUB_STEP_SUMMARY"
-          cat balance.json >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "## Balance Report (DES-65)"
+            echo '```'
+            node -e "
+              const fs = require('fs');
+              const txt = fs.readFileSync('balance-output.txt', 'utf8');
+              const idx = txt.indexOf('DES-65 Balance Report');
+              if (idx >= 0) {
+                const rest = txt.slice(idx).replace(/\n\s*[✓×❯][\s\S]*$/, '').trim();
+                console.log(rest);
+              } else {
+                console.log('Balance report summary text not found in simulation output.');
+              }
+            "
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   web:
     runs-on: ubuntu-latest
@@ -69,6 +115,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - run: npm run test:tools
       - run: npm run check:dist
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
@@ -133,6 +180,9 @@ jobs:
         run: |
           cd android && ./gradlew assembleProva --no-daemon
           cp app/build/outputs/apk/prova/app-prova.apk ../urban-quest-prova.apk
+      - name: Check prova APK (PR / non-main)
+        if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
+        run: npm run check:apk -- --prova --apk urban-quest-prova.apk --dist dist --expected-version-code "$APP_VERSION_CODE" --expected-cert android/signing-cert.sha256
       - name: Remove temporary keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/urban-quest-release.p12"
@@ -175,8 +225,12 @@ jobs:
             exit 0
           fi
           CUR="$(node scripts/native-hash.mjs)"
-          PUB="$(curl -sfL https://sharpdressedviking.github.io/14D-GeolocRPG/update.json | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.native || '');" || echo '')"
-          if [ "$CUR" != "$PUB" ]; then
+          if [ -z "$CUR" ]; then
+            echo "ERROR: scripts/native-hash.mjs printed empty output" >&2
+            exit 1
+          fi
+          PUB="$(curl -sfL https://sharpdressedviking.github.io/14D-GeolocRPG/update.json | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); if (typeof d.native !== 'string' || !d.native.trim()) process.exit(1); console.log(d.native.trim());" 2>/dev/null || echo '')"
+          if [ -z "$PUB" ] || [ "$CUR" != "$PUB" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
@@ -189,6 +243,15 @@ jobs:
       - name: Install dependencies
         if: steps.check.outputs.run == 'true'
         run: npm ci
+      - name: Download dist artifact
+        if: steps.check.outputs.run == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - name: Sync Android assets from web dist
+        if: steps.check.outputs.run == 'true'
+        run: npx cap sync android
       - name: Enable KVM group perms
         if: steps.check.outputs.run == 'true'
         run: |
@@ -197,7 +260,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Run instrumented BackupFilePlugin tests (DES-72)
         if: steps.check.outputs.run == 'true'
-        uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api-level }}
           target: default
