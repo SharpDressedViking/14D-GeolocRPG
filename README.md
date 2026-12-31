@@ -7,7 +7,7 @@ tap one to fight), and every day new Hostile Zones appear: mini-dungeons of 3 wa
 ## Run
 
 ```sh
-npm install
+npm ci
 npm run dev      # dev server (use --host to reach it from a phone on the same network)
 npm test         # game-logic tests (+ a balance report)
 npm run build    # static build in dist/
@@ -39,13 +39,13 @@ connection the game keeps running on cached data and shows a small 📴 banner. 
 A single GitHub Actions workflow (`.github/workflows/release.yml`) builds and verifies everything:
 
 1. `regole`: `npm run check`, `npm test`
-2. `simulazioni`: `npm run test:balance` (report uploaded as `balance-report`; never blocks `pubblica`)
-3. `web`: `npm run build`, `npm run check:dist`, `npm run test:ui` (produces the single `dist` artifact)
-4. `apk` (depends on `web`): syncs that `dist` into Android, builds the release APK (or the side-by-side `.prova` debug APK on pull requests / non-`main` runs without reading the signing key), runs `npm run check:apk`
-5. `nativo` (depends on `web`): runs instrumented `BackupFilePlugin` tests on API 26 and 29 emulators (always on PRs; on `main` only when `native` hash changed)
-6. `pubblica` (depends on all except `simulazioni`, `main` only): runs `scripts/publish.mjs` in DES-52 order — checks `release`/`save` monotonicity and rejects `native: "dev"`, uploads and re-downloads the APK to verify its SHA-256, deploys the site (`dist` + `web-bundle.zip` + `update.json`), and polls `update.json` for up to 10 minutes.
+2. `simulazioni`: downloads the previous `balance.json` (`balance-report`) from `main` when available, runs `npm run test:balance`, uploads `balance.json` as `balance-report`, and writes the DES-65 report summary to `$GITHUB_STEP_SUMMARY` (never blocks `pubblica`)
+3. `web`: `npm run build`, `npm run test:tools`, `npm run check:dist`, `npm run test:ui` (produces the single `dist` artifact)
+4. `apk` (depends on `web`): syncs that `dist` into Android, builds the release APK (or the side-by-side `.prova` debug APK on pull requests / non-`main` runs without reading the signing key), and runs `npm run check:apk` on both (`--prova` for the `.prova` APK)
+5. `nativo` (depends on `web`): downloads the `dist` artifact, runs `npx cap sync android`, and executes instrumented `BackupFilePlugin` tests on API 26 and 29 emulators (always on PRs; on `main` only when `native` hash changed or the published `update.json` cannot be read)
+6. `pubblica` (depends on all except `simulazioni`, `main` only): runs `scripts/publish.mjs` (`pre-site` and `verify-site`, sharing the same DES-52 code path as `runPublish`) — validates its own `update.json`, reads the published `update.json` (HTTP 200 valid → its numbers, HTTP 404 → `0`, any other status, timeout > 20 s, non-JSON, or missing/invalid field → retried 2 more times at 10 s intervals, then fails), checks `release`/`save` monotonicity and rejects `native: "dev"`, uploads and re-downloads the APK to verify its SHA-256, deploys the site (`dist` + `web-bundle.zip` + `update.json`), and polls `update.json` for up to 10 minutes without aborting on transient network or read errors.
 
-All CI jobs use Node 24, Java 21 Temurin, `npm ci`, and `CAP_TELEMETRY_DISABLED=1`.
+All CI jobs use Node 24, `npm ci`, and `CAP_TELEMETRY_DISABLED=1`; `apk` and `nativo` also use Java 21 Temurin.
 
 ## Rollback (DES-56)
 
