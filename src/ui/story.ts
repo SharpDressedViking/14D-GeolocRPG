@@ -211,6 +211,6 @@ export function openStoryCard(app: App, onDone?: () => void): void {
     onDone?.();
   };
   body.append(h('button', { class: 'btn primary', onclick: () => { closeSheet(); finish(); } }, 'OK'));
-  navigator.vibrate?.(60);
+  if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(60);
   openSheet(`📣 ${u?.title ?? 'Story'}`, body, finish, { modal: true });
 }

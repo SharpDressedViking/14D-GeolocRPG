@@ -34,6 +34,6 @@ export function openRewardCard(app: App, onDone?: () => void): void {
     ),
     h('button', { class: 'btn primary', onclick: () => { closeSheet(); finish(); } }, 'Collect'),
   );
-  navigator.vibrate?.(80);
+  if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(80);
   openSheet(cards.length > 1 ? `✅ ${cards.length} quests complete!` : '✅ Quest complete!', body, finish, { modal: true });
 }
