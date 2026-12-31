@@ -232,6 +232,7 @@ export function sellConsumable(s: GameState, itemId: string, price: number): boo
 /** Buy a piece of gear from a shop and place it on daily sold-out cooldown. */
 export function buyGearItem(s: GameState, gear: Gear, price: number, maxBag: number, boughtKey: string, cooldownMs: number): boolean {
   if (s.coins < price || s.gear.length >= maxBag) return false;
+  if (boughtKey && onCooldown(s, boughtKey) > 0) return false;
   s.coins -= price;
   grantGear(s, { ...gear, affixes: [...gear.affixes], uid: uid('g') });
   setCooldown(s, boughtKey, cooldownMs);

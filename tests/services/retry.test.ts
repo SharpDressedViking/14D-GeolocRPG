@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ask, backoffDelay, OverpassError, resetRetry, retryIn, stopAll } from '../../src/overpass';
+import { ensureRoads, resetRoadsRetry } from '../../src/places';
 
 function makeMemoryStorage(): Storage {
   const map = new Map<string, string>();
@@ -19,6 +20,7 @@ describe('retry schedule and limits (DES-47)', () => {
     vi.stubGlobal('navigator', { onLine: true });
     resetRetry('places');
     resetRetry('roads');
+    resetRoadsRetry();
   });
 
   afterEach(() => {
@@ -43,6 +45,38 @@ describe('retry schedule and limits (DES-47)', () => {
       (e: unknown) => e instanceof OverpassError && e.reason === 'offline',
     );
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('records 5-minute roads backoff after a real failure, and resetRoadsRetry clears it immediately', async () => {
+    const fetchSpy = vi.fn(() => Promise.resolve(new Response('fail', { status: 503 })));
+    vi.stubGlobal('fetch', fetchSpy);
+    const now = Date.now();
+    const pos = { lat: 45.3, lon: 9.3 };
+
+    ensureRoads(pos, true, now);
+    await vi.waitFor(() => expect(retryIn('roads', now)).toBeGreaterThan(0));
+    const callsAfterFail = fetchSpy.mock.calls.length;
+
+    // 1 minute later it must still wait
+    ensureRoads(pos, true, now + 60_000);
+    expect(fetchSpy.mock.calls.length).toBe(callsAfterFail);
+
+    // Online return clears both Overpass backoff and places.ts roadsFailedAt
+    resetRetry('roads');
+    resetRoadsRetry();
+    ensureRoads(pos, true, now + 60_000);
+    expect(fetchSpy.mock.calls.length).toBeGreaterThan(callsAfterFail);
+  });
+
+  it('stopAll rejects cleanly without adding backoff for places or roads', async () => {
+    vi.stubGlobal('fetch', vi.fn((_url: string, init?: RequestInit) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+    })));
+    const p = ask('[out:json];out;', 'roads');
+    stopAll();
+    await expect(p).rejects.toSatisfy((e: unknown) => e instanceof OverpassError && e.reason === 'stopped');
+    expect(retryIn('roads')).toBe(0);
+    expect(retryIn('places')).toBe(0);
   });
 
   it('resets retry wait cleanly after resetRetry', () => {

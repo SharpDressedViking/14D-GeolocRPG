@@ -112,7 +112,7 @@ export function openPlace(app: App, poi: Poi): void {
     return;
   }
   if (isHumiliated(s)) {
-    if (poi.type === 'tavern') body.append(restSection(app, poi.kind, poi.id, () => { app.changed(); openPlace(app, poi); }));
+    if (poi.type === 'tavern') body.append(restSection(app, poi.kind, poi.id, () => { app.changed(); openPlace(app, poi); }, { lat: poi.lat, lon: poi.lon, radius: def.radius }));
     else body.append(h('p', null, 'You are far too humiliated to show your face in here. Rest at a tavern, or wait.'));
     openSheet(`${def.icon} ${poi.name}`, body);
     setSheetReopen(placeBack);
@@ -124,7 +124,7 @@ export function openPlace(app: App, poi: Poi): void {
   if (hint) body.append(h('div', { class: 'quest-card story-card active-track' }, h('b', null, '🎓 Tutorial: what to do here'), h('p', null, hint)));
   switch (poi.type) {
     case 'tavern':
-      body.append(restSection(app, poi.kind, poi.id, reopen), handInSection(app, reopen, poi), questBoard(app, poi, reopen), recruitSection(app, poi, reopen), shopSection(app, poi, reopen));
+      body.append(restSection(app, poi.kind, poi.id, reopen, { lat: poi.lat, lon: poi.lon, radius: def.radius }), handInSection(app, reopen, poi), questBoard(app, poi, reopen), recruitSection(app, poi, reopen), shopSection(app, poi, reopen));
       break;
     case 'alchemist':
     case 'emporium':
@@ -257,12 +257,27 @@ export function openZone(app: App, z: Zone): void {
   openSheet(`${z.story ? '📣' : '☠️'} ${z.name}`, body);
 }
 
-function restSection(app: App, kind: string | undefined, poiId: string | undefined, reopen: () => void): HTMLElement {
+function restSection(
+  app: App,
+  kind: string | undefined,
+  poiId: string | undefined,
+  reopen: () => void,
+  range?: { lat: number; lon: number; radius: number },
+): HTMLElement {
   const s = app.s;
   const icons = { dignity: '🎩', caffeine: '☕', patience: '🧘' } as const;
   const done = (name: string) => {
     toast(`${name}. Party rested.`);
     reopen();
+  };
+  const tryRest = (tierId: string, name: string) => {
+    const ok = rest(s, kind, tierId, poiId, range ? { pos: app.pos, at: range, radius: range.radius } : undefined);
+    if (ok) {
+      done(name);
+    } else if (range && (!app.pos || distance(app.pos, range) > range.radius)) {
+      toast('Too far away.');
+      reopen();
+    }
   };
   const buttons: HTMLElement[] = restTiers(kind, poiId).map((t) => {
     const cost = restCost(s, t);
@@ -270,14 +285,14 @@ function restSection(app: App, kind: string | undefined, poiId: string | undefin
     const summary = RESOURCES.map((r) => `${icons[r]}+${Math.round(amt[r] * 100)}%`).join(' ');
     return h(
       'button',
-      { class: 'btn list', disabled: s.coins < cost, onclick: () => rest(s, kind, t.id, poiId) && done(t.name) },
+      { class: 'btn list', disabled: s.coins < cost, onclick: () => tryRest(t.id, t.name) },
       h('b', null, `${t.name} · 🪙 ${cost}`),
       h('small', null, summary),
     );
   });
   if (canDrinkTapWater(s, kind, poiId)) {
     buttons.push(
-      h('button', { class: 'btn list', onclick: () => rest(s, kind, TAP_WATER.id, poiId) && done(TAP_WATER.name) },
+      h('button', { class: 'btn list', onclick: () => tryRest(TAP_WATER.id, TAP_WATER.name) },
         h('b', null, `${TAP_WATER.name} · free`), h('small', null, `🎩+${TAP_WATER.dignity * 100}% (for when you're broke)`)),
     );
   }
@@ -1028,7 +1043,7 @@ export function openBase(app: App): void {
     setSheetReopen(() => openBase(app));
     return;
   }
-  body.append(restSection(app, BASE_REST, undefined, reopen), companionSection(app, reopen), storageSection(app, reopen));
+  body.append(restSection(app, BASE_REST, undefined, reopen, { lat: base.lat, lon: base.lon, radius: BASE.radius }), companionSection(app, reopen), storageSection(app, reopen));
   openSheet('🛋️ Base', body);
   setSheetReopen(() => openBase(app));
 }

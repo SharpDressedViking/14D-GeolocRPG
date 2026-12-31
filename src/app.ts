@@ -7,8 +7,8 @@ import { isOnline } from './offline';
 import { settle } from './outcome';
 import { askBackupPermission, backupStatus, writeBackup } from './backup';
 import * as storage from './storage';
-import { retryIn, resetRetry, stopAll } from './overpass';
-import { cacheCenter, cachedPois, cachedStoryPois, cacheFar, ensureRoads, fetchFarShops, fetchPois, fetchStoryPois, stalePois, staleStoryPois } from './places';
+import { OverpassError, retryIn, resetRetry, stopAll } from './overpass';
+import { cacheCenter, cachedPois, cachedStoryPois, cacheFar, ensureRoads, fetchFarShops, fetchPois, fetchStoryPois, resetRoadsRetry, stalePois, staleStoryPois } from './places';
 import { fakePois, REFETCH_DISTANCE } from './pois';
 import { onVisit, onWalked } from './quests';
 import { captureBefore, fromSavedBattle, type SavedBattleBefore } from './savedBattle';
@@ -260,7 +260,11 @@ export class App {
       // The first real fix after debug is a jump from the simulated spot: no walk, no pan animation.
       this.resumeWalk = true;
       this.snapNext = true;
-      this.gps.start();
+      if (this.pageHidden) {
+        this.posStale = true;
+      } else {
+        this.gps.start();
+      }
       if (this.s.lastPos && !this.pos) {
         // Show the last known position while waiting for a fix, without counting distance.
         this.map.setPlayer(this.s.lastPos.lat, this.s.lastPos.lon);
@@ -344,7 +348,12 @@ export class App {
           this.retryFarShops();
         }
         const step = currentStep(this.s);
-        if (this.s.campaign.started && step?.place && !this.s.campaign.place && this.storyStatus === 'loading') {
+        if (
+          this.s.campaign.started &&
+          step?.place &&
+          !this.s.campaign.place &&
+          (this.storyStatus === 'loading' || (retryIn('places') === 0 && (this.storyStatus === 'error' || this.storyStatus === 'stale')))
+        ) {
           this.storyStatus = 'idle';
           this.ensureStoryPois();
         }
@@ -519,6 +528,7 @@ export class App {
       })
       .catch((e) => {
         if (seq !== this.poiSeq) return;
+        if (e instanceof OverpassError && e.reason === 'stopped') return;
         console.warn(e);
         this.usePoiFallback(at);
       })
@@ -603,9 +613,10 @@ export class App {
         this.storyPois = pois;
         this.storyStatus = 'ok';
       })
-      .catch(() => {
+      .catch((e) => {
         const nowCentre = storyCentre(this.s, this.pos);
         if (seq !== this.storySeq || !nowCentre || distance(nowCentre, centre) > 50) return;
+        if (e instanceof OverpassError && e.reason === 'stopped') return;
         const stale = staleStoryPois(centre);
         if (stale) {
           this.storyPois = stale;
@@ -629,13 +640,27 @@ export class App {
     this.online = on;
     // DES-47: never start requests while the page is hidden; only update the indicator.
     if (on && !this.pageHidden) {
+      // Being offline is not the servers' fault: don't make the player wait out the backoff.
+      resetRetry('places');
+      resetRetry('roads');
+      resetRoadsRetry();
       if (this.poiStatus === 'stale' || this.poiStatus === 'error') {
-        // Being offline is not the servers' fault: don't make the player wait out the backoff.
-        resetRetry('places');
         this.ensurePois();
       } else if (this.poiStatus === 'ok' && !cacheFar()) {
-        resetRetry('places');
         this.retryFarShops();
+      }
+      const step = currentStep(this.s);
+      if (
+        this.s.campaign.started &&
+        step?.place &&
+        !this.s.campaign.place &&
+        (this.storyStatus === 'stale' || this.storyStatus === 'error' || this.storyStatus === 'idle')
+      ) {
+        this.storyStatus = 'idle';
+        this.ensureStoryPois();
+      }
+      if (this.pos) {
+        ensureRoads(this.pos, this.online, Date.now(), () => this.onRoadsLoaded());
       }
     }
     this.renderHud();
@@ -1008,7 +1033,7 @@ export class App {
   /** Close the result screen. Does not mutate game state except when choosing between zone waves (DES-39). */
   endBattle(next = false): void {
     const b = this.battle;
-    if (!b) return;
+    if (!b || !b.outcome) return;
     clearTimeout(this.autoTimer);
     this.autoTimer = undefined;
     const z = b.zone && findZone(this.s, b.zone.id);

@@ -1,4 +1,4 @@
-import { ask } from './overpass';
+import { ask, OverpassError } from './overpass';
 import {
   buildQuery,
   buildShopQuery,
@@ -188,6 +188,10 @@ function usable(d: { center: { lat: number; lon: number } }, at: { lat: number; 
   return distance(d.center, at) < ROADS.refetchDist;
 }
 
+export function resetRoadsRetry(): void {
+  roadsFailedAt = 0;
+}
+
 /** Makes sure ways around `at` are loaded: from cache, else from Overpass (quietly, in background). */
 export function ensureRoads(at: { lat: number; lon: number }, online: boolean, now = Date.now(), onLoaded?: () => void): void {
   latestRoadPos = { lat: at.lat, lon: at.lon };
@@ -216,7 +220,9 @@ export function ensureRoads(at: { lat: number; lon: number }, online: boolean, n
         onLoaded?.();
       }
     } catch (e) {
-      roadsFailedAt = Date.now();
+      if (!(e instanceof OverpassError && (e.reason === 'stopped' || e.reason === 'offline' || e.reason === 'waiting'))) {
+        roadsFailedAt = Date.now();
+      }
       console.warn(e);
     } finally {
       loadingRoads = false;

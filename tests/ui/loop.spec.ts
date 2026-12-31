@@ -82,6 +82,8 @@ test('INV-14: no finds, daily rewards, place visits, or zone reset during combat
     const zoneDuringCombat = app.s.zones.list[0]?.id ?? null;
 
     // Close battle result screen -> DES-36 order: daily rewards -> updateRange -> updateWorld
+    app.battle.outcome = 'win';
+    app.battle.phase = 'over';
     app.endBattle(false);
     const goalsAfterCombat = app.s.walk.goalsClaimed;
     const coinsAfterCombat = app.s.coins;
