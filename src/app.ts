@@ -138,13 +138,19 @@ export class App {
   private farSince: number | null = null;
   private warnedFar = false;
   private booting = false;
+  private stopped = false;
+  private readonly boundVisibilityChange = () => this.onVisibilityChange();
+  private readonly boundOffline = () => this.setOnline(false);
+  private readonly boundOnline = () => this.setOnline(true);
+  private readonly boundError = (ev: ErrorEvent) => this.reportUnexpectedError(ev.error ?? ev.message);
+  private readonly boundUnhandledRejection = (ev: PromiseRejectionEvent) => this.reportUnexpectedError(ev.reason);
 
   constructor(public readonly s: GameState) {
     this.gps = new Gps(
       (f) => this.onGpsFix(f),
       (st) => {
         this.gpsStatus = st;
-        if (!this.pageHidden) this.renderHud();
+        if (!this.stopped && !this.pageHidden) this.renderHud();
       },
     );
   }
@@ -202,11 +208,11 @@ export class App {
       $('#btn-center').onclick = () => this.map.recenter();
       this.applyMode();
       if (!this.pageHidden) this.startLoops();
-      document.addEventListener('visibilitychange', () => this.onVisibilityChange());
-      window.addEventListener('offline', () => this.setOnline(false));
-      window.addEventListener('online', () => this.setOnline(true));
-      window.addEventListener('error', (ev) => this.reportUnexpectedError(ev.error ?? ev.message));
-      window.addEventListener('unhandledrejection', (ev) => this.reportUnexpectedError(ev.reason));
+      document.addEventListener('visibilitychange', this.boundVisibilityChange);
+      window.addEventListener('offline', this.boundOffline);
+      window.addEventListener('online', this.boundOnline);
+      window.addEventListener('error', this.boundError);
+      window.addEventListener('unhandledrejection', this.boundUnhandledRejection);
       keepScreenOn();
 
       // 6. battle screen if present, else nextCard() (DES-43)
@@ -219,10 +225,28 @@ export class App {
       this.flush(true);
       void this.checkBackupPermission();
     } catch (e) {
-      this.booting = false;
-      this.stopLoops();
+      this.stop();
       throw e;
     }
+  }
+
+  /** Permanently shuts down this App instance after a failed boot (DES-34, R8/R-2, RC/R-1). */
+  stop(): void {
+    this.stopped = true;
+    this.booting = false;
+    this.stopLoops();
+    clearTimeout(this.autoTimer);
+    this.autoTimer = undefined;
+    stopHold();
+    this.gps.stop();
+    stopAll();
+    update.stopCheck();
+    this.map?.destroy();
+    document.removeEventListener('visibilitychange', this.boundVisibilityChange);
+    window.removeEventListener('offline', this.boundOffline);
+    window.removeEventListener('online', this.boundOnline);
+    window.removeEventListener('error', this.boundError);
+    window.removeEventListener('unhandledrejection', this.boundUnhandledRejection);
   }
 
   private startLoops(): void {
@@ -275,6 +299,7 @@ export class App {
   }
 
   private reportUnexpectedError(e: unknown): void {
+    if (this.stopped) return;
     console.error(e);
     if (!this.errorToasted) {
       this.errorToasted = true;
@@ -283,6 +308,7 @@ export class App {
   }
 
   private onGpsFix(f: Fix): void {
+    if (this.stopped) return;
     try {
       if (this.s.settings.debug) return;
       this.realFix = f;
@@ -298,6 +324,7 @@ export class App {
 
   /** Single foreground/background state machine driven solely by document.visibilityState (DES-35). */
   private onVisibilityChange(): void {
+    if (this.stopped) return;
     const hidden = document.visibilityState === 'hidden';
     if (hidden === this.pageHidden) return;
     this.pageHidden = hidden;
@@ -636,6 +663,7 @@ export class App {
   }
 
   private setOnline(on: boolean): void {
+    if (this.stopped) return;
     if (this.online === on) return;
     this.online = on;
     // DES-47: never start requests while the page is hidden; only update the indicator.
@@ -1014,11 +1042,12 @@ export class App {
   private scheduleAuto(): void {
     clearTimeout(this.autoTimer);
     this.autoTimer = undefined;
+    if (this.stopped) return;
     const b = this.battle;
     if (!b || b.phase !== 'auto' || b.outcome || this.pageHidden) return;
     this.autoTimer = window.setTimeout(() => {
       this.autoTimer = undefined;
-      if (this.battle !== b || b.outcome || this.pageHidden) return;
+      if (this.stopped || this.battle !== b || b.outcome || this.pageHidden) return;
       try {
         stepAuto(b, this.s);
         if (b.outcome) this.settleBattle(b);
@@ -1159,6 +1188,7 @@ export class App {
   }
 
   private onTimer(): void {
+    if (this.stopped) return;
     try {
       const now = Date.now();
       // DES-36 step 1: clock fix only when "now" went backwards.
@@ -1242,7 +1272,7 @@ export class App {
   }
 
   flush(force = false, isBackground = false): void {
-    if (this.booting) return;
+    if (this.stopped || this.booting) return;
     if (this.dirty || force || this.saveFailed) {
       const activeBattle = this.battle && !this.battle.outcome ? this.battle : null;
       if (activeBattle && !activeBattle.zone && this.battleBefore) {

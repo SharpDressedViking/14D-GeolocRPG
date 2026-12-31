@@ -247,4 +247,25 @@ describe('update (DES-29, DES-53)', () => {
     update.error = 'offline';
     expect(updateLabel()).toBe('Offline: could not check for updates.');
   });
+
+  it('reports offline error when navigator.onLine is false during checkForUpdate', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+    await checkForUpdate(true);
+    expect(update.status).toBe('error');
+    expect(update.error).toBe('offline');
+  });
+
+  it('sets error status when update.json response is invalid', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.includes('update.json')
+          ? new Response('{not json', { status: 200, headers: { 'content-type': 'application/json' } })
+          : jsonResp({ release: 1000, web: 'aaa111222333', native: 'nat1', save: 11 }),
+      ),
+    );
+    await checkForUpdate(true);
+    expect(update.status).toBe('error');
+  });
 });

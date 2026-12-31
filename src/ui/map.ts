@@ -82,6 +82,12 @@ export class GameMap {
     if (!this.map.hasLayer(this.tileLayer)) this.tileLayer.addTo(this.map);
   }
 
+  /** Tears down the Leaflet instance so a later GameMap can reuse the container (DES-34). */
+  destroy(): void {
+    this.pause();
+    this.map.remove();
+  }
+
   /** `snap`: jump there without any pan animation (resume from background, after a fight). */
   setPlayer(lat: number, lon: number, snap = false): void {
     if (snap) this.snap();

@@ -308,4 +308,28 @@ describe('overpass transport (DES-24, DES-25, INV-11)', () => {
     );
     await expect(ask('q2', 'places')).resolves.toEqual({ ok: true });
   });
+
+  it('rejects HTTP 504 with reason failed and advances backoff', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{"elements":[]}', {
+        status: 504,
+        headers: { 'content-type': 'application/json' },
+      })),
+    );
+    await expect(ask('q504', 'places')).rejects.toMatchObject({ reason: 'failed' });
+    expect(retryIn('places')).toBeGreaterThan(0);
+  });
+
+  it('treats HTML response with HTTP 200 as failed', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('<html><body>error</body></html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      })),
+    );
+    await expect(ask('qhtml', 'places')).rejects.toMatchObject({ reason: 'failed' });
+    expect(retryIn('places')).toBeGreaterThan(0);
+  });
 });

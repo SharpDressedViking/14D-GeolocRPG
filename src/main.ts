@@ -59,6 +59,7 @@ async function boot(): Promise<void> {
     } catch (e) {
       // DES-34 failure mode: keep saved text intact, make unreadable copy, show recovery, DO NOT confirm startup.
       console.error('Boot into game failed', e);
+      (window as any).app = undefined;
       keepUnreadable();
       $('#game').classList.add('hidden');
       showRecoveryBoot('unreadable', false);
