@@ -319,7 +319,7 @@ export class App {
       const now = Date.now();
       fixClock(this.s, now);
       this.lastTimerAt = now;
-      tick(this.s, now, !!this.battle || isZoneRunning(this.s));
+      tick(this.s, now, (!!this.battle && !this.battle.outcome) || isZoneRunning(this.s));
       // 2. Position becomes stale (except in debug mode)
       this.visibleSince = now;
       this.resumeWalk = true;
@@ -1141,7 +1141,7 @@ export class App {
       this.lastTimerAt = now;
       // DES-36 step 2: regen.
       const wasHumiliated = this.s.humiliatedUntil !== null;
-      tick(this.s, now, !!this.battle || isZoneRunning(this.s));
+      tick(this.s, now, (!!this.battle && !this.battle.outcome) || isZoneRunning(this.s));
       if (wasHumiliated && this.s.humiliatedUntil === null) {
         toast('You have recovered your Dignity. Back to the streets!');
         if (!this.battle) this.updateRange();
