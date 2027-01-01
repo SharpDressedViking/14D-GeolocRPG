@@ -89,7 +89,34 @@ function translateWith(d: Compiled, s: string, depth = 0): string {
   if (!s || !HAS_LETTERS.test(s)) return s;
   const cached = d.cache.get(s);
   if (cached !== undefined) return cached;
-  let out = lookup(d, s, depth);
+  let out: string | null = d.exact.get(s) ?? null;
+  if (out === null) {
+    // Check exact dictionary match after stripping leading symbols/spaces ("· Draws most enemy…").
+    // Doing this before patterns prevents partial matches like "{0} attacks {1}." from hijacking an exact entry.
+    const edge = EDGES.exec(s);
+    if (edge && (edge[1] || edge[3]) && edge[2]) {
+      const exactInner = d.exact.get(edge[2]);
+      if (exactInner !== undefined) out = edge[1] + exactInner + edge[3];
+    }
+  }
+  if (out === null) out = lookup(d, s, depth);
+  if (out === null) {
+    // Exact dictionary match ignoring a single trailing period or exclamation mark ("Embarrassed!", "Tap Water.").
+    const pm = /^([\s\S]+?)([.!])$/.exec(s);
+    if (pm) {
+      const exactBase = d.exact.get(pm[1]);
+      if (exactBase !== undefined) out = exactBase + pm[2];
+    }
+  }
+  if (out === null) {
+    // Walking find / trailing reward chip: "🔎 A coin under a bench. Finders keepers. 🪙 +1"
+    const fm = /^([\s\S]+?\.)\s+(\p{Extended_Pictographic}\uFE0F?)\s+([\s\S]+)$/u.exec(s);
+    if (fm) {
+      const left = translateWith(d, fm[1], depth + 1);
+      const right = translateWith(d, fm[3], depth + 1);
+      if (left !== fm[1] || right !== fm[3]) out = `${left} ${fm[2]} ${right}`;
+    }
+  }
   if (out === null) {
     // Spaces around: " Lv 3", " 👊 Bare fists".
     const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s)!;

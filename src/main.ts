@@ -4,7 +4,7 @@ import { initLang, setLang, translateStatic } from './i18n';
 import { langRow } from './ui/lang';
 import { CLASS_IDS } from './data/classes';
 import { registerServiceWorker } from './offline';
-import { init as initSaves, loadCurrent, preserveCurrentAsUnreadable, startNew, takeDroppedSpawnId } from './saves';
+import { init as initSaves, keepUnreadable, loadCurrent, startNew } from './saves';
 import { newGame } from './state';
 import * as storage from './storage';
 import type { ClassId, GameState } from './types';
@@ -28,6 +28,9 @@ function enterGame(s: GameState, opts?: { battleDropped?: boolean; droppedSpawnI
 }
 
 async function boot(): Promise<void> {
+  // DES-1: create urbanrpg.install once on first boot, also in the browser.
+  storage.installId();
+
   // DES-34 state 1: `aggiornamento`
   const reloading = await startUpdater();
   if (reloading) return;
@@ -51,12 +54,13 @@ async function boot(): Promise<void> {
     try {
       enterGame(loaded.state, {
         battleDropped: loaded.battleDropped,
-        droppedSpawnId: takeDroppedSpawnId(),
+        droppedSpawnId: loaded.droppedSpawnId,
       });
     } catch (e) {
       // DES-34 failure mode: keep saved text intact, make unreadable copy, show recovery, DO NOT confirm startup.
       console.error('Boot into game failed', e);
-      preserveCurrentAsUnreadable();
+      (window as any).app = undefined;
+      keepUnreadable();
       $('#game').classList.add('hidden');
       showRecoveryBoot('unreadable', false);
     }
@@ -143,6 +147,8 @@ function showCreate(): void {
   startUpdateChecks();
 }
 
-registerServiceWorker();
-update.notify = (m) => toast(m, 5000);
-void boot();
+if (!(window as any).oldWebView) {
+  registerServiceWorker();
+  update.notify = (m) => toast(m, 5000);
+  void boot();
+}

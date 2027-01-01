@@ -19,9 +19,10 @@ export const STATUS_INFO: Record<StatusId, { name: string; icon: string; desc: s
   heatwave: { name: 'Heatwave', icon: '🥵', desc: 'Loses 5% Caffeine each turn' },
   exhaustion: { name: 'Exhaustion', icon: '😩', desc: '25% chance to skip the turn' },
   embarrassed: { name: 'Embarrassed', icon: '😳', desc: 'Damage taken +25%' },
-  pumped: { name: 'Selfie Glow', icon: '🤳', desc: 'Damage dealt +30%' },
+  pumped: { name: 'Selfie Glow', icon: '🤳', desc: 'Damage dealt +20%' },
+  happyHour: { name: 'Happy Hour', icon: '🍹', desc: 'Damage dealt +30%' },
   taunt: { name: 'Double Parked', icon: '🚧', desc: 'Draws most attacks, damage taken -60%' },
-  stunned: { name: 'Stuck in Small Talk', icon: '🗨️', desc: 'Loses the next turn' },
+  stunned: { name: 'Stuck in Small Talk', icon: '🗨️', desc: 'Skips turns while active' },
   spotlight: { name: 'Actually Correct', icon: '☝️', desc: 'Enemies are much more likely to attack them' },
   hyped: { name: 'Karaoke Hype', icon: '🎤', desc: 'Damage dealt +40%' },
   toasted: { name: 'Cheers', icon: '🥂', desc: 'Damage taken -25%' },
@@ -311,7 +312,8 @@ export function computeDamage(
   if (opts.crit) dmg *= CRIT_MULT;
   if (has(attacker, 'backPain')) dmg *= 0.7;
   if (has(attacker, 'weakened')) dmg *= 0.5;
-  if (has(attacker, 'pumped')) dmg *= 1.3;
+  if (has(attacker, 'happyHour')) dmg *= 1.3;
+  else if (has(attacker, 'pumped')) dmg *= 1.2;
   if (has(attacker, 'hyped')) dmg *= 1.4;
   if (!opts.ignoreDefense && !has(target, 'exposed')) dmg -= defOf(target);
   if (has(target, 'embarrassed')) dmg *= 1.25;
@@ -415,6 +417,7 @@ function hit(b: Battle, attacker: Combatant, target: Combatant, mult = 1, opts: 
     if (has(target, 'tagged')) {
       delete target.statuses.tagged;
       addStatus(attacker, 'stunned', 1);
+      addThreat(b, target, 0.25);
       say(b, `BEEP BEEP. ${attacker.name} is stuck at the security gate.`);
     }
     let back = 0;
@@ -699,7 +702,7 @@ function finish(b: Battle): void {
   }
 }
 
-function grantRewards(b: Battle, s: GameState): Rewards {
+export function grantRewards(b: Battle, s: GameState): Rewards {
   let xp = 0;
   let coins = 0;
   const items: string[] = [];
@@ -743,10 +746,14 @@ function grantRewards(b: Battle, s: GameState): Rewards {
 }
 
 /** The party walked away from the fight: counts as fleeing, no rewards. */
-export function walkAway(b: Battle): void {
+export function walkAway(b: Battle, closesForToday = true): void {
   if (b.outcome) return;
   say(b, 'You walk away mid-fight. Nobody follows. Nobody claps either.');
-  if (b.zone) say(b, 'The zone closes behind you. No second attempt today.');
+  if (b.zone) {
+    say(b, closesForToday
+      ? 'The zone closes behind you. No second attempt today.'
+      : 'The zone resets behind you. You can try again after a short wait.');
+  }
   b.outcome = 'fled';
   b.walkedAway = true;
   finish(b);
@@ -786,15 +793,23 @@ export function fleeChance(c: Character): number {
   return Math.max(0.2, Math.min(0.95, 0.4 + 0.3 * (c.cur.patience / maxStats(c).patience) + fleeBonus(c)));
 }
 
-/** Execute the current party member's action. Throws on invalid input. */
+/** Raised when a combat action is refused by the rules (not an internal error). */
+export class ActionDisallowedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ActionDisallowedError';
+  }
+}
+
+/** Execute the current party member's action. Throws ActionDisallowedError on invalid input. */
 export function act(b: Battle, s: GameState, a: Action): void {
-  if (b.phase !== 'input') throw new Error('Not waiting for input');
+  if (b.phase !== 'input') throw new ActionDisallowedError('Not waiting for input');
   const actor = current(b)!;
   const ch = actor.char!;
   switch (a.type) {
     case 'attack': {
       const t = find(b, a.target);
-      if (!t || !alive(t) || t.side !== 'enemy') throw new Error('Invalid target');
+      if (!t || !alive(t) || t.side !== 'enemy') throw new ActionDisallowedError('Invalid target');
       say(b, `${actor.name} attacks ${t.name}.`);
       const dmg = hit(b, actor, t, 1, { basic: true });
       if (dmg > 0 && hasClassEffect(ch, 'warrior')) actor.lastWord = 0;
@@ -806,8 +821,8 @@ export function act(b: Battle, s: GameState, a: Action): void {
     case 'item': {
       const def = ITEMS[a.id];
       const t = find(b, a.target);
-      if (!def || def.kind !== 'consumable' || !(s.inventory[a.id] > 0)) throw new Error('No such item');
-      if (!t || !t.char || !alive(t)) throw new Error('Invalid target');
+      if (!def || def.kind !== 'consumable' || !(s.inventory[a.id] > 0)) throw new ActionDisallowedError('No such item');
+      if (!t || !t.char || !alive(t)) throw new ActionDisallowedError('Invalid target');
       s.inventory[a.id] -= 1;
       if (s.inventory[a.id] <= 0) delete s.inventory[a.id];
       say(b, `${actor.name} uses ${def.name}${t === actor ? '' : ` on ${t.name}`}.`);
@@ -816,7 +831,7 @@ export function act(b: Battle, s: GameState, a: Action): void {
       break;
     }
     case 'flee': {
-      if (!canFlee(b)) throw new Error('Cannot flee');
+      if (!canFlee(b)) throw new ActionDisallowedError('Cannot flee');
       say(b, `${actor.name} fakes an important call...`);
       if (chance(fleeChance(ch))) {
         say(b, '"Sorry, I really have to take this." The party slips away.');
@@ -891,18 +906,18 @@ function stun(b: Battle, actor: Combatant, target: Combatant, base: number, line
 
 function useAbility(b: Battle, s: GameState, actor: Combatant, ch: Character, id: string, target?: Combatant): void {
   const def = ABILITIES[id];
-  if (!def) throw new Error('Unknown ability');
-  if (!ch.talents.includes(id)) throw new Error('Ability not learned');
+  if (!def) throw new ActionDisallowedError('Unknown ability');
+  if (!ch.talents.includes(id)) throw new ActionDisallowedError('Ability not learned');
   if ((id === 'secondCall' || id === 'adjourned') && (actor.uses?.[id] ?? 0) > 0) {
-    throw new Error('Already used this fight');
+    throw new ActionDisallowedError('Already used this fight');
   }
   if (id === 'secondCall' && !b.party.some((p) => !alive(p))) {
-    throw new Error('No knocked-out party member');
+    throw new ActionDisallowedError('No knocked-out party member');
   }
-  if (!canAfford(ch, id)) throw new Error('Not enough resources');
+  if (!canAfford(ch, id)) throw new ActionDisallowedError('Not enough resources');
   if ((def.target === 'enemy' && (!target || target.side !== 'enemy' || !alive(target))) ||
       (def.target === 'ally' && (!target || target.side !== 'party' || !alive(target)))) {
-    throw new Error('Invalid target');
+    throw new ActionDisallowedError('Invalid target');
   }
   say(b, `${actor.name} uses ${def.name}!`);
   const paid = abilityCost(ch, id);
@@ -1013,7 +1028,7 @@ function useAbility(b: Battle, s: GameState, actor: Combatant, ch: Character, id
     case 'happyHour':
       for (const a of allies) {
         heal(b, actor, a, 4 + 3.6 * ch.level);
-        buff(actor, a, 'pumped', 3);
+        buff(actor, a, 'happyHour', 3);
       }
       say(b, 'Happy Hour! Everyone feels great.');
       break;
@@ -1228,7 +1243,7 @@ function moveWeight(e: Combatant, m: EnemyMove, target: Combatant, targets: Comb
   }
   if (m.status) {
     const moveTargets = m.aoe ? targets : [target];
-    if (moveTargets.every((t) => has(t, m.status!) || has(t, 'sanitized'))) {
+    if (moveTargets.every((t) => has(t, m.status!)) || moveTargets.every((t) => has(t, 'sanitized'))) {
       w *= m.damageMult >= 1 ? 0.6 : 0;
     }
   }

@@ -4,7 +4,14 @@ import { act, alive, canFlee, fleeChance, rollEncounter, startBattle, stepAuto, 
 import { canDrinkTapWater, rest, restTiers } from '../../src/rest';
 import { createCharacter, gainXp, maxStats, unlockedAbilities } from '../helpers';
 import { autoplay as bot } from '../bot';
-import { deserialize, serialize } from '../../src/saves';
+import { exportText, readSave } from '../../src/saves';
+
+function deserialize(text: string) {
+  const res = readSave(text);
+  if (res.outcome !== 'ok') throw new Error(`readSave failed: ${res.outcome}`);
+  return res.state;
+}
+const serialize = (s: Parameters<typeof exportText>[0]) => exportText(s, null);
 import { newGame, tick, applyDefeat, isHumiliated } from '../../src/state';
 import { processPosition } from '../../src/walk';
 import { roadsNear, setRoads } from '../../src/roads';
@@ -360,7 +367,7 @@ describe('walking rewards', () => {
 });
 
 describe('map spawns', () => {
-  it('keeps about 3 groups on a phone screen (~145 x 290 m) on average', () => {
+  it('keeps around 2 groups on a phone screen (~145 x 290 m) on average', () => {
     let inView = 0;
     const N = 200;
     for (let k = 0; k < N; k++) {
@@ -508,7 +515,8 @@ describe('save reset', () => {
   it('rejects saves from before the progress reset', () => {
     const s = newGame('T', 'bard');
     expect(deserialize(serialize(s)).player.name).toBe('T');
-    expect(() => deserialize(JSON.stringify({ ...s, version: 1 }))).toThrow(/progress reset/);
+    expect(() => deserialize(JSON.stringify({ ...s, version: 1 }))).toThrow();
+    expect(readSave(JSON.stringify({ ...s, version: 1 })).outcome).toBe('outdated');
   });
 });
 

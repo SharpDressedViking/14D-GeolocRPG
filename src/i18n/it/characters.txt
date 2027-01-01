@@ -150,8 +150,8 @@
 > Tank con danni mentali
 < Draws attacks and argues enemies down.
 > Attira gli attacchi e sfinisce i nemici a forza di discutere.
-< Never wrong, never tired of arguing. Forces enemies to attack them, takes it on very thick skin and builds a Wall of Text that hurts more each time.
-> Mai dalla parte del torto, mai stanco di discutere. Costringe i nemici ad attaccarlo, incassa con un gran pelo sullo stomaco e costruisce un Muro di Testo che fa sempre più male.
+< Never wrong, never tired of arguing. Draws enemy attacks, takes it on very thick skin and builds a Wall of Text that hurts more each time.
+> Mai dalla parte del torto, mai stanco di discutere. Attira gli attacchi dei nemici, incassa con un gran pelo sullo stomaco e costruisce un Muro di Testo che fa sempre più male.
 < Most Dignity, takes less damage, steady mental damage.
 > La Dignità più alta, subisce meno danni, danni mentali costanti.
 < Tiny Patience pool, easily rattled by statuses.

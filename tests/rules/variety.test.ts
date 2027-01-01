@@ -3,7 +3,14 @@ import { rollEncounter } from '../../src/combat';
 import { ENEMIES, ENEMY_TIERS, enemiesForLevel, REGULAR_ENEMY_IDS } from '../../src/data/enemies';
 import { ZONE_THEMES } from '../../src/data/zones';
 import { makeQuest, onBattleWon, onWalked } from '../../src/quests';
-import { deserialize, serialize } from '../../src/saves';
+import { exportText, readSave } from '../../src/saves';
+
+function deserialize(text: string) {
+  const res = readSave(text);
+  if (res.outcome !== 'ok') throw new Error(`readSave failed: ${res.outcome}`);
+  return res.state;
+}
+const serialize = (s: Parameters<typeof exportText>[0]) => exportText(s, null);
 import { newGame } from '../../src/state';
 import { markTip, nextTip, skipAllTips } from '../../src/tutorial';
 import type { Poi } from '../../src/types';

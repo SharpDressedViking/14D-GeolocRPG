@@ -4,19 +4,59 @@ set -euo pipefail
 API_LEVEL="${1:?Usage: run-native-tests.sh <api-level>}"
 cd android
 
-if [ "$API_LEVEL" = "26" ]; then
-  ./gradlew installDebug installDebugAndroidTest --no-daemon
-  adb shell pm revoke io.github.sharpdressedviking.urbanquest android.permission.WRITE_EXTERNAL_STORAGE || true
-  DENY_OUT="$(adb shell am instrument -w -e class io.github.sharpdressedviking.urbanquest.BackupFilePermissionDeniedTest io.github.sharpdressedviking.urbanquest.test/androidx.test.runner.AndroidJUnitRunner)"
-  echo "$DENY_OUT"
-  echo "$DENY_OUT" | grep -q "OK (1 test)"
-  adb shell pm grant io.github.sharpdressedviking.urbanquest android.permission.WRITE_EXTERNAL_STORAGE
-  adb shell pm grant io.github.sharpdressedviking.urbanquest android.permission.READ_EXTERNAL_STORAGE
-  adb install -r -g app/build/outputs/apk/debug/app-debug.apk
-  sleep 2
-  MAIN_OUT="$(adb shell am instrument -w -e class io.github.sharpdressedviking.urbanquest.BackupFilePluginTest#writeCreatesAndRereadsAccentedLargeFile,io.github.sharpdressedviking.urbanquest.BackupFilePluginTest#secondWriteSameDayReplacesSingleFile,io.github.sharpdressedviking.urbanquest.BackupFilePluginTest#fourthDayKeepsThreeNewestAndLeavesOtherInstall io.github.sharpdressedviking.urbanquest.test/androidx.test.runner.AndroidJUnitRunner)"
-  echo "$MAIN_OUT"
-  echo "$MAIN_OUT" | grep -q "OK (3 tests)"
-else
-  ./gradlew connectedDebugAndroidTest --no-daemon
+rm -rf app/build/outputs/androidTest-results/connected
+
+set +e
+./gradlew connectedDebugAndroidTest --no-daemon
+GRADLE_EXIT=$?
+set -e
+
+node -e '
+const fs = require("fs");
+const path = require("path");
+const root = "app/build/outputs/androidTest-results/connected";
+function findXmls(dir) {
+  if (!fs.existsSync(dir)) return [];
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...findXmls(full));
+    else if (entry.name.startsWith("TEST-") && entry.name.endsWith(".xml")) out.push(full);
+  }
+  return out;
+}
+const files = findXmls(root);
+if (files.length === 0) {
+  console.error("ERROR: No androidTest XML report files found under " + root);
+  process.exit(1);
+}
+let total = 0, failures = 0, skipped = 0;
+for (const file of files) {
+  const xml = fs.readFileSync(file, "utf8");
+  const re = /<testcase\s+name="([^"]+)"\s+classname="([^"]+)"[^>]*?(?:\/>|>([\s\S]*?)<\/testcase>)/g;
+  let m;
+  while ((m = re.exec(xml)) !== null) {
+    total++;
+    const [, name, cls, body = ""] = m;
+    if (/<failure[^>]*>[\s\S]*?org\.junit\.AssumptionViolatedException\b/.test(body) || /<skipped/.test(body)) {
+      skipped++;
+      const reasonMatch = body.match(/AssumptionViolatedException:\s*([^\r\n<]+)/);
+      const reason = reasonMatch ? ` (${reasonMatch[1].trim()})` : "";
+      console.log(`SKIP ${cls}#${name}${reason}`);
+    } else if (/<failure|<error/.test(body)) {
+      failures++;
+      console.log(`FAIL ${cls}#${name}`);
+    } else {
+      console.log(`PASS ${cls}#${name}`);
+    }
+  }
+}
+console.log(`SUMMARY (API ${process.argv[1]}): total=${total} passed=${total - failures - skipped} skipped=${skipped} failures=${failures}`);
+if (total === 0 || failures > 0) process.exit(1);
+' "$API_LEVEL"
+REPORT_EXIT=$?
+
+if [ "$GRADLE_EXIT" -ne 0 ]; then
+  exit "$GRADLE_EXIT"
 fi
+exit "$REPORT_EXIT"

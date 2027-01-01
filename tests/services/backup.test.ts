@@ -81,15 +81,22 @@ describe('backup (DES-10, DES-30, INV-5)', () => {
     expect(arg.install).toBe('abc123');
     expect(arg.keep).toBe(3);
 
-    // INV-5: envelope text is identical to the save text
+    // INV-5 & R3/R-8: envelope preserves all fields and text is identical to the save text
     const parsed = JSON.parse(arg.text) as CopyEnvelope;
+    expect(parsed.format).toBe(1);
     expect(parsed.reason).toBe('external');
+    expect(parsed.seq).toBe(SAMPLE_ENVELOPE.seq);
+    expect(parsed.savedAt).toBe(SAMPLE_ENVELOPE.savedAt);
+    expect(parsed.day).toBe(SAMPLE_ENVELOPE.day);
+    expect(parsed.build).toBe(SAMPLE_ENVELOPE.build);
+    expect(parsed.hero).toEqual(SAMPLE_ENVELOPE.hero);
     expect(parsed.text).toBe(SAMPLE_SAVE);
   });
 
   it('maps each DES-30 error code: permission, space, io', async () => {
     for (const code of ['permission', 'space', 'io'] as const) {
-      mocks.write.mockRejectedValueOnce(Object.assign(new Error(`failed: ${code}`), { code }));
+      // Message deliberately omits the code word so mapErrorCode must read err.code (R3/R-8).
+      mocks.write.mockRejectedValueOnce(Object.assign(new Error('native write failed'), { code }));
       const res = await writeBackup(SAMPLE_ENVELOPE);
       expect(res).toEqual({ ok: false, error: code });
     }

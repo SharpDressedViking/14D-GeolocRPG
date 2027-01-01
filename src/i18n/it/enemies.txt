@@ -493,6 +493,10 @@
 
 < The Street Committee Chair
 > Il Presidente del Comitato di Quartiere
+< Committee
+> Comitato
+< President
+> Presidente
 < Street Committee Chairs
 > Presidenti del Comitato di Quartiere
 < Reading of the Minutes

@@ -72,3 +72,19 @@ export function collectWebEntries(bundleEntries, publicDir, swSourcePath) {
   }
   return [...byPath.entries()].map(([path, content]) => ({ path, content }));
 }
+
+/** Collects entries from the final built dist directory plus source sw/sw.js (DES-53). */
+export function collectDistEntries(distDir, swSourcePath) {
+  const entries = [];
+  if (existsSync(distDir)) {
+    for (const full of walkFiles(distDir)) {
+      const rel = relative(distDir, full).replaceAll('\\', '/');
+      if (rel === 'version.json' || rel === 'sw.js' || rel.endsWith('.map')) continue;
+      entries.push({ path: rel, content: readFileSync(full) });
+    }
+  }
+  if (swSourcePath && existsSync(swSourcePath)) {
+    entries.push({ path: 'sw/sw.js', content: readFileSync(swSourcePath) });
+  }
+  return entries;
+}

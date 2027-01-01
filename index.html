@@ -10,6 +10,35 @@
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   </head>
   <body>
+    <div id="old-webview" hidden style="display:none;position:fixed;inset:0;z-index:99999;background:#1b1d26;color:#f3efe6;font-family:system-ui,-apple-system,sans-serif;padding:32px 24px;line-height:1.5;font-size:17px;overflow:auto;">
+      <div style="max-width:460px;margin:0 auto;">
+        <p style="margin:0 0 20px;"><strong>Il gioco non può partire.</strong> L'app di Android che lo mostra è troppo vecchia. Apri il Play Store, cerca <strong data-old-webview-app>Android System WebView</strong> e tocca Aggiorna. Poi riapri Urban Quest. La tua partita non è stata toccata.</p>
+        <p style="margin:0;color:#d6d0c4;"><strong>The game can't start.</strong> The Android app that displays it is too old. Open the Play Store, search for <strong data-old-webview-app>Android System WebView</strong> and tap Update. Then open Urban Quest again. Your saved game has not been touched.</p>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var ua = navigator.userAgent || '';
+        if (ua.indexOf('UrbanQuest') === -1) return;
+        var chromeMatch = ua.match(/Chrome\/(\d+)/);
+        if (!chromeMatch) return;
+        var chromeVer = parseInt(chromeMatch[1], 10);
+        if (!(chromeVer < 87)) return;
+        window.oldWebView = true;
+        var androidMatch = ua.match(/Android\s+(\d+)/);
+        var androidVer = androidMatch ? parseInt(androidMatch[1], 10) : NaN;
+        var appName = !isNaN(androidVer) && androidVer < 10 ? 'Google Chrome' : 'Android System WebView';
+        var el = document.getElementById('old-webview');
+        if (el) {
+          var slots = el.querySelectorAll('[data-old-webview-app]');
+          for (var i = 0; i < slots.length; i++) {
+            slots[i].textContent = appName;
+          }
+          el.removeAttribute('hidden');
+          el.style.display = 'block';
+        }
+      })();
+    </script>
     <div id="create" class="screen hidden"></div>
     <div id="game" class="hidden">
       <div id="map"></div>

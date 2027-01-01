@@ -47,9 +47,16 @@ function makeSampleBattle(s = newGame('Aldo', 'warrior')): Battle {
 }
 
 describe('savedBattle (DES-2)', () => {
-  it('round-trips Battle -> SavedBattle -> Battle with identical fields', () => {
+  it('round-trips Battle -> SavedBattle -> Battle with identical fields including all optional DES-2 fields', () => {
     const s = newGame('Aldo', 'warrior');
-    const b = makeSampleBattle(s);
+    const b: Battle = {
+      ...makeSampleBattle(s),
+      story: true,
+      skip: 'p0',
+      extraTurn: 'e0',
+      enemyActed: true,
+      bonusTurn: 'p0',
+    };
     const before = captureBefore(s);
     const origin = { lat: 45.0, lon: 9.0 };
 
@@ -62,7 +69,8 @@ describe('savedBattle (DES-2)', () => {
     expect(sb.before).toEqual(before);
     expect(sb.origin).toEqual(origin);
 
-    const back = fromSavedBattle(sb, s);
+    const parsed = JSON.parse(JSON.stringify(sb));
+    const back = fromSavedBattle(parsed, s);
     expect(back.actor).toBe(b.actor);
     expect(back.time).toBe(b.time);
     expect(back.turnNo).toBe(b.turnNo);
@@ -72,24 +80,42 @@ describe('savedBattle (DES-2)', () => {
     expect(back.hostile).toBe(b.hostile);
     expect(back.phase).toBe(b.phase);
     expect(back.spawnId).toBe(b.spawnId);
+    expect(back.story).toBe(true);
+    expect(back.skip).toBe('p0');
+    expect(back.extraTurn).toBe('e0');
+    expect(back.enemyActed).toBe(true);
+    expect(back.bonusTurn).toBe('p0');
     expect(back.party[0].char).toBe(s.player);
     expect(back.enemies).toEqual(b.enemies);
   });
 
-  it('preserves threat (DES-81) and lastWord (DES-80) across save and restore', () => {
-    const s = newGame('Aldo', 'warrior');
+  it('preserves threat (DES-81), lastWord (DES-80), happyHour (DES-74) and does not re-trigger Wizard first turn on resume', () => {
+    const s = newGame('Aldo', 'wizard');
     const b = makeSampleBattle(s);
     b.party[0].threat = [{ at: 100, value: 0.5, draw: true }, { at: 90, value: 1.2 }];
     b.party[0].lastWord = 0.22;
+    b.party[0].statuses = { happyHour: 2, pumped: 1 };
+    b.party[0].next = 150;
+    b.enemies[0].next = 100;
+    b.actor = 'e0';
     const before = captureBefore(s);
 
     const sb = toSavedBattle(b, null, before, 'build-1')!;
     expect(sb.party[0].threat).toEqual(b.party[0].threat);
     expect(sb.party[0].lastWord).toBe(0.22);
+    expect(sb.party[0].statuses).toEqual({ happyHour: 2, pumped: 1 });
 
     const back = fromSavedBattle(sb, s);
     expect(back.party[0].threat).toEqual(b.party[0].threat);
     expect(back.party[0].lastWord).toBe(0.22);
+    expect(back.party[0].statuses).toEqual({ happyHour: 2, pumped: 1 });
+    expect(back.actor).toBe('e0');
+    expect(back.party[0].next).toBe(150);
+
+    const restored = restoreBattle(sb, s, 'build-1');
+    expect(restored.dropped).toBe(false);
+    expect(restored.battle?.actor).toBe('e0');
+    expect(restored.battle?.party[0].next).toBe(150);
   });
 
   it('returns null for zone battles or finished battles', () => {
@@ -165,6 +191,33 @@ describe('savedBattle (DES-2)', () => {
     {
       const { s, sb } = makeStateAndSaved();
       sb.time = Number.NaN;
+      expect(restoreBattle(sb, s, 'b1').dropped).toBe(true);
+    }
+
+    // Non-finite number in JSON (null or missing hp / maxHp, R2/R-5)
+    {
+      const { s, sb } = makeStateAndSaved();
+      const nullHp = JSON.parse(JSON.stringify(sb));
+      nullHp.enemies[0].hp = null;
+      expect(restoreBattle(nullHp, s, 'b1').dropped).toBe(true);
+    }
+    {
+      const { s, sb } = makeStateAndSaved();
+      const missingHp = JSON.parse(JSON.stringify(sb));
+      delete missingHp.enemies[0].hp;
+      expect(restoreBattle(missingHp, s, 'b1').dropped).toBe(true);
+    }
+    {
+      const { s, sb } = makeStateAndSaved();
+      const nullMaxHp = JSON.parse(JSON.stringify(sb));
+      nullMaxHp.enemies[0].maxHp = null;
+      expect(restoreBattle(nullMaxHp, s, 'b1').dropped).toBe(true);
+    }
+
+    // Inherited property name as enemyId (R2/R-4)
+    {
+      const { s, sb } = makeStateAndSaved();
+      sb.enemies[0].enemyId = 'toString';
       expect(restoreBattle(sb, s, 'b1').dropped).toBe(true);
     }
 

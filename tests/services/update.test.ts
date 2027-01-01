@@ -23,7 +23,7 @@ vi.mock('@capgo/capacitor-updater', () => ({
   },
 }));
 
-import { applyUpdateNow, checkForUpdate, localBuild, stopCheck, update } from '../../src/update';
+import { applyUpdateNow, checkForUpdate, localBuild, startUpdater, stopCheck, update, updateLabel } from '../../src/update';
 
 const VALID_SHA = 'a'.repeat(64);
 
@@ -79,11 +79,19 @@ describe('update (DES-29, DES-53)', () => {
     vi.unstubAllGlobals();
   });
 
-  it('row 1: release <= local.release does nothing', async () => {
+  it('row 1: release <= local.release does nothing (equal and smaller)', async () => {
     update.local = { release: 1005, web: 'aaa111222333', native: 'nat111222333', save: 11 };
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => jsonResp({ release: 1005, web: 'bbb111222333', native: 'nat999888777', save: 11, sha256: VALID_SHA })),
+    );
+    await checkForUpdate(true);
+    expect(update.status).toBe('latest');
+    expect(mocks.download).not.toHaveBeenCalled();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResp({ release: 1004, web: 'bbb111222333', native: 'nat999888777', save: 11, sha256: VALID_SHA })),
     );
     await checkForUpdate(true);
     expect(update.status).toBe('latest');
@@ -166,8 +174,8 @@ describe('update (DES-29, DES-53)', () => {
     expect(update.status).toBe('latest');
   });
 
-  it('stopCheck restores previous status and does not stop a download', async () => {
-    update.status = 'idle';
+  it('stopCheck restores previous status (including non-idle) and does not stop a download', async () => {
+    update.status = 'apk';
     update.local = { release: 1001, web: 'aaa111222333', native: 'nat111222333', save: 11 };
     vi.stubGlobal(
       'fetch',
@@ -181,12 +189,38 @@ describe('update (DES-29, DES-53)', () => {
     expect(update.status).toBe('checking');
     stopCheck();
     await p;
-    expect(update.status).toBe('idle');
+    expect(update.status).toBe('apk');
 
     // Does not affect 'downloading'
     update.status = 'downloading';
     stopCheck();
     expect(update.status).toBe('downloading');
+  });
+
+  it('startUpdater records tried version and removes pending before switching', async () => {
+    localStorage.setItem('urbanrpg.update.pending', JSON.stringify({ id: 'b2', version: 'web000222333' }));
+    mocks.current.mockResolvedValueOnce({ bundle: { id: 'builtin', version: 'builtin' } });
+    mocks.list.mockResolvedValueOnce({ bundles: [{ id: 'b2', status: 'success' }] });
+
+    const switched = await startUpdater();
+    expect(switched).toBe(true);
+    expect(localStorage.getItem('urbanrpg.update.pending')).toBeNull();
+    expect(localStorage.getItem('urbanrpg.update.tried')).toBe('web000222333');
+    expect(mocks.set).toHaveBeenCalledWith({ id: 'b2' });
+  });
+
+  it('applyUpdateNow does not mark version as tried when CapacitorUpdater.set rejects', async () => {
+    localStorage.setItem('urbanrpg.update.pending', JSON.stringify({ id: 'b3', version: 'web000333444' }));
+    mocks.set.mockRejectedValueOnce(new Error('set refused'));
+
+    await applyUpdateNow();
+    expect(localStorage.getItem('urbanrpg.update.tried')).toBeNull();
+    expect(JSON.parse(localStorage.getItem('urbanrpg.update.pending')!)).toEqual({
+      id: 'b3',
+      version: 'web000333444',
+    });
+    expect(update.status).toBe('error');
+    expect(update.error).toContain('set refused');
   });
 
   it('localBuild returns web from version.json or dev if missing', async () => {
@@ -201,5 +235,37 @@ describe('update (DES-29, DES-53)', () => {
       vi.fn(async () => new Response('not found', { status: 404 })),
     );
     expect(await localBuild()).toBe('dev');
+  });
+
+  it('updateLabel hides HTTP status codes and raw errors (DES-46)', () => {
+    update.status = 'error';
+    update.error = 'HTTP 503';
+    expect(updateLabel()).toBe('Could not check for updates. Try again later.');
+    expect(updateLabel()).not.toContain('503');
+    expect(updateLabel()).not.toContain('HTTP');
+
+    update.error = 'offline';
+    expect(updateLabel()).toBe('Offline: could not check for updates.');
+  });
+
+  it('reports offline error when navigator.onLine is false during checkForUpdate', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+    await checkForUpdate(true);
+    expect(update.status).toBe('error');
+    expect(update.error).toBe('offline');
+  });
+
+  it('sets error status when update.json response is invalid', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.includes('update.json')
+          ? new Response('{not json', { status: 200, headers: { 'content-type': 'application/json' } })
+          : jsonResp({ release: 1000, web: 'aaa111222333', native: 'nat1', save: 11 }),
+      ),
+    );
+    await checkForUpdate(true);
+    expect(update.status).toBe('error');
   });
 });

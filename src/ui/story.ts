@@ -62,7 +62,8 @@ export function openStory(app: App): void {
           h('button', {
             class: 'btn story-reply',
             onclick: () => {
-              startStep(s, { pos: app.pos, pois: app.pois }, i);
+              startStep(s, app.storyCtx(), i);
+              if (currentStep(s)?.place && !s.campaign.place) app.ensureStoryPois();
               app.changed();
               openSheet(`📣 ${act!.title}`, h('div', { class: 'place story' },
                 h('p', { class: 'story-line' }, r.answer),
@@ -77,7 +78,11 @@ export function openStory(app: App): void {
         body.append(
           h('p', null, h('b', null, `Next: ${step!.title}`)),
           h('p', { class: 'muted' }, stepText(s)),
-          h('button', { class: 'btn primary', onclick: () => { startStep(s, { pos: app.pos, pois: app.pois }); reopen(); } }, 'Start'),
+          h('button', { class: 'btn primary', onclick: () => {
+            startStep(s, app.storyCtx());
+            if (currentStep(s)?.place && !s.campaign.place) app.ensureStoryPois();
+            reopen();
+          } }, 'Start'),
         );
       }
       break;
@@ -126,9 +131,13 @@ export function storyUnreachableButton(app: App, after: () => void): HTMLElement
   if (!c.started || !c.place || !currentStep(s)?.place) return null;
   if (!canReportPlace(s)) return h('p', { class: 'muted' }, 'Not reachable? You can move this place once a day: try again tomorrow.');
   return h('button', { class: 'btn', onclick: () => {
-    if (reportPlaceUnreachable(s, { pos: app.pos, pois: app.pois })) {
+    const sctx = app.storyCtx();
+    if (reportPlaceUnreachable(s, sctx)) {
       toast(`📣 New place: ${s.campaign.place!.name}.`, 4000);
       app.storyPlaceMoved();
+    } else if (!sctx.poisReady) {
+      app.ensureStoryPois();
+      toast('Looking for a place near your Base…', 4000);
     }
     after();
   } }, '🚧 Not reachable');
@@ -202,6 +211,6 @@ export function openStoryCard(app: App, onDone?: () => void): void {
     onDone?.();
   };
   body.append(h('button', { class: 'btn primary', onclick: () => { closeSheet(); finish(); } }, 'OK'));
-  navigator.vibrate?.(60);
+  if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(60);
   openSheet(`📣 ${u?.title ?? 'Story'}`, body, finish, { modal: true });
 }

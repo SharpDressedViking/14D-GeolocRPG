@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { atBase, BASE, BASE_REST, canPlaceBase, deposit, lastWeeklyReset, moveCost, nextWeeklyReset, placeBase, withdraw } from '../../src/base';
 import { GEAR_BAG_MAX } from '../../src/data/gear';
 import { restCost, restTiers } from '../../src/rest';
-import { deserialize, serialize } from '../../src/saves';
+import { exportText, readSave } from '../../src/saves';
+
+function deserialize(text: string) {
+  const res = readSave(text);
+  if (res.outcome !== 'ok') throw new Error(`readSave failed: ${res.outcome}`);
+  return res.state;
+}
+const serialize = (s: Parameters<typeof exportText>[0]) => exportText(s, null);
 import { newGame } from '../../src/state';
 import type { Gear } from '../../src/types';
 import { offset } from '../../src/util';
@@ -56,7 +63,14 @@ describe('base', () => {
     for (let i = 0; i < BASE.storageMax + 1; i++) {
       const g = piece(i);
       s.gear = [g];
-      expect(deposit(s, g)).toBe(i < BASE.storageMax);
+      if (i < BASE.storageMax) {
+        expect(deposit(s, g)).toBe(true);
+      } else {
+        const before = structuredClone(s);
+        expect(deposit(s, g)).toBe(false);
+        expect(s).toEqual(before);
+        expect(s.gear).toContainEqual(g);
+      }
     }
     expect(s.base!.storage.length).toBe(BASE.storageMax);
     const s2 = deserialize(serialize(s));

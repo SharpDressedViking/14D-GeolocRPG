@@ -256,9 +256,18 @@ export async function checkForUpdate(manual = false): Promise<void> {
 export async function applyUpdateNow(): Promise<void> {
   const pending = readPending();
   if (!pending) return;
+  const prevTried = storage.get(TRIED_KEY);
   storage.remove(PENDING_KEY);
   storage.set(TRIED_KEY, pending.version);
-  await CapacitorUpdater.set({ id: pending.id });
+  try {
+    await CapacitorUpdater.set({ id: pending.id });
+  } catch (e) {
+    storage.set(PENDING_KEY, JSON.stringify(pending));
+    if (prevTried !== null) storage.set(TRIED_KEY, prevTried);
+    else storage.remove(TRIED_KEY);
+    update.error = (e as Error).message;
+    setStatus('error');
+  }
 }
 
 /** One line for the Menu. */
@@ -274,7 +283,7 @@ export function updateLabel(): string {
     case 'downloading': return 'Downloading update…';
     case 'ready': return 'Update ready. It starts next time you open the app.';
     case 'apk': return 'A new app (APK) is needed for the latest version. Android will ask you to confirm the install; your save stays.';
-    case 'error': return update.error === 'offline' ? 'Offline: could not check for updates.' : `Update check failed: ${update.error}`;
+    case 'error': return update.error === 'offline' ? 'Offline: could not check for updates.' : 'Could not check for updates. Try again later.';
     default: return `Updates are checked automatically${v}.`;
   }
 }

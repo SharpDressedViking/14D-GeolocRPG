@@ -4,7 +4,8 @@
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import path, { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const EXCLUDED_RE = /^android\/app\/src\/(test|androidTest)\//;
 
@@ -14,8 +15,8 @@ export function filterNativeLines(lsFilesOutput) {
     .filter((line) => {
       if (!line.trim()) return false;
       const tab = line.indexOf('\t');
-      const path = tab >= 0 ? line.slice(tab + 1) : line.trim();
-      return !EXCLUDED_RE.test(path.replaceAll('\\', '/'));
+      const rel = tab >= 0 ? line.slice(tab + 1) : line.trim();
+      return !EXCLUDED_RE.test(rel.replaceAll('\\', '/'));
     })
     .join('\n');
 }
@@ -29,10 +30,11 @@ export function nativeHash(root = process.cwd()) {
     return 'dev';
   }
   const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
-  for (const [path, info] of Object.entries(lock.packages ?? {}).sort()) {
-    if (/^node_modules\/@(capacitor|capgo)\/[^/]+$/.test(path)) h.update(`${path}@${info.version}\n`);
+  for (const [pkgPath, info] of Object.entries(lock.packages ?? {}).sort()) {
+    if (/^node_modules\/@(capacitor|capgo)\/[^/]+$/.test(pkgPath)) h.update(`${pkgPath}@${info.version}\n`);
   }
   return h.digest('hex').slice(0, 12);
 }
 
-if (import.meta.url === `file:///${process.argv[1]?.replaceAll('\\', '/')}`) console.log(nativeHash());
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) console.log(nativeHash());

@@ -182,3 +182,40 @@ export function migrateGear(data: any): void {
     delete data.inventory[id];
   }
 }
+
+/** Sell all Knock-off pieces from the bag. Returns how many were sold and coins gained. */
+export function sellAllKnockoffs(s: GameState): { count: number; value: number } {
+  const greys = s.gear.filter((g) => g.rarity === 'knockoff');
+  const value = greys.reduce((a, g) => a + gearSellPrice(g), 0);
+  if (!greys.length) return { count: 0, value: 0 };
+  s.gear = s.gear.filter((g) => g.rarity !== 'knockoff');
+  s.coins += value;
+  return { count: greys.length, value };
+}
+
+/** Sell a single piece of gear from the bag. */
+export function sellGear(s: GameState, g: Gear): number | null {
+  if (!s.gear.includes(g)) return null;
+  const price = gearSellPrice(g);
+  s.gear = s.gear.filter((x) => x !== g);
+  s.coins += price;
+  return price;
+}
+
+/** Equip a piece of gear from the bag onto a character slot. */
+export function equipGear(s: GameState, c: Character, slot: 'weapon' | 'accessory', g: Gear): boolean {
+  if (!s.gear.includes(g)) return false;
+  s.gear = s.gear.filter((x) => x !== g);
+  if (c[slot]) s.gear.push(c[slot]!);
+  c[slot] = g;
+  return true;
+}
+
+/** Unequip a character's weapon or accessory into the bag. */
+export function unequipGear(s: GameState, c: Character, slot: 'weapon' | 'accessory'): boolean {
+  const cur = c[slot];
+  if (!cur || bagFull(s)) return false;
+  s.gear.push(cur);
+  c[slot] = null;
+  return true;
+}

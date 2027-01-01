@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { attackPower, createCharacter, gearAttack, critChance, effAttrs, maxStats } from '../../src/character';
 import { ARMORER_ODDS, DROP_ODDS, GEAR_BAG_MAX } from '../../src/data/gear';
 import { affixValue, armorerGear, charAffix, grantGear, grantItem, makeGear, rollCascade, seededRng } from '../../src/gear';
-import { deserialize, serialize } from '../../src/saves';
+import { exportText, readSave } from '../../src/saves';
+
+function deserialize(text: string) {
+  const res = readSave(text);
+  if (res.outcome !== 'ok') throw new Error(`readSave failed: ${res.outcome}`);
+  return res.state;
+}
+const serialize = (s: Parameters<typeof exportText>[0]) => exportText(s, null);
 import { newGame } from '../../src/state';
 
 describe('equipment rarity', () => {

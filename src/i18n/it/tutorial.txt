@@ -35,6 +35,22 @@
 > Dai un'occhiata a cosa vende questo negozio (puoi anche vendere l'equipaggiamento in più). Poi allontanati: la lezione successiva parte quando te ne vai.
 < 🎓 Tutorial: {0}.
 > 🎓 Tutorial: {0}.
+< 🎓 Tutorial: fight.
+> 🎓 Tutorial: combattimento.
+< 🎓 Tutorial: tavern.
+> 🎓 Tutorial: taverna.
+< 🎓 Tutorial: recruit.
+> 🎓 Tutorial: reclutamento.
+< 🎓 Tutorial: quest.
+> 🎓 Tutorial: missione.
+< 🎓 Tutorial: shop.
+> 🎓 Tutorial: negozio.
+< 🎓 Tutorial: zone.
+> 🎓 Tutorial: zona.
+< 🎓 Tutorial: base.
+> 🎓 Tutorial: Base.
+< 🎓 Tutorial: done.
+> 🎓 Tutorial: completato.
 < 🎓 The tutorial place packs up and leaves.
 > 🎓 Il luogo del tutorial fa i bagagli e se ne va.
 < 🗺️ Welcome to the streets

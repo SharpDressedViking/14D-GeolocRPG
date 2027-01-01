@@ -207,26 +207,27 @@ test.describe('boot (DES-34, INV-18)', () => {
     phone.assertClean();
   });
 
-  test('exception during gioco entry shows recovery, keeps save intact, never calls notifyAppReady', async ({ context }) => {
+  test('exception during gioco entry stops the game, keeps save intact, and new character stays saved', async ({ context }) => {
     const phone = await createPhone(context, { allow: { consoleErrors: true } });
-    const badSave = makeSave({ player: { ...V11_SAVE.player, level: 1 } });
+    const badSave = makeSave({ player: { ...V11_SAVE.player, name: 'OLD', level: 1 } });
     const rawSave = JSON.stringify(badSave);
     await phone.context.addInitScript((raw) => {
       localStorage.setItem('urbanrpg.save', raw);
-      // Force an exception inside step 1..5 of App.start() by making $('#game') throw on classList.remove
-      const origQs = document.querySelector.bind(document);
+      // Force an exception AFTER step 5 registers visibilitychange/offline/online/error/unhandledrejection listeners.
+      let listenersRegistered = false;
       let tripped = false;
+      const origAdd = window.addEventListener.bind(window);
+      window.addEventListener = ((type: string, listener: any, options?: any) => {
+        if (type === 'unhandledrejection') listenersRegistered = true;
+        return origAdd(type, listener, options);
+      }) as typeof window.addEventListener;
+      const origQs = document.querySelector.bind(document);
       document.querySelector = ((sel: string) => {
-        const el = origQs(sel);
-        if (sel === '#game' && el && !tripped) {
+        if (listenersRegistered && !tripped && sel === '#hud') {
           tripped = true;
-          const origRemove = el.classList.remove.bind(el.classList);
-          el.classList.remove = () => {
-            el.classList.remove = origRemove;
-            throw new Error('simulated boot crash');
-          };
+          throw new Error('simulated late boot crash');
         }
-        return el;
+        return origQs(sel);
       }) as typeof document.querySelector;
     }, rawSave);
     await phone.page.goto('/');
@@ -234,16 +235,116 @@ test.describe('boot (DES-34, INV-18)', () => {
     await expect(phone.page.locator('.recovery-block')).toBeVisible();
     const currentRaw = await phone.page.evaluate(() => localStorage.getItem('urbanrpg.save'));
     expect(currentRaw).toBe(rawSave);
-    const hasUnreadableCopy = await phone.page.evaluate(() => {
+    const hasUnreadableCopy = await phone.page.evaluate((expected) => {
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (k && k.startsWith('urbanrpg.copy.unreadable.')) return true;
+        if (k && k.startsWith('urbanrpg.copy.unreadable.')) {
+          const env = JSON.parse(localStorage.getItem(k)!);
+          if (env.text === expected) return true;
+        }
       }
       return false;
-    });
+    }, rawSave);
     expect(hasUnreadableCopy).toBe(true);
     const readyCalls = phone.nativeCalls.filter((c) => c.plugin === 'CapacitorUpdater' && c.method === 'notifyAppReady');
     expect(readyCalls).toHaveLength(0);
+
+    // R8/R-2: going to background and back must NOT overwrite the save or restart GPS.
+    const watchCountBefore = phone.nativeCalls.filter((c) => c.plugin === 'Geolocation' && c.method === 'watchPosition').length;
+    await phone.setHidden(true);
+    await phone.page.clock.runFor(1000);
+    expect(await phone.page.evaluate(() => localStorage.getItem('urbanrpg.save'))).toBe(rawSave);
+    await phone.setHidden(false);
+    await phone.page.clock.runFor(2000);
+    expect(await phone.page.evaluate(() => localStorage.getItem('urbanrpg.save'))).toBe(rawSave);
+    const watchCountAfter = phone.nativeCalls.filter((c) => c.plugin === 'Geolocation' && c.method === 'watchPosition').length;
+    expect(watchCountAfter).toBe(watchCountBefore);
+
+    // RC/R-1: creating a new character from recovery must NOT be overwritten by the stopped app.
+    await phone.page.locator('.recovery-block button', { hasText: /create a character/i }).click();
+    await phone.page.locator('.name-input').fill('NEW');
+    await phone.page.getByRole('button', { name: 'Start the adventure' }).click();
+    await expect(phone.page.locator('#game')).toBeVisible();
+    await phone.page.clock.runFor(6500);
+    const savedAfter = await phone.page.evaluate(() => JSON.parse(localStorage.getItem('urbanrpg.save')!));
+    expect(savedAfter.player.name).toBe('NEW');
+  });
+
+  test('clock is fixed on boot (DES-49)', async ({ context }) => {
+    const phone = await createPhone(context);
+    const baseTime = Date.parse('2026-06-15T10:00:00+02:00');
+    const future = baseTime + 2 * 60 * 60_000;
+    const save = makeSave({
+      lastRegenAt: future,
+      humiliatedUntil: future,
+      cooldowns: { 'travel:1': future + 2 * 60 * 60_000 },
+    });
+    await phone.context.addInitScript((raw) => {
+      localStorage.setItem('urbanrpg.save', raw);
+    }, JSON.stringify(save));
+    await phone.page.goto('/');
+    await expect(phone.page.locator('#game')).toBeVisible();
+    const state = await phone.page.evaluate(() => JSON.parse(localStorage.getItem('urbanrpg.save')!));
+    expect(state.lastRegenAt).toBeGreaterThanOrEqual(baseTime);
+    expect(state.lastRegenAt).toBeLessThanOrEqual(baseTime + 5000);
+    expect(state.humiliatedUntil).toBeGreaterThanOrEqual(baseTime + 15 * 60_000);
+    expect(state.humiliatedUntil).toBeLessThanOrEqual(baseTime + 15 * 60_000 + 5000);
+    expect(state.cooldowns['travel:1']).toBeGreaterThanOrEqual(baseTime + 60 * 60_000);
+    expect(state.cooldowns['travel:1']).toBeLessThanOrEqual(baseTime + 60 * 60_000 + 5000);
+    phone.assertClean();
+  });
+
+  test('boot with page already hidden does not start GPS or request roads (R8/R-5)', async ({ context }) => {
+    const phone = await createPhone(context);
+    await phone.context.addInitScript((raw) => {
+      localStorage.setItem('urbanrpg.save', raw);
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    }, JSON.stringify(makeSave()));
+    await phone.page.goto('/');
+    await phone.page.clock.runFor(2000);
+    const watchCalls = phone.nativeCalls.filter((c) => c.plugin === 'Geolocation' && c.method === 'watchPosition');
+    expect(watchCalls).toHaveLength(0);
+    const roadRequests = phone.externalRequests.filter((r) => r.url.includes('overpass'));
+    expect(roadRequests).toHaveLength(0);
+    phone.assertClean();
+  });
+
+  test('pending update is applied on open (DES-34, R10/R-9)', async ({ context }) => {
+    const phone = await createPhone(context);
+    await phone.context.addInitScript(() => {
+      localStorage.setItem('urbanrpg.update.pending', JSON.stringify({ id: 'b99', version: 'nextver' }));
+      (window as any).__setCalls = [];
+      const origPost = (window as any).androidBridge.postMessage;
+      (window as any).androidBridge.postMessage = (raw: any) => {
+        const msg = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (msg?.pluginId === 'CapacitorUpdater' && msg?.methodName === 'list') {
+          (window as any).Capacitor.fromNative({
+            callbackId: msg.callbackId,
+            pluginId: msg.pluginId,
+            methodName: msg.methodName,
+            success: true,
+            data: { bundles: [{ id: 'b99', version: 'nextver', status: 'success' }] },
+          });
+          return;
+        }
+        if (msg?.pluginId === 'CapacitorUpdater' && msg?.methodName === 'set') {
+          (window as any).__setCalls.push(msg.options);
+        }
+        return origPost(raw);
+      };
+    });
+    await phone.page.goto('/');
+    await phone.page.clock.runFor(200);
+    const setCalls = await phone.page.evaluate(() => (window as any).__setCalls);
+    expect(setCalls).toEqual([{ id: 'b99' }]);
+    const pending = await phone.page.evaluate(() => localStorage.getItem('urbanrpg.update.pending'));
+    expect(pending).toBeNull();
+    const tried = await phone.page.evaluate(() => localStorage.getItem('urbanrpg.update.tried'));
+    expect(tried).toBe('nextver');
+    const readyCalls = phone.nativeCalls.filter((c) => c.plugin === 'CapacitorUpdater' && c.method === 'notifyAppReady');
+    expect(readyCalls).toHaveLength(0);
+    phone.assertClean();
   });
 
   test('silent native call in aggiornamento times out after 3 s and game starts', async ({ context }) => {
@@ -251,18 +352,18 @@ test.describe('boot (DES-34, INV-18)', () => {
     await phone.context.addInitScript(() => {
       localStorage.setItem('urbanrpg.update.pending', JSON.stringify({ id: 'b99', version: 'nextver' }));
       const origPost = (window as any).androidBridge.postMessage;
-      (window as any).androidBridge.postMessage = (raw: string) => {
-        try {
-          const msg = JSON.parse(raw);
-          if (msg.pluginId === 'CapacitorUpdater' && msg.methodName === 'getCurrentBundle') {
-            return; // silent forever
-          }
-        } catch {}
+      (window as any).androidBridge.postMessage = (raw: any) => {
+        const msg = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (msg?.pluginId === 'CapacitorUpdater' && msg?.methodName === 'current') {
+          return; // silent forever
+        }
         return origPost(raw);
       };
     });
     await phone.page.goto('/');
-    await phone.page.clock.runFor(3100);
+    await phone.page.clock.runFor(2500);
+    await expect(phone.page.locator('#create')).not.toBeVisible();
+    await phone.page.clock.runFor(700);
     await expect(phone.page.locator('#create')).toBeVisible();
     await expect(phone.page.locator('.name-input')).toBeVisible();
     phone.assertClean({ consoleErrors: true });

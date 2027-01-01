@@ -51,6 +51,7 @@ export function get(key: string): string | null {
 
 export function set(key: string, value: string): boolean {
   assertAllowed(key);
+  if (!isReadable()) return false;
   try {
     localStorage.setItem(key, value);
     return true;
@@ -61,6 +62,7 @@ export function set(key: string, value: string): boolean {
 
 export function remove(key: string): void {
   assertAllowed(key);
+  if (!isReadable()) return;
   try {
     localStorage.removeItem(key);
   } catch {
@@ -102,6 +104,5 @@ export function installId(): string {
   if (!res.ok) return '';
   if (res.value && /^[a-z0-9]{6}$/.test(res.value)) return res.value;
   const id = makeInstallId();
-  set('urbanrpg.install', id);
-  return id;
+  return set('urbanrpg.install', id) ? id : '';
 }

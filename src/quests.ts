@@ -1,18 +1,19 @@
-import { guideOnQuestTurnedIn } from './guide';
+import { guideOnQuestTurnedIn, guideTavernExtras } from './guide';
 import { noteCoins, noteQuestDone } from './journal';
 import { income } from './data/economy';
 import { ENEMIES, enemiesForLevel } from './data/enemies';
-import { PLACES } from './data/places';
+import { COOLDOWNS_MS, HIRE_ODDS, PLACES } from './data/places';
 import { QUEST_TEXTS, QUEST_TITLES } from './data/text';
 import { DELIVERY_CARGO, GUILD_BONUS, QUEST_GIVERS } from './data/subtypes';
-import { createCompanion } from './build';
+import { createCompanion, randomCompanion } from './build';
+import { oppositeClass } from './data/talents';
 import { baseShareXp, gainXp, questCoinMult, recruitCost } from './character';
 import { CLASSES } from './data/classes';
 import { DROP_ODDS } from './data/gear';
 import { EPITHETS, FIRST_NAMES } from './data/text';
 import { DROP_POOL, gearLabel, grantGear, makeGear, rollCascade } from './gear';
-import { maxCompanions, party } from './state';
-import type { ClassId, GameState, PlaceType, Poi, Quest, QuestBonus, QuestKind } from './types';
+import { addLog, MAX_ACTIVE_QUESTS, maxCompanions, party, partyDiscount } from './state';
+import type { Character, ClassId, GameState, PlaceType, Poi, Quest, QuestBonus, QuestKind, TavernOffer } from './types';
 import { knownOffStreet } from './roads';
 import { distance, formatDistance, pick, randInt, shuffle, uid } from './util';
 
@@ -318,4 +319,68 @@ export function turnInQuests(s: GameState, at?: Poi): string[] {
   if (ready.some((q) => q.tutorial)) guideOnQuestTurnedIn(s);
   s.quests = s.quests.filter((q) => !ready.includes(q));
   return msgs;
+}
+
+/** Clear pending quest reward cards once dismissed by the player. */
+export function clearRewardCards(s: GameState): void {
+  s.rewardCards = [];
+}
+
+/** Ensure a fresh tavern/guild offer exists for a place and remove expired offers. */
+export function ensureTavernOffer(s: GameState, poi: Poi, allPois: Poi[], now = Date.now()): TavernOffer {
+  let offer = s.tavernOffers[poi.id];
+  if (!offer || offer.expires < now) {
+    const isTavern = poi.type === 'tavern';
+    const n = isTavern ? rollCascade(HIRE_ODDS.map((o) => ({ value: o.n, p: o.p }))) : 0;
+    offer = {
+      expires: now + COOLDOWNS_MS.tavernOffers,
+      companions: Array.from({ length: n }, () => randomCompanion(s.player.level)),
+      quests: generateQuestOffers(poi, allPois, s.player.level, isTavern ? 2 : 1),
+    };
+    s.tavernOffers[poi.id] = offer;
+    for (const [k, o] of Object.entries(s.tavernOffers)) if (o.expires < now) delete s.tavernOffers[k];
+  }
+  const extra = guideTavernExtras(s, poi.id);
+  if (extra.freeCompanion && !offer.freeId) {
+    const c = randomCompanion(s.player.level, oppositeClass(s.player.classId));
+    offer.companions = [c];
+    offer.freeId = c.id;
+    offer.quests = [];
+  }
+  if (extra.quest && !offer.quests.some((q) => q.tutorial)) offer.quests = [extra.quest];
+  return offer;
+}
+
+/** Accept a quest from a tavern/guild offer and make it the active tracked quest. */
+export function acceptQuest(s: GameState, poiId: string, q: Quest): boolean {
+  const offer = s.tavernOffers[poiId];
+  if (!offer || !offer.quests.includes(q)) return false;
+  if (s.quests.length >= MAX_ACTIVE_QUESTS) return false;
+  s.quests.push(q);
+  s.tracked = q.id;
+  offer.quests = offer.quests.filter((x) => x !== q);
+  addLog(s, `Quest accepted: ${q.title}.`);
+  return true;
+}
+
+/** Abandon an active quest. */
+export function abandonQuest(s: GameState, q: Quest): boolean {
+  if (!s.quests.includes(q)) return false;
+  s.quests = s.quests.filter((x) => x !== q);
+  return true;
+}
+
+/** Hire a companion from a tavern offer if party room and coins allow. */
+export function hireCompanion(s: GameState, poiId: string, companionId: string): Character | null {
+  const offer = s.tavernOffers[poiId];
+  const c = offer?.companions.find((x) => x.id === companionId);
+  if (!offer || !c) return null;
+  if (s.companions.length >= maxCompanions(s)) return null;
+  const cost = offer.freeId === c.id ? 0 : recruitCost(c, s.player, partyDiscount(s, 'tavern'));
+  if (s.coins < cost) return null;
+  s.coins -= cost;
+  s.companions.push(c);
+  offer.companions = offer.companions.filter((x) => x.id !== c.id);
+  addLog(s, `${c.name} joined the party.`);
+  return c;
 }

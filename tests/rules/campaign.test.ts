@@ -12,7 +12,14 @@ import { trackTarget } from '../../src/tracking';
 import { localDay } from '../../src/walk';
 import { ENEMIES, REGULAR_ENEMY_IDS, ZONE_BOSS_IDS } from '../../src/data/enemies';
 import { makeGear } from '../../src/gear';
-import { deserialize, serialize } from '../../src/saves';
+import { exportText, readSave } from '../../src/saves';
+
+function deserialize(text: string) {
+  const res = readSave(text);
+  if (res.outcome !== 'ok') throw new Error(`readSave failed: ${res.outcome}`);
+  return res.state;
+}
+const serialize = (s: Parameters<typeof exportText>[0]) => exportText(s, null);
 import { COMPANION_DEPOT, newGame } from '../../src/state';
 import type { GameState, Poi } from '../../src/types';
 import { distance, offset } from '../../src/util';

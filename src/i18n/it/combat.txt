@@ -17,6 +17,10 @@
 > Danni subiti +25%
 < Selfie Glow
 > Bagliore da Selfie
+< Damage dealt +20%
+> Danni inflitti +20%
+< Happy Hour
+> Happy Hour
 < Damage dealt +30%
 > Danni inflitti +30%
 < Double Parked
@@ -25,8 +29,8 @@
 > Attira quasi tutti gli attacchi, danni subiti -60%
 < Stuck in Small Talk
 > Bloccato nelle Chiacchiere
-< Loses the next turn
-> Perde il turno successivo
+< Skips turns while active
+> Salta i turni finché è attivo
 < Actually Correct
 > Ha Ragione Lui
 < Enemies are much more likely to attack them
@@ -151,6 +155,8 @@
 > Te ne vai a metà scontro. Nessuno ti segue. Nessuno applaude, però.
 < The zone closes behind you. No second attempt today.
 > La zona si chiude alle tue spalle. Niente secondo tentativo oggi.
+< The zone resets behind you. You can try again after a short wait.
+> La zona si azzera alle tue spalle. Puoi riprovare dopo una breve attesa.
 < Used this fight
 > Già usata in questo scontro
 < Nobody to pick up
@@ -211,6 +217,8 @@
 > {0} legge gli effetti collaterali. Valgono tutti.
 < Happy Hour! +{0} Patience and everyone feels great.
 > Happy Hour! +{0} Pazienza e tutti si sentono alla grande.
+< Happy Hour! Everyone feels great.
+> Happy Hour! Tutti si sentono alla grande.
 < Karaoke Night! Nobody is ready. Everybody is hyped.
 > Serata Karaoke! Nessuno è pronto. Tutti sono carichi.
 < {0} is trapped in an anecdote about your cousin's wedding.

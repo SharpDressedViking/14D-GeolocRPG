@@ -59,9 +59,14 @@ describe('DES-17 stats and XP', () => {
     expect(priceMult(withStat('smallTalk', STAT_PIVOT + 30))).toBeCloseTo(0.7, 6);
   });
 
-  it('xpToNext uses base 70 and slowdown 1.15 for levels below 10', () => {
+  it('xpToNext uses base 70 and slowdown 1.15 below level 10, and 17/0.6/8.85 from level 10 onward', () => {
     expect(xpToNext(1)).toBe(Math.round((70 * 1.15) / 10) * 10);
     expect(xpToNext(2)).toBe(Math.round(((70 + 23) * 1.15) / 10) * 10);
+    expect(xpToNext(9)).toBe(Math.round(((70 + 23 * 64) * 1.15) / 10) * 10);
+    // Level 10 starts the second curve: (17 + 0.6 * (L - 9)) * 8.85 * (L + 1) * 1.15
+    expect(xpToNext(10)).toBe(Math.round(((17 + 0.6 * 1) * 8.85 * 11 * 1.15) / 10) * 10);
+    expect(xpToNext(20)).toBe(Math.round(((17 + 0.6 * 11) * 8.85 * 21 * 1.15) / 10) * 10);
+    expect(xpToNext(32)).toBe(Math.round(((17 + 0.6 * 23) * 8.85 * 33 * 1.15) / 10) * 10);
   });
 
   it('STATS effect strings reflect STAT constants', () => {

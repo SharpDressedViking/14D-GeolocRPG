@@ -22,6 +22,10 @@ test('result screen does not modify the save (DES-39, RISK-8)', async ({ context
     document.querySelector('#sheet')?.classList.remove('open');
     document.querySelector('#sheet')?.replaceChildren();
 
+    const beforeSave = JSON.parse(localStorage.getItem('urbanrpg.save')!);
+    const fledBefore = beforeSave.journal.fled;
+    const coinsBefore = beforeSave.coins;
+
     app.startEncounter([{ id: 'pigeon', level: 1 }]);
     const b = app.battle;
     // Finish the fight via walkAway -> settleBattle
@@ -32,17 +36,29 @@ test('result screen does not modify the save (DES-39, RISK-8)', async ({ context
     app.checkWalkAway(Date.now());
     app.checkWalkAway(Date.now() + 11_000);
     app.renderCombat();
-    const afterSettle = localStorage.getItem('urbanrpg.save');
-    const fightsAfterSettle = JSON.parse(afterSettle!).journal.fightsWon;
+    const afterSettleRaw = localStorage.getItem('urbanrpg.save')!;
+    const afterSettle = JSON.parse(afterSettleRaw);
 
     app.endBattle(false);
-    const afterClose = localStorage.getItem('urbanrpg.save');
-    const fightsAfterClose = JSON.parse(afterClose!).journal.fightsWon;
-    return { fightsAfterSettle, fightsAfterClose, outcome: b.outcome };
+    const afterCloseRaw = localStorage.getItem('urbanrpg.save')!;
+    const afterClose = JSON.parse(afterCloseRaw);
+    return {
+      fledBefore,
+      fledAfterSettle: afterSettle.journal.fled,
+      coinsBefore,
+      coinsAfterSettle: afterSettle.coins,
+      coinsAfterClose: afterClose.coins,
+      afterSettle,
+      afterClose,
+      outcome: b.outcome,
+    };
   });
 
-  expect(snapshots.outcome).toBeTruthy();
-  expect(snapshots.fightsAfterClose).toEqual(snapshots.fightsAfterSettle);
+  expect(snapshots.outcome).toBe('fled');
+  // settle ran exactly ONCE (guards against double settle)
+  expect(snapshots.fledAfterSettle).toBe(snapshots.fledBefore + 1);
+  // Closing the result screen must not change ANY field of the save (including coins)
+  expect(snapshots.afterClose).toEqual(snapshots.afterSettle);
   phone.assertClean();
 });
 

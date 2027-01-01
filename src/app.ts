@@ -1,5 +1,5 @@
 import { maxStats } from './character';
-import { act, foeLevel, startBattle, stepAuto, walkAway, type Action, type Battle, type BattleOpts, type EnemySpec } from './combat';
+import { act, ActionDisallowedError, foeLevel, startBattle, stepAuto, walkAway, type Action, type Battle, type BattleOpts, type EnemySpec } from './combat';
 import { PLACES } from './data/places';
 import { ZONE_RULES } from './data/zones';
 import { notePlace } from './journal';
@@ -7,12 +7,12 @@ import { isOnline } from './offline';
 import { settle } from './outcome';
 import { askBackupPermission, backupStatus, writeBackup } from './backup';
 import * as storage from './storage';
-import { retryIn, resetRetry, stopAll } from './overpass';
-import { cacheCenter, cachedPois, cachedStoryPois, cacheFar, ensureRoads, fetchFarShops, fetchPois, fetchStoryPois, stalePois, staleStoryPois } from './places';
+import { OverpassError, retryIn, resetRetry, stopAll } from './overpass';
+import { cacheCenter, cachedPois, cachedStoryPois, cacheFar, ensureRoads, fetchFarShops, fetchPois, fetchStoryPois, resetRoadsRetry, stalePois, staleStoryPois } from './places';
 import { fakePois, REFETCH_DISTANCE } from './pois';
 import { onVisit, onWalked } from './quests';
 import { captureBefore, fromSavedBattle, type SavedBattleBefore } from './savedBattle';
-import { serialize, stopWriting, writeCurrent } from './saves';
+import { externalCopy, stopWriting, writeCurrent, type CopyEnvelope } from './saves';
 import { addLog, fixClock, isHumiliated, onCooldown, tick } from './state';
 import { SPAWN, updateSpawns, wanderSpawns } from './spawns';
 import type { GameState, Poi, Spawn, Zone } from './types';
@@ -44,6 +44,7 @@ export interface AppNotice {
   lines: string[];
   button?: string;
   onClose?: () => void;
+  onDismiss?: () => void;
 }
 
 interface BackupMeta {
@@ -90,6 +91,7 @@ export class App {
   /** False when the phone reports no connection: the game keeps going on cached data. */
   online = isOnline();
   private poiCenter: { lat: number; lon: number } | null = null;
+  private loadingFarShops = false;
   private storyPois: Poi[] = [];
   private storyStatus: 'idle' | 'loading' | 'ok' | 'stale' | 'error' = 'idle';
   private storyCenter: { lat: number; lon: number } | null = null;
@@ -129,20 +131,26 @@ export class App {
   private lastExternalText: string | null = null;
   private externalAttemptedDay: string | null = null;
   private externalWriting = false;
-  private externalPending: { text: string; day: string; at: number } | null = null;
+  private externalPending: CopyEnvelope | null = null;
   /** Saved battle metadata kept alongside App.battle, outside Battle (DES-38). */
   private battleOrigin: { lat: number; lon: number } | null = null;
   private battleBefore: SavedBattleBefore | null = null;
   private farSince: number | null = null;
   private warnedFar = false;
   private booting = false;
+  private stopped = false;
+  private readonly boundVisibilityChange = () => this.onVisibilityChange();
+  private readonly boundOffline = () => this.setOnline(false);
+  private readonly boundOnline = () => this.setOnline(true);
+  private readonly boundError = (ev: ErrorEvent) => this.reportUnexpectedError(ev.error ?? ev.message);
+  private readonly boundUnhandledRejection = (ev: PromiseRejectionEvent) => this.reportUnexpectedError(ev.reason);
 
   constructor(public readonly s: GameState) {
     this.gps = new Gps(
       (f) => this.onGpsFix(f),
       (st) => {
         this.gpsStatus = st;
-        if (!this.pageHidden) this.renderHud();
+        if (!this.stopped && !this.pageHidden) this.renderHud();
       },
     );
   }
@@ -200,11 +208,11 @@ export class App {
       $('#btn-center').onclick = () => this.map.recenter();
       this.applyMode();
       if (!this.pageHidden) this.startLoops();
-      document.addEventListener('visibilitychange', () => this.onVisibilityChange());
-      window.addEventListener('offline', () => this.setOnline(false));
-      window.addEventListener('online', () => this.setOnline(true));
-      window.addEventListener('error', (ev) => this.reportUnexpectedError(ev.error ?? ev.message));
-      window.addEventListener('unhandledrejection', (ev) => this.reportUnexpectedError(ev.reason));
+      document.addEventListener('visibilitychange', this.boundVisibilityChange);
+      window.addEventListener('offline', this.boundOffline);
+      window.addEventListener('online', this.boundOnline);
+      window.addEventListener('error', this.boundError);
+      window.addEventListener('unhandledrejection', this.boundUnhandledRejection);
       keepScreenOn();
 
       // 6. battle screen if present, else nextCard() (DES-43)
@@ -217,10 +225,28 @@ export class App {
       this.flush(true);
       void this.checkBackupPermission();
     } catch (e) {
-      this.booting = false;
-      this.stopLoops();
+      this.stop();
       throw e;
     }
+  }
+
+  /** Permanently shuts down this App instance after a failed boot (DES-34, R8/R-2, RC/R-1). */
+  stop(): void {
+    this.stopped = true;
+    this.booting = false;
+    this.stopLoops();
+    clearTimeout(this.autoTimer);
+    this.autoTimer = undefined;
+    stopHold();
+    this.gps.stop();
+    stopAll();
+    update.stopCheck();
+    this.map?.destroy();
+    document.removeEventListener('visibilitychange', this.boundVisibilityChange);
+    window.removeEventListener('offline', this.boundOffline);
+    window.removeEventListener('online', this.boundOnline);
+    window.removeEventListener('error', this.boundError);
+    window.removeEventListener('unhandledrejection', this.boundUnhandledRejection);
   }
 
   private startLoops(): void {
@@ -258,7 +284,11 @@ export class App {
       // The first real fix after debug is a jump from the simulated spot: no walk, no pan animation.
       this.resumeWalk = true;
       this.snapNext = true;
-      this.gps.start();
+      if (this.pageHidden) {
+        this.posStale = true;
+      } else {
+        this.gps.start();
+      }
       if (this.s.lastPos && !this.pos) {
         // Show the last known position while waiting for a fix, without counting distance.
         this.map.setPlayer(this.s.lastPos.lat, this.s.lastPos.lon);
@@ -269,6 +299,7 @@ export class App {
   }
 
   private reportUnexpectedError(e: unknown): void {
+    if (this.stopped) return;
     console.error(e);
     if (!this.errorToasted) {
       this.errorToasted = true;
@@ -277,6 +308,7 @@ export class App {
   }
 
   private onGpsFix(f: Fix): void {
+    if (this.stopped) return;
     try {
       if (this.s.settings.debug) return;
       this.realFix = f;
@@ -292,6 +324,7 @@ export class App {
 
   /** Single foreground/background state machine driven solely by document.visibilityState (DES-35). */
   private onVisibilityChange(): void {
+    if (this.stopped) return;
     const hidden = document.visibilityState === 'hidden';
     if (hidden === this.pageHidden) return;
     this.pageHidden = hidden;
@@ -317,7 +350,7 @@ export class App {
       const now = Date.now();
       fixClock(this.s, now);
       this.lastTimerAt = now;
-      tick(this.s, now, !!this.battle || isZoneRunning(this.s));
+      tick(this.s, now, (!!this.battle && !this.battle.outcome) || isZoneRunning(this.s));
       // 2. Position becomes stale (except in debug mode)
       this.visibleSince = now;
       this.resumeWalk = true;
@@ -338,9 +371,16 @@ export class App {
         if (this.poiStatus === 'loading' || this.poiStatus === 'error' || this.poiStatus === 'stale') {
           this.poiStatus = 'idle';
           this.ensurePois();
+        } else if (this.poiStatus === 'ok' && !cacheFar()) {
+          this.retryFarShops();
         }
         const step = currentStep(this.s);
-        if (this.s.campaign.started && step?.place && !this.s.campaign.place && this.storyStatus === 'loading') {
+        if (
+          this.s.campaign.started &&
+          step?.place &&
+          !this.s.campaign.place &&
+          (this.storyStatus === 'loading' || (retryIn('places') === 0 && (this.storyStatus === 'error' || this.storyStatus === 'stale')))
+        ) {
           this.storyStatus = 'idle';
           this.ensureStoryPois();
         }
@@ -355,9 +395,7 @@ export class App {
 
   /** Debug: move the simulated position. */
   moveTo(lat: number, lon: number, opts: { teleport?: boolean } = {}): void {
-    const hadPos = !!this.pos;
     this.handlePosition({ lat, lon, accuracy: 5, time: Date.now(), simulated: true, teleport: opts.teleport });
-    if (hadPos) this.flush(true);
   }
 
   simStep(north: number, east: number): void {
@@ -424,6 +462,14 @@ export class App {
     this.updateWorld();
   }
 
+  /** Dedicated story-place context around Base for campaign calls (DES-26, INV-13). */
+  storyCtx(): { pos: { lat: number; lon: number } | null; pois: Poi[]; poisReady: boolean } {
+    const centre = storyCentre(this.s, this.pos);
+    const sameCentre = !!centre && !!this.storyCenter && distance(this.storyCenter, centre) <= 50;
+    const ready = sameCentre && (this.storyStatus === 'ok' || this.storyStatus === 'stale');
+    return { pos: this.pos, pois: ready ? this.storyPois : [], poisReady: ready };
+  }
+
   /** Called right after Base is set or moved and written: restarts story place search around new Base (DES-42). */
   onBaseMoved(): void {
     this.storySeq++;
@@ -433,19 +479,46 @@ export class App {
     const step = currentStep(this.s);
     if (this.s.campaign.started && step?.place && !this.s.campaign.place && !this.pageHidden) {
       this.ensureStoryPois();
-      const st: string = this.storyStatus;
-      const storyReady = st === 'ok' || st === 'stale';
-      if (ensurePlace(this.s, this.pos, this.storyPois, storyReady)) {
+      const ctx = this.storyCtx();
+      if (ensurePlace(this.s, ctx.pos, ctx.pois, ctx.poisReady)) {
         this.storyPlaceMoved();
       }
     }
+  }
+
+  private retryFarShops(): void {
+    if (this.loadingFarShops || cacheFar() || !this.online || this.pageHidden || retryIn('places') > 0) return;
+    if (!this.pos || !this.poiCenter || distance(this.poiCenter, this.pos) >= REFETCH_DISTANCE) return;
+    const farSeq = this.poiSeq;
+    const farCenter = this.poiCenter;
+    const nearSnapshot = this.pois;
+    this.loadingFarShops = true;
+    fetchFarShops(farCenter)
+      .then((updated) => {
+        // DES-48: apply only if still current and nearby places didn't change meanwhile.
+        if (!updated || farSeq !== this.poiSeq || this.pois !== nearSnapshot || !this.pos || distance(this.pos, farCenter) > 250) return;
+        this.pois = updated;
+        if (!this.battle && !this.pageHidden) {
+          this.inRange.clear();
+          this.updateRange();
+          this.updateWorld();
+        }
+        this.renderPois();
+        this.renderHud();
+      })
+      .finally(() => {
+        this.loadingFarShops = false;
+      });
   }
 
   ensurePois(force = false): void {
     if (!this.pos || this.pageHidden) return;
     if (this.poiStatus === 'fake' && !force) return;
     if (this.poiStatus === 'loading' && this.poiCenter && distance(this.poiCenter, this.pos) < REFETCH_DISTANCE) return;
-    if (!force && this.poiStatus === 'ok' && this.poiCenter && distance(this.poiCenter, this.pos) < REFETCH_DISTANCE) return;
+    if (!force && this.poiStatus === 'ok' && this.poiCenter && distance(this.poiCenter, this.pos) < REFETCH_DISTANCE) {
+      if (!cacheFar()) this.retryFarShops();
+      return;
+    }
     const at = { lat: this.pos.lat, lon: this.pos.lon };
     const cached = force ? null : cachedPois(at);
     if (cached) {
@@ -453,23 +526,7 @@ export class App {
       this.poiStatus = 'ok';
       this.poiCenter = cacheCenter() ?? at;
       this.renderPois();
-      if (!cacheFar() && this.online && retryIn('places') === 0) {
-        const farSeq = this.poiSeq;
-        const farCenter = this.poiCenter;
-        const nearSnapshot = this.pois;
-        fetchFarShops(farCenter).then((updated) => {
-          // DES-48: apply only if still current and nearby places didn't change meanwhile.
-          if (!updated || farSeq !== this.poiSeq || this.pois !== nearSnapshot || !this.pos || distance(this.pos, farCenter) > 250) return;
-          this.pois = updated;
-          if (!this.battle && !this.pageHidden) {
-            this.inRange.clear();
-            this.updateRange();
-            this.updateWorld();
-          }
-          this.renderPois();
-          this.renderHud();
-        });
-      }
+      this.retryFarShops();
       return;
     }
     // No connection: use the last known places, try again when the connection is back.
@@ -498,6 +555,7 @@ export class App {
       })
       .catch((e) => {
         if (seq !== this.poiSeq) return;
+        if (e instanceof OverpassError && e.reason === 'stopped') return;
         console.warn(e);
         this.usePoiFallback(at);
       })
@@ -544,7 +602,7 @@ export class App {
   }
 
   /** Dedicated Overpass search for story places around the Base (DES-26, INV-13). */
-  private ensureStoryPois(): void {
+  ensureStoryPois(): void {
     if (this.pageHidden) return;
     const centre = storyCentre(this.s, this.pos);
     if (!centre) return;
@@ -555,6 +613,7 @@ export class App {
       this.storyPois = cached;
       this.storyStatus = 'ok';
       this.storyCenter = centre;
+      if (ensurePlace(this.s, this.pos, this.storyPois, true)) this.storyPlaceMoved();
       return;
     }
     if (!this.online || retryIn('places') > 0) {
@@ -581,9 +640,10 @@ export class App {
         this.storyPois = pois;
         this.storyStatus = 'ok';
       })
-      .catch(() => {
+      .catch((e) => {
         const nowCentre = storyCentre(this.s, this.pos);
         if (seq !== this.storySeq || !nowCentre || distance(nowCentre, centre) > 50) return;
+        if (e instanceof OverpassError && e.reason === 'stopped') return;
         const stale = staleStoryPois(centre);
         if (stale) {
           this.storyPois = stale;
@@ -603,13 +663,33 @@ export class App {
   }
 
   private setOnline(on: boolean): void {
+    if (this.stopped) return;
     if (this.online === on) return;
     this.online = on;
     // DES-47: never start requests while the page is hidden; only update the indicator.
-    if (on && !this.pageHidden && (this.poiStatus === 'stale' || this.poiStatus === 'error')) {
+    if (on && !this.pageHidden) {
       // Being offline is not the servers' fault: don't make the player wait out the backoff.
       resetRetry('places');
-      this.ensurePois();
+      resetRetry('roads');
+      resetRoadsRetry();
+      if (this.poiStatus === 'stale' || this.poiStatus === 'error') {
+        this.ensurePois();
+      } else if (this.poiStatus === 'ok' && !cacheFar()) {
+        this.retryFarShops();
+      }
+      const step = currentStep(this.s);
+      if (
+        this.s.campaign.started &&
+        step?.place &&
+        !this.s.campaign.place &&
+        (this.storyStatus === 'stale' || this.storyStatus === 'error' || this.storyStatus === 'idle')
+      ) {
+        this.storyStatus = 'idle';
+        this.ensureStoryPois();
+      }
+      if (this.pos) {
+        ensureRoads(this.pos, this.online, Date.now(), () => this.onRoadsLoaded());
+      }
     }
     this.renderHud();
   }
@@ -626,6 +706,7 @@ export class App {
   }
 
   useRealPois(): void {
+    resetRetry('places');
     this.poiStatus = 'idle';
     this.ensurePois(true);
   }
@@ -684,6 +765,7 @@ export class App {
   updateWorld(): void {
     if (!this.pos || this.battle || this.posStale) return;
     ensureRoads(this.pos, this.online, Date.now(), () => this.onRoadsLoaded());
+    if (this.poiStatus === 'ok' && !cacheFar()) this.retryFarShops();
     const moved = wanderSpawns(this.s, this.pos, Date.now(), this.pageHidden);
     const spawnsChanged = updateSpawns(this.s, this.pos) || moved;
     const near = new Set(this.s.spawns.filter((sp) => distance(this.pos!, sp) <= SPAWN.tapRange).map((sp) => sp.id));
@@ -709,8 +791,8 @@ export class App {
     if (this.s.campaign.started && step?.place && !this.s.campaign.place) {
       this.ensureStoryPois();
     }
-    const storyReady = this.storyStatus === 'ok' || this.storyStatus === 'stale';
-    if (ensurePlace(this.s, this.pos, this.storyPois, storyReady) || (ready && checkStoryPlace(this.s, this.pos, this.pois))) {
+    const sctx = this.storyCtx();
+    if (ensurePlace(this.s, sctx.pos, sctx.pois, sctx.poisReady) || (sctx.poisReady && checkStoryPlace(this.s, sctx.pos, sctx.pois))) {
       this.storyPlaceMoved();
     }
     this.guide(ready);
@@ -762,7 +844,7 @@ export class App {
         ...n.lines.map((l) => h('p', null, l)),
         h('button', { class: 'btn primary', onclick: () => { closeSheet(); n.onClose?.(); done(); } }, n.button ?? 'OK'),
       );
-      openSheet(n.title, body, () => { n.onClose?.(); done(); }, { modal: true });
+      openSheet(n.title, body, () => { (n.onDismiss ?? n.onClose)?.(); done(); }, { modal: true });
     } else if (hasReward) {
       openRewardCard(this, done);
     } else if (hasStory) {
@@ -799,7 +881,9 @@ export class App {
    * and places the player is already standing at count for it right away (cards queue behind it).
    */
   storyAutoStart(openCard = true): boolean {
-    if (this.battle || isHumiliated(this.s) || !autoStartStory(this.s, { pos: this.pos, pois: this.pois })) return false;
+    if (this.battle || isHumiliated(this.s) || !autoStartStory(this.s, this.storyCtx())) return false;
+    const step = currentStep(this.s);
+    if (step?.place && !this.s.campaign.place) this.ensureStoryPois();
     const here = this.allPois().filter((p) => this.inRange.has(p.id));
     for (const p of here) for (const m of storyOnVisit(this.s, p)) toast(m, 4000);
     this.storyPlaceMoved();
@@ -820,11 +904,12 @@ export class App {
     this.nextCard();
   }
 
-  /** Story progress messages; a finished step opens its card (outro, or the boss choice). */
+  /** Story progress messages; a finished step writes immediately and opens its card (outro, or the boss choice). */
   storyNews(msgs: string[]): void {
     for (const m of msgs) toast(m, 4000);
     if (!msgs.length) return;
     this.storyPlaceMoved();
+    this.flush(true);
     this.showStoryCard();
   }
 
@@ -892,12 +977,15 @@ export class App {
   /** Walking away from a fight counts as fleeing. GPS jumps 20-50 m in cities, so: warn, then wait. */
   private checkWalkAway(now = Date.now()): void {
     const b = this.battle;
-    if (!b || b.outcome || !this.battleOrigin || !this.pos) return;
+    if (!b || b.outcome || !this.battleOrigin || !this.pos || this.posStale) return;
     const d = distance(this.battleOrigin, this.pos);
     const WALK_AWAY = b.zone ? WALK_AWAY_ZONE : WALK_AWAY_FIGHT;
+    const zone = b.zone && findZone(this.s, b.zone.id);
+    const closesForToday = !!zone && !zone.story && !zone.tutorial;
     if (d > WALK_AWAY.warn && !this.warnedFar) {
       this.warnedFar = true;
-      toast(`⚠️ You're walking away from the fight (${Math.round(d)} m). Past ${WALK_AWAY.flee} m it counts as running away${b.zone ? ' and the zone closes for today' : ''}.`, 5000);
+      const tail = b.zone ? (closesForToday ? ' and the zone closes for today' : ' and the zone resets') : '';
+      toast(`⚠️ You're walking away from the fight (${Math.round(d)} m). Past ${WALK_AWAY.flee} m it counts as running away${tail}.`, 5000);
       navigator.vibrate?.([100, 80, 100]);
     }
     if (d <= WALK_AWAY.flee) {
@@ -909,7 +997,7 @@ export class App {
     if (now - this.farSince >= WALK_AWAY.holdMs) {
       const fresh = this.s.settings.debug || this.lastPosSimulated || (this.lastPosTime !== null && now - this.lastPosTime < 20_000);
       if (!fresh) return;
-      walkAway(b);
+      walkAway(b, closesForToday);
       this.settleBattle(b);
       this.renderCombat();
     }
@@ -938,8 +1026,12 @@ export class App {
     try {
       act(this.battle, this.s, a);
     } catch (e) {
-      // DES-38: disallowed action leaves state unchanged and does not write.
-      toast((e as Error).message);
+      if (e instanceof ActionDisallowedError) {
+        // DES-38: disallowed action leaves state unchanged and does not write.
+        toast(e.message);
+        return;
+      }
+      this.reportUnexpectedError(e);
       return;
     }
     if (this.battle.outcome) this.settleBattle(this.battle);
@@ -950,11 +1042,12 @@ export class App {
   private scheduleAuto(): void {
     clearTimeout(this.autoTimer);
     this.autoTimer = undefined;
+    if (this.stopped) return;
     const b = this.battle;
     if (!b || b.phase !== 'auto' || b.outcome || this.pageHidden) return;
     this.autoTimer = window.setTimeout(() => {
       this.autoTimer = undefined;
-      if (this.battle !== b || b.outcome || this.pageHidden) return;
+      if (this.stopped || this.battle !== b || b.outcome || this.pageHidden) return;
       try {
         stepAuto(b, this.s);
         if (b.outcome) this.settleBattle(b);
@@ -969,7 +1062,7 @@ export class App {
   /** Close the result screen. Does not mutate game state except when choosing between zone waves (DES-39). */
   endBattle(next = false): void {
     const b = this.battle;
-    if (!b) return;
+    if (!b || !b.outcome) return;
     clearTimeout(this.autoTimer);
     this.autoTimer = undefined;
     const z = b.zone && findZone(this.s, b.zone.id);
@@ -978,6 +1071,7 @@ export class App {
     this.battleBefore = null;
     closeStatusLegend();
     $('#combat').classList.add('hidden');
+    $('#game').classList.remove('in-combat');
     // The map was hidden during the fight: show it as it is now, without enemies rushing into place.
     this.snapNext = true;
     this.map.snap();
@@ -1007,11 +1101,14 @@ export class App {
 
   renderCombat(): void {
     const el = $('#combat');
+    const game = $('#game');
     if (!this.battle) {
       el.classList.add('hidden');
+      game.classList.remove('in-combat');
       return;
     }
     el.classList.remove('hidden');
+    game.classList.add('in-combat');
     renderCombat(this, el, this.battle);
     this.scheduleAuto();
   }
@@ -1091,6 +1188,7 @@ export class App {
   }
 
   private onTimer(): void {
+    if (this.stopped) return;
     try {
       const now = Date.now();
       // DES-36 step 1: clock fix only when "now" went backwards.
@@ -1098,7 +1196,7 @@ export class App {
       this.lastTimerAt = now;
       // DES-36 step 2: regen.
       const wasHumiliated = this.s.humiliatedUntil !== null;
-      tick(this.s, now, !!this.battle || isZoneRunning(this.s));
+      tick(this.s, now, (!!this.battle && !this.battle.outcome) || isZoneRunning(this.s));
       if (wasHumiliated && this.s.humiliatedUntil === null) {
         toast('You have recovered your Dignity. Back to the streets!');
         if (!this.battle) this.updateRange();
@@ -1128,12 +1226,15 @@ export class App {
         saveBackupMeta({ ...readBackupMeta(), asked: true });
         void askBackupPermission();
       },
+      onDismiss: () => {
+        saveBackupMeta({ ...readBackupMeta(), asked: true });
+      },
     });
   }
 
   /** Schedules an external backup file write (DES-45): one in flight, keeps only latest text. */
-  private scheduleExternalWrite(text: string, day: string, at: number): void {
-    this.externalPending = { text, day, at };
+  private scheduleExternalWrite(copy: CopyEnvelope): void {
+    this.externalPending = copy;
     if (this.externalWriting) return;
     void this.drainExternalWrites();
   }
@@ -1144,23 +1245,10 @@ export class App {
       while (this.externalPending) {
         const next = this.externalPending;
         this.externalPending = null;
-        const res = await writeBackup({
-          format: 1,
-          reason: 'external',
-          seq: 0,
-          savedAt: next.at,
-          day: next.day,
-          build: '1',
-          hero: {
-            name: this.s.player.name,
-            classId: this.s.player.classId,
-            level: this.s.player.level,
-          },
-          text: next.text,
-        });
+        const res = await writeBackup(next);
         if (res.ok) {
           this.lastExternalText = next.text;
-          saveBackupMeta({ ...readBackupMeta(), day: next.day, at: next.at, error: null });
+          saveBackupMeta({ ...readBackupMeta(), day: next.day, at: next.savedAt, error: null });
         } else {
           saveBackupMeta({ ...readBackupMeta(), error: res.error, errorAt: Date.now() });
         }
@@ -1170,22 +1258,21 @@ export class App {
     }
   }
 
-  private maybeWriteExternal(text: string, isBackground: boolean): void {
-    const now = Date.now();
-    const day = localDay(now);
+  private maybeWriteExternal(copy: CopyEnvelope, isBackground: boolean): void {
+    const day = localDay(Date.now());
     const meta = readBackupMeta();
-    if (isBackground && text !== this.lastExternalText) {
-      this.scheduleExternalWrite(text, day, now);
+    if (isBackground && copy.text !== this.lastExternalText) {
+      this.scheduleExternalWrite(copy);
       return;
     }
     if (meta.day !== day && this.externalAttemptedDay !== day) {
       this.externalAttemptedDay = day;
-      this.scheduleExternalWrite(text, day, now);
+      this.scheduleExternalWrite(copy);
     }
   }
 
   flush(force = false, isBackground = false): void {
-    if (this.booting) return;
+    if (this.stopped || this.booting) return;
     if (this.dirty || force || this.saveFailed) {
       const activeBattle = this.battle && !this.battle.outcome ? this.battle : null;
       if (activeBattle && !activeBattle.zone && this.battleBefore) {
@@ -1202,7 +1289,8 @@ export class App {
         this.saveFailed = false;
         this.dirty = false;
         if (recovered && this.map) this.renderHud();
-        this.maybeWriteExternal(serialize(this.s), isBackground);
+        const copy = externalCopy();
+        if (copy) this.maybeWriteExternal(copy, isBackground);
       } else {
         const changed = !this.saveFailed;
         this.saveFailed = true;
@@ -1210,9 +1298,9 @@ export class App {
         if (changed && this.map) this.renderHud();
       }
     } else if (isBackground && this.lastExternalText !== null) {
-      const text = serialize(this.s);
-      if (text !== this.lastExternalText) {
-        this.scheduleExternalWrite(text, localDay(Date.now()), Date.now());
+      const copy = externalCopy();
+      if (copy && copy.text !== this.lastExternalText) {
+        this.scheduleExternalWrite(copy);
       }
     }
   }

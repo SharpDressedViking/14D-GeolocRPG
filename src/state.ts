@@ -1,7 +1,9 @@
 import { anyHas, hasTalent, createCharacter, defeatLossMult, maxStats, RESOURCES } from './character';
+import { grantGear } from './gear';
 import { newJournal } from './journal';
 import { newTutorial } from './guide';
-import type { CampaignState, Character, ClassId, GameState } from './types';
+import type { CampaignState, Character, ClassId, GameState, Gear } from './types';
+import { uid } from './util';
 
 export const SAVE_VERSION = 11;
 /** Saves older than this are wiped on load (2026-12-14: progress reset after the XP curve change). */
@@ -203,4 +205,46 @@ export function fixClock(s: GameState, now = Date.now()): void {
   for (const sp of s.spawns) {
     if (!sp.tutorial && sp.expires > maxSpawn) sp.expires = maxSpawn;
   }
+}
+
+/** Add or remove consumables in inventory, deleting empty keys. */
+export function addItem(s: GameState, id: string, n = 1): void {
+  s.inventory[id] = (s.inventory[id] ?? 0) + n;
+  if (s.inventory[id] <= 0) delete s.inventory[id];
+}
+
+/** Buy a consumable from a shop. Returns false if coins are insufficient. */
+export function buyConsumable(s: GameState, itemId: string, price: number): boolean {
+  if (s.coins < price) return false;
+  s.coins -= price;
+  addItem(s, itemId);
+  return true;
+}
+
+/** Sell one consumable from inventory. Returns false if not owned. */
+export function sellConsumable(s: GameState, itemId: string, price: number): boolean {
+  if (!(s.inventory[itemId] > 0)) return false;
+  addItem(s, itemId, -1);
+  s.coins += price;
+  return true;
+}
+
+/** Buy a piece of gear from a shop and place it on daily sold-out cooldown. */
+export function buyGearItem(s: GameState, gear: Gear, price: number, maxBag: number, boughtKey: string, cooldownMs: number): boolean {
+  if (s.coins < price || s.gear.length >= maxBag) return false;
+  if (boughtKey && onCooldown(s, boughtKey) > 0) return false;
+  s.coins -= price;
+  grantGear(s, { ...gear, affixes: [...gear.affixes], uid: uid('g') });
+  setCooldown(s, boughtKey, cooldownMs);
+  return true;
+}
+
+/** Dismiss a party companion, returning equipped gear to the bag. */
+export function dismissCompanion(s: GameState, c: Character): boolean {
+  if (!s.companions.includes(c)) return false;
+  if (c.weapon) s.gear.push(c.weapon);
+  if (c.accessory) s.gear.push(c.accessory);
+  s.companions = s.companions.filter((x) => x !== c);
+  addLog(s, `${c.name} left the party.`);
+  return true;
 }

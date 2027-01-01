@@ -222,6 +222,8 @@
 > Salta tutti i suggerimenti
 < and the zone closes for today
 > e la zona chiude per oggi
+< and the zone resets
+> e la zona si azzera
 
 # Talent screen
 < Your cone · 1 point each

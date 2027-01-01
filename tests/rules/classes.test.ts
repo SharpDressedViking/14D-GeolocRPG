@@ -6,7 +6,14 @@ import { ITEMS, shopStock } from '../../src/data/items';
 import { CLASSES, CLASS_IDS } from '../../src/data/classes';
 import { coneCost, coneTalents, TALENTS } from '../../src/data/talents';
 import { STAT_IDS } from '../../src/data/stats';
-import { deserialize, serialize } from '../../src/saves';
+import { exportText, readSave } from '../../src/saves';
+
+function deserialize(text: string) {
+  const res = readSave(text);
+  if (res.outcome !== 'ok') throw new Error(`readSave failed: ${res.outcome}`);
+  return res.state;
+}
+const serialize = (s: Parameters<typeof exportText>[0]) => exportText(s, null);
 import { newGame } from '../../src/state';
 
 describe('classes and stats', () => {

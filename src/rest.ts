@@ -5,6 +5,7 @@ import { rollCascade, seededRng } from './gear';
 export type { RestTier };
 import { addLog, party, partyDiscount } from './state';
 import type { GameState, ResourceId } from './types';
+import { distance } from './util';
 
 /**
  * Paid rest at taverns: the menu depends on the kind of place (data/places.ts REST_PROFILES).
@@ -39,8 +40,15 @@ export function canDrinkTapWater(s: GameState, kind?: string, poiId?: string): b
   return s.coins < Math.min(...restTiers(kind, poiId).map((t) => restCost(s, t)));
 }
 
-/** Rest the whole party. Ends Humiliation on the spot. Returns false if it can't be afforded. */
-export function rest(s: GameState, kind: string | undefined, tierId: string, poiId?: string): boolean {
+export interface RestRange {
+  pos: { lat: number; lon: number } | null;
+  at: { lat: number; lon: number };
+  radius: number;
+}
+
+/** Rest the whole party. Ends Humiliation on the spot. Returns false if out of range or unaffordable. */
+export function rest(s: GameState, kind: string | undefined, tierId: string, poiId?: string, range?: RestRange): boolean {
+  if (range && (!range.pos || distance(range.pos, range.at) > range.radius)) return false;
   let amounts: Record<ResourceId, number>;
   let name: string;
   if (tierId === TAP_WATER.id) {

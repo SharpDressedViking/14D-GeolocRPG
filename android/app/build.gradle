@@ -54,7 +54,9 @@ dependencyLocking {
     lockMode = LockMode.STRICT
 }
 
-configurations.matching { it.name == 'releaseRuntimeClasspath' }.all {
+configurations.matching {
+    it.name in ['releaseRuntimeClasspath', 'provaRuntimeClasspath', 'debugRuntimeClasspath']
+}.all {
     resolutionStrategy.activateDependencyLocking()
 }
 

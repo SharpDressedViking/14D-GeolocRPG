@@ -57,6 +57,8 @@
 > ⚔️ Entra ({0} ondate)
 < {0}. Party rested.
 > {0}. Il gruppo si è riposato.
+< Too far away.
+> Troppo lontano.
 < {0} · free
 > {0} · gratis
 < 🎩+{0}% (for when you're broke)
@@ -465,6 +467,10 @@
 > Sconfitto! Hai perso {0} monete e sei Umiliato.
 < Not a valid save.
 > Non è un salvataggio valido.
+< The saved battle could not be restored and will be cancelled.
+> Lo scontro salvato non può essere ripristinato e sarà annullato.
+< Continue
+> Continua
 < Save is from a newer version ({0}).
 > Il salvataggio è di una versione più recente ({0}).
 < Save is from a newer version.
@@ -509,6 +515,12 @@
 > Ultimo backup esterno: nessuno.
 < Last external backup: {0}.
 > Ultimo backup esterno: {0}.
+< Last backup failed: not enough space. Free some space and try again.
+> Ultimo backup non riuscito: spazio insufficiente. Libera spazio e riprova.
+< Last backup failed: storage permission needed. Allow it in Android settings.
+> Ultimo backup non riuscito: serve il permesso di archiviazione. Consentilo nelle impostazioni di Android.
+< Last backup failed. It will try again when you leave the game.
+> Ultimo backup non riuscito. Riproverà quando lasci il gioco.
 < File is too large (max 5 MB).
 > Il file è troppo grande (massimo 5 MB).
 < File is corrupted and could not be read.

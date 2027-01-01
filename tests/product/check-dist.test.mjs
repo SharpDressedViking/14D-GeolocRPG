@@ -9,6 +9,7 @@ import {
   checkComponents,
   checkDist,
   checkSavesLevel6,
+  readSaveVersion,
 } from '../../scripts/check-dist.mjs';
 
 function makeTempDir(prefix) {
@@ -25,7 +26,7 @@ test('checkDist passes on valid index.html CSP and allowed domains', () => {
     );
     fs.writeFileSync(
       path.join(dir, 'app.js'),
-      'const a="https://overpass-api.de"; const b="https://tile.openstreetmap.org"; const c="https://www.w3.org/2000/svg";',
+      'const a="https://overpass-api.de"; const b="https://tile.openstreetmap.org"; const c="http://www.w3.org/2000/svg";',
       'utf8',
     );
     assert.deepEqual(checkDist(dir), []);
@@ -34,23 +35,80 @@ test('checkDist passes on valid index.html CSP and allowed domains', () => {
   }
 });
 
-test('checkDist fails on extra disallowed domain', () => {
-  const dir = makeTempDir('uq-dist-dom-');
+test('checkDist fails on extra disallowed domain in every URL form (R4/R-4)', () => {
+  const cases = [
+    ['https', 'fetch("https://evil.example.com/x")', 'evil.example.com'],
+    ['protocol-relative', 'const u = "//evil.example.com/x";', 'evil.example.com'],
+    ['wss', 'new WebSocket("wss://evil.example.com/ws")', 'evil.example.com'],
+    ['ws', 'new WebSocket("ws://evil.example.com/ws")', 'evil.example.com'],
+    ['ipv4', 'fetch("https://1.2.3.4/ping")', '1.2.3.4'],
+    ['uppercase', 'fetch("HTTPS://EVIL.EXAMPLE.COM/x")', 'evil.example.com'],
+    ['escaped slashes', 'const u = "https:\\/\\/evil.example.com\\/x";', 'evil.example.com'],
+    ['userinfo @', 'fetch("https://github.com@evil.example.com/x")', 'evil.example.com'],
+    ['accented IDN', 'fetch("https://évil.example.com/x")', 'évil.example.com'],
+    ['concatenated', 'const u = "https://" + "evil" + ".example.com";', 'evil.example.com'],
+  ];
+
+  for (const [label, snippet, expected] of cases) {
+    const dir = makeTempDir('uq-dist-dom-');
+    try {
+      fs.writeFileSync(
+        path.join(dir, 'index.html'),
+        `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${EXPECTED_CSP}"></head><body></body></html>`,
+        'utf8',
+      );
+      fs.writeFileSync(path.join(dir, 'app.js'), snippet, 'utf8');
+      const errs = checkDist(dir);
+      assert.ok(errs.some((e) => e.includes(expected)), `[${label}] Expected error for ${expected}, got: ${errs}`);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  // Also detect disallowed domains inside .map and extensionless text files
+  for (const fileName of ['app.js.map', 'NOTICE']) {
+    const dir = makeTempDir('uq-dist-ext-');
+    try {
+      fs.writeFileSync(
+        path.join(dir, 'index.html'),
+        `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${EXPECTED_CSP}"></head><body></body></html>`,
+        'utf8',
+      );
+      fs.writeFileSync(path.join(dir, fileName), 'https://evil-ext.example.com/data', 'utf8');
+      const errs = checkDist(dir);
+      assert.ok(errs.some((e) => e.includes('evil-ext.example.com')), `[${fileName}] Expected error, got: ${errs}`);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test('checkDist rejects www.w3.org URLs other than the two DES-24 identifiers', () => {
+  const dir = makeTempDir('uq-dist-w3-');
   try {
     fs.writeFileSync(
       path.join(dir, 'index.html'),
       `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${EXPECTED_CSP}"></head><body></body></html>`,
       'utf8',
     );
-    fs.writeFileSync(path.join(dir, 'app.js'), 'fetch("https://evil.example.com/x")', 'utf8');
-    const errs = checkDist(dir);
-    assert.ok(errs.some((e) => e.includes('evil.example.com')), `Expected error for evil.example.com, got: ${errs}`);
+    fs.writeFileSync(
+      path.join(dir, 'app.js'),
+      'const ok1="http://www.w3.org/2000/svg"; const ok2="http://www.w3.org/1999/xhtml";',
+      'utf8',
+    );
+    assert.deepEqual(checkDist(dir), []);
+
+    for (const bad of ['https://www.w3.org/2000/svg', 'http://www.w3.org/TR/xml', 'http://www.w3.org/2000/svg/extra']) {
+      fs.writeFileSync(path.join(dir, 'app.js'), `const bad="${bad}";`, 'utf8');
+      const errs = checkDist(dir);
+      assert.ok(errs.some((e) => e.includes('www.w3.org')), `Expected error for ${bad}, got: ${errs}`);
+    }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test('checkDist fails on missing or different CSP', () => {
+test('checkDist fails on missing, different, commented, body, or post-script CSP', () => {
   const dir = makeTempDir('uq-dist-csp-');
   try {
     fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html><html><head></head><body></body></html>', 'utf8');
@@ -62,6 +120,27 @@ test('checkDist fails on missing or different CSP', () => {
       'utf8',
     );
     assert.ok(checkDist(dir).some((e) => e.includes('CSP mismatch')));
+
+    fs.writeFileSync(
+      path.join(dir, 'index.html'),
+      `<!doctype html><html><head><!-- <meta http-equiv="Content-Security-Policy" content="${EXPECTED_CSP}"> --></head><body></body></html>`,
+      'utf8',
+    );
+    assert.ok(checkDist(dir).some((e) => e.includes('Missing Content-Security-Policy')));
+
+    fs.writeFileSync(
+      path.join(dir, 'index.html'),
+      `<!doctype html><html><head><script src="a.js"></script><meta http-equiv="Content-Security-Policy" content="${EXPECTED_CSP}"></head><body></body></html>`,
+      'utf8',
+    );
+    assert.ok(checkDist(dir).some((e) => e.includes('after the first <script>')));
+
+    fs.writeFileSync(
+      path.join(dir, 'index.html'),
+      `<!doctype html><html><head></head><body><meta http-equiv="Content-Security-Policy" content="${EXPECTED_CSP}"></body></html>`,
+      'utf8',
+    );
+    assert.ok(checkDist(dir).some((e) => e.includes('Missing Content-Security-Policy')));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -123,32 +202,85 @@ test('checkComponents fails on missing component and on unallowed unverified com
   }
 });
 
-test('checkSavesLevel6 fails when a published save sample is modified compared to main', () => {
-  const repoDir = makeTempDir('uq-save-l6-');
+test('readSaveVersion reads SAVE_VERSION from src/state.ts', () => {
+  const rootDir = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../..');
+  assert.ok(readSaveVersion(rootDir) >= 11, 'Expected SAVE_VERSION >= 11 from src/state.ts');
+});
+
+test('checkSavesLevel6 fails on modified and deleted published save in push-to-main and pull-request CI clones (R4/R-3)', () => {
+  const originDir = makeTempDir('uq-save-origin-');
+  const pushClone = makeTempDir('uq-save-push-');
+  const prClone = makeTempDir('uq-save-pr-');
   try {
-    const savesDir = path.join(repoDir, 'tests', 'saves');
-    fs.mkdirSync(savesDir, { recursive: true });
-    fs.writeFileSync(path.join(savesDir, 'v10.json'), '{"version":10}\n', 'utf8');
-    fs.writeFileSync(path.join(savesDir, 'v11.json'), '{"version":11}\n', 'utf8');
+    // Prepare origin repo with two commits on main
+    const origSaves = path.join(originDir, 'tests', 'saves');
+    fs.mkdirSync(origSaves, { recursive: true });
+    fs.writeFileSync(path.join(origSaves, 'v10.json'), '{"version":10}\n', 'utf8');
+    fs.writeFileSync(path.join(origSaves, 'v11.json'), '{"version":11}\n', 'utf8');
+    execFileSync('git', ['init', '-b', 'main'], { cwd: originDir, stdio: 'ignore' });
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: originDir, stdio: 'ignore' });
+    execFileSync('git', ['config', 'user.name', 'Test'], { cwd: originDir, stdio: 'ignore' });
+    execFileSync('git', ['add', '.'], { cwd: originDir, stdio: 'ignore' });
+    execFileSync('git', ['commit', '-m', 'init'], { cwd: originDir, stdio: 'ignore' });
 
-    execFileSync('git', ['init', '-b', 'main'], { cwd: repoDir, stdio: 'ignore' });
-    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: repoDir, stdio: 'ignore' });
-    execFileSync('git', ['config', 'user.name', 'Test'], { cwd: repoDir, stdio: 'ignore' });
-    execFileSync('git', ['add', '.'], { cwd: repoDir, stdio: 'ignore' });
-    execFileSync('git', ['commit', '-m', 'init'], { cwd: repoDir, stdio: 'ignore' });
+    // Second commit on main modifies v10.json (simulating a push to main)
+    fs.writeFileSync(path.join(origSaves, 'v10.json'), '{"version":10,"tampered":true}\n', 'utf8');
+    execFileSync('git', ['add', '.'], { cwd: originDir, stdio: 'ignore' });
+    execFileSync('git', ['commit', '-m', 'tamper v10'], { cwd: originDir, stdio: 'ignore' });
 
-    // Unchanged passes
-    assert.deepEqual(checkSavesLevel6({ repoDir, savesDir, saveVersion: 11, publishedSave: 10, baseRef: 'main' }), []);
+    // Push-to-main clone: main === HEAD, must compare against HEAD~1
+    execFileSync('git', ['clone', originDir, pushClone], { stdio: 'ignore' });
+    const pushErrs = checkSavesLevel6({
+      repoDir: pushClone,
+      savesDir: path.join(pushClone, 'tests', 'saves'),
+      saveVersion: 11,
+      publishedSave: 10,
+      baseRef: 'main',
+      env: { CI: 'true', GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/main' },
+    });
+    assert.ok(pushErrs.some((e) => e.includes('v10.json') && e.includes('modified')), `Expected push modified error, got: ${pushErrs}`);
 
-    // Modifying current v11 while publishedSave < 11 is allowed
-    fs.writeFileSync(path.join(savesDir, 'v11.json'), '{"version":11,"updated":true}\n', 'utf8');
-    assert.deepEqual(checkSavesLevel6({ repoDir, savesDir, saveVersion: 11, publishedSave: 10, baseRef: 'main' }), []);
+    // Delete v10.json in push-to-main clone
+    fs.unlinkSync(path.join(pushClone, 'tests', 'saves', 'v10.json'));
+    const pushDelErrs = checkSavesLevel6({
+      repoDir: pushClone,
+      savesDir: path.join(pushClone, 'tests', 'saves'),
+      saveVersion: 11,
+      publishedSave: 10,
+      baseRef: 'main',
+      env: { CI: 'true', GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/main' },
+    });
+    assert.ok(pushDelErrs.some((e) => e.includes('v10.json') && e.includes('deleted')), `Expected push deleted error, got: ${pushDelErrs}`);
 
-    // Modifying published v10 fails
-    fs.writeFileSync(path.join(savesDir, 'v10.json'), '{"version":10,"tampered":true}\n', 'utf8');
-    const errs = checkSavesLevel6({ repoDir, savesDir, saveVersion: 11, publishedSave: 10, baseRef: 'main' });
-    assert.ok(errs.some((e) => e.includes('v10.json') && e.includes('DES-68 level 6')), `Expected level 6 error, got: ${errs}`);
+    // Pull-request clone: reset origin/main back to first commit, PR branch has tampered/deleted v10.json, NO local main branch
+    execFileSync('git', ['clone', originDir, prClone], { stdio: 'ignore' });
+    execFileSync('git', ['checkout', '-b', 'feature-pr'], { cwd: prClone, stdio: 'ignore' });
+    execFileSync('git', ['update-ref', 'refs/remotes/origin/main', 'HEAD~1'], { cwd: prClone, stdio: 'ignore' });
+    execFileSync('git', ['branch', '-D', 'main'], { cwd: prClone, stdio: 'ignore' });
+
+    const prErrs = checkSavesLevel6({
+      repoDir: prClone,
+      savesDir: path.join(prClone, 'tests', 'saves'),
+      saveVersion: 11,
+      publishedSave: 10,
+      baseRef: 'main',
+      env: { CI: 'true', GITHUB_EVENT_NAME: 'pull_request', GITHUB_BASE_REF: 'main' },
+    });
+    assert.ok(prErrs.some((e) => e.includes('v10.json') && e.includes('modified')), `Expected PR modified error, got: ${prErrs}`);
+
+    fs.unlinkSync(path.join(prClone, 'tests', 'saves', 'v10.json'));
+    const prDelErrs = checkSavesLevel6({
+      repoDir: prClone,
+      savesDir: path.join(prClone, 'tests', 'saves'),
+      saveVersion: 11,
+      publishedSave: 10,
+      baseRef: 'main',
+      env: { CI: 'true', GITHUB_EVENT_NAME: 'pull_request', GITHUB_BASE_REF: 'main' },
+    });
+    assert.ok(prDelErrs.some((e) => e.includes('v10.json') && e.includes('deleted')), `Expected PR deleted error, got: ${prDelErrs}`);
   } finally {
-    fs.rmSync(repoDir, { recursive: true, force: true });
+    fs.rmSync(originDir, { recursive: true, force: true });
+    fs.rmSync(pushClone, { recursive: true, force: true });
+    fs.rmSync(prClone, { recursive: true, force: true });
   }
 });
